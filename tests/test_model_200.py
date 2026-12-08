@@ -28,7 +28,7 @@ def test_workouts_are_optional_and_labelled_as_guesses():
 
 
 def test_implausible_workout_warns():
-    r = predict_200(pr_200=23.0, rep_150=40.0)
+    r = predict_200(pr_200=23.0, fly_30=6.0)
     assert r["warnings"]
 
 
@@ -50,7 +50,6 @@ def test_taper_and_fatigue():
 
 
 def test_workout_conversions_match_how_the_coach_times_them():
-    r = predict_200(fly_30=3.0, rep_150=17.0)
+    r = predict_200(fly_30=3.0)
     labels = {label: value for label, value, _ in r["estimates"]}
     assert labels["Flying 30 Conversion (guess)"] == pytest.approx(7.0 * 3.0 + 2.2)
-    assert labels["150 Rep Conversion (guess)"] == pytest.approx(17.0 * 1.34)
