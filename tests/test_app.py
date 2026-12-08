@@ -95,3 +95,14 @@ def test_100_wind_aided_pr():
     assert not at.exception
     assert any(m.value == "10.94" for m in at.metric)
     assert any("wind-aided" in w.value for w in at.warning)
+
+
+def test_event_profile_shows_biggest_gap():
+    at = AppTest.from_file(APP).run()
+    _number(at, "100m PR").set_value(10.9)
+    _number(at, "200m PR").set_value(22.0)
+    _number(at, "Current 400m PR").set_value(56.0)
+    at.button[0].click().run()
+    assert not at.exception
+    assert any("Event Profile" in s.value for s in at.subheader)
+    assert any(m.label == "Biggest Gap" and m.value == "400m" for m in at.metric)

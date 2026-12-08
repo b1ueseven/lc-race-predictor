@@ -137,3 +137,20 @@ def test_backtest_100_on_db(db):
 
     text = backtest_100.report(backtest_100.history_from_db(connect(db)), None)
     assert "NRCD college club" in text
+
+
+def test_profile_check_runs(tmp_path):
+    from racepred.validation import profile_check
+
+    path = tmp_path / "team.csv"
+    path.write_text(
+        "athlete,sex,date,event,mark,hand\n"
+        "A,M,2024-04-01,200,23.5,0\nA,M,2024-04-08,400,54.0,0\nA,M,2024-04-15,400,53.5,0\n"
+        "A,M,2025-04-01,200,23.2,0\nA,M,2025-04-08,400,52.0,0\n"
+    )
+    rows = profile_check.rows_from_csv(path)
+    races, sex = profile_check.season_races(rows)
+    bests = profile_check.season_bests(races, sex)
+    assert bests[("A", 2024)]["400"] == 53.5
+    assert len(profile_check.split_pairs(races, bests)) == 2
+    assert "# Event profile v1" in profile_check.report([], rows)

@@ -14,6 +14,7 @@ racepred/
   models/fitted_400.py       400m model fitted to data, by sex, with an 80% range
   models/model_200.py        200m model (fitted conversions, optional workout inputs)
   models/model_100.py        100m model (fitted conversions, hand-time and wind adjustments)
+  insight/profile.py         Event profile: each event vs what the other events predict
   models/params/             Saved parameters for fitted models
   db/schema.sql              Results database schema (SQLite now, Postgres-ready)
   db/__init__.py             Event catalogue, connect, init, delete a source
@@ -22,6 +23,7 @@ racepred/
   validation/fit_400.py      Fit the 400m model and compare it with the baseline
   validation/backtest_200.py Score the 200m model on NRCD and an optional team CSV
   validation/backtest_100.py Score the 100m model on NRCD and an optional team CSV
+  validation/profile_check.py Fit the event profile and test whether its gaps predict improvement
   validation/splits.py       Stable by-athlete train/test split for fitted models
 reports/                     Backtest results
 tests/                       pytest suite (includes a frozen copy of the original model)
