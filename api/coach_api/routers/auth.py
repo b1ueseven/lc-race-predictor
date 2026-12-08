@@ -1,0 +1,106 @@
+"""Sign up (creates a team and its head coach), log in, log out, coaches."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..config import settings
+from ..db import get_db
+from ..models import Coach, Membership, Team
+from ..schemas import CoachIn, Login, Me, Signup
+from ..security import COOKIE, Ctx, current, hash_password, head_coach, make_token, verify_password
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+def _set_cookie(response: Response, coach_id: int) -> None:
+    response.set_cookie(COOKIE, make_token(coach_id), httponly=True, samesite="lax",
+                        secure=settings.cookie_secure, max_age=settings.token_hours * 3600, path="/")
+
+
+def _me(ctx: Ctx) -> Me:
+    return Me(coach_id=ctx.coach.id, name=ctx.coach.name, email=ctx.coach.email, team_id=ctx.team_id,
+              team_name=ctx.membership.team.name, role=ctx.membership.role)
+
+
+def _local_only():
+    if settings.auth_mode != "local":
+        raise HTTPException(400, "Accounts are managed by the sign-in provider.")
+
+
+@router.post("/signup", response_model=Me)
+def signup(body: Signup, response: Response, db: Session = Depends(get_db)):
+    _local_only()
+    if db.scalar(select(Coach).where(Coach.email == body.email)):
+        raise HTTPException(409, "An account with that email already exists.")
+    team = Team(name=body.team_name.strip())
+    coach = Coach(email=body.email, name=body.name.strip(), password_hash=hash_password(body.password))
+    db.add_all([team, coach])
+    db.flush()
+    m = Membership(team_id=team.id, coach_id=coach.id, role="head")
+    db.add(m)
+    db.commit()
+    _set_cookie(response, coach.id)
+    return _me(Ctx(coach, m))
+
+
+@router.post("/login", response_model=Me)
+def login(body: Login, response: Response, db: Session = Depends(get_db)):
+    _local_only()
+    coach = db.scalar(select(Coach).where(Coach.email == body.email))
+    if coach is None or not verify_password(body.password, coach.password_hash):
+        raise HTTPException(401, "Wrong email or password.")
+    m = db.scalars(select(Membership).where(Membership.coach_id == coach.id)).first()
+    if m is None:
+        raise HTTPException(403, "You don't have access to a team yet.")
+    _set_cookie(response, coach.id)
+    return _me(Ctx(coach, m))
+
+
+@router.post("/logout")
+def logout(response: Response):
+    response.delete_cookie(COOKIE, path="/")
+    return {"ok": True}
+
+
+@router.get("/me", response_model=Me)
+def me(ctx: Ctx = Depends(current)):
+    return _me(ctx)
+
+
+@router.get("/coaches")
+def list_coaches(ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    rows = db.scalars(select(Membership).where(Membership.team_id == ctx.team_id)).all()
+    return [{"id": m.coach.id, "name": m.coach.name, "email": m.coach.email, "role": m.role} for m in rows]
+
+
+@router.post("/coaches")
+def add_coach(body: CoachIn, ctx: Ctx = Depends(head_coach), db: Session = Depends(get_db)):
+    """Head coach adds an assistant with a temporary password to share with them."""
+    _local_only()
+    coach = db.scalar(select(Coach).where(Coach.email == body.email))
+    if coach is None:
+        coach = Coach(email=body.email, name=body.name.strip(), password_hash=hash_password(body.password))
+        db.add(coach)
+        db.flush()
+    elif db.scalar(select(Membership).where(Membership.coach_id == coach.id,
+                                            Membership.team_id == ctx.team_id)):
+        raise HTTPException(409, "That coach is already on the team.")
+    db.add(Membership(team_id=ctx.team_id, coach_id=coach.id, role=body.role))
+    db.commit()
+    return {"id": coach.id, "name": coach.name, "email": coach.email, "role": body.role}
+
+
+@router.delete("/coaches/{coach_id}")
+def remove_coach(coach_id: int, ctx: Ctx = Depends(head_coach), db: Session = Depends(get_db)):
+    if coach_id == ctx.coach.id:
+        raise HTTPException(400, "You can't remove yourself.")
+    m = db.scalar(select(Membership).where(Membership.coach_id == coach_id,
+                                           Membership.team_id == ctx.team_id))
+    if m is None:
+        raise HTTPException(404, "Coach not found.")
+    db.delete(m)
+    db.commit()
+    return {"ok": True}

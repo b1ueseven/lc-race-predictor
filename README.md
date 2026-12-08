@@ -31,6 +31,9 @@ racepred/
 reports/                     Backtest results
 tests/                       pytest suite (includes a frozen copy of the original model)
 docs/DATA_SOURCES.md         Licence status of every data source
+api/coach_api/               Coach web app API (FastAPI): login, roster, logging, live predictions
+web/                         Coach web app front end (Next.js)
+docs/COACH_APP.md            How to run the coach app and how it uses the models
 ```
 
 ## Run the app

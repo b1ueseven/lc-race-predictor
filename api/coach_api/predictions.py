@@ -1,0 +1,301 @@
+"""Turn an athlete's logged marks into predictions and the Biggest Improvement Opportunity.
+
+This is the only place the web app talks to the prediction engine
+(racepred). Everything is computed "as of" a date from the marks before
+it, so the same function gives today's numbers and, replayed over past
+dates, what the app would have predicted before each race.
+
+How logged marks become model inputs (looking back one year from the date):
+
+* PR             best race in the event in the past year
+* Recent         most recent race in the event
+* Relay split    most recent 4x400 split (400 model only)
+* Hand times     sprint hand times get the standard conversion (+0.24 s
+                 for 55-200, +0.14 s for 400) before they are used
+* Workouts       optional. The most recent flying 30 (100/200 models) and
+                 150/200/300 special endurance rep (400 model) from the past
+                 6 weeks, best rep of the set. Other logged workouts are kept
+                 for future fitting but don't change predictions yet.
+* Middle         every 400-5000 track race and XC 5K/6K/8K race in the past
+                 year goes to the 800/1600 models, which weight them by date.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+from racepred.insight.profile import EVENT_LABELS, NEXT_SEASON_GAIN_400, event_profile
+from racepred.models import model_100, model_200, model_middle
+from racepred.models.baseline_400 import InputError, predict_400
+from racepred.models.fitted_middle import FAMILY_OF
+
+MODEL_VERSION = "2026-12-08"
+LOOKBACK_DAYS = 365
+WORKOUT_LOOKBACK_DAYS = 42
+HAND_TO_FAT = {"55m": 0.24, "60m": 0.24, "100m": 0.24, "200m": 0.24, "400m": 0.14}
+PREDICTED_EVENTS = ("100m", "200m", "400m", "800m", "1600m")
+PREDICTION_TYPES = ("Current Fitness", "Championship/Tapered", "Next Season Potential")
+SPECIAL_DISTANCES = (150, 200, 300)
+# Workout types (from the workout log sheet) that count as special endurance reps.
+SPECIAL_TYPES = {"special endurance", "150 time trial", "300 time trial", "other time trial"}
+
+
+@dataclass
+class MarkIn:
+    date: date
+    event: str
+    mark: float
+    kind: str = "race"
+    venue: str = "outdoor"
+    hand_timed: bool = False
+    wind: float | None = None
+
+
+@dataclass
+class WorkoutIn:
+    date: date
+    workout_type: str
+    distance_m: float | None
+    rep_times: list
+    fatigue: int | None = None
+
+
+def _fat(m: MarkIn) -> float:
+    """The mark on a fully automatic timing basis."""
+    if m.hand_timed and m.event in HAND_TO_FAT:
+        return m.mark + HAND_TO_FAT[m.event]
+    return m.mark
+
+
+def _window(items, as_of: date, days: int):
+    start = as_of - timedelta(days=days)
+    return [x for x in items if start <= x.date <= as_of]
+
+
+def _middle_code(m: MarkIn) -> str | None:
+    if m.kind != "race":
+        return None
+    code = f"xc:{m.event}" if m.venue == "xc" else m.event
+    return code if code in FAMILY_OF else None
+
+
+class Inputs:
+    """Model inputs gathered from marks and workouts as of a date."""
+
+    def __init__(self, marks: list[MarkIn], workouts: list[WorkoutIn], as_of: date):
+        self.as_of = as_of
+        self.marks = _window(marks, as_of, LOOKBACK_DAYS)
+        self.races = [m for m in self.marks if m.kind == "race" and m.venue != "xc"]
+        self.workouts = _window(workouts, as_of, WORKOUT_LOOKBACK_DAYS)
+
+    def best(self, event) -> MarkIn | None:
+        rows = [m for m in self.races if m.event == event]
+        return min(rows, key=_fat) if rows else None
+
+    def recent(self, event) -> MarkIn | None:
+        rows = [m for m in self.races if m.event == event]
+        return max(rows, key=lambda m: m.date) if rows else None
+
+    def count(self, event) -> int:
+        return sum(1 for m in self.races if m.event == event)
+
+    def best_time(self, event) -> float | None:
+        b = self.best(event)
+        return _fat(b) if b else None
+
+    def relay_400(self) -> float | None:
+        rows = [m for m in self.marks if m.kind == "relay_split" and m.event == "400m"]
+        return _fat(max(rows, key=lambda m: m.date)) if rows else None
+
+    def _latest_workout(self, ok) -> tuple[WorkoutIn, float] | None:
+        rows = [w for w in self.workouts if w.rep_times and ok(w)]
+        if not rows:
+            return None
+        w = max(rows, key=lambda w: w.date)
+        return w, min(float(t) for t in w.rep_times)
+
+    def fly_30(self):
+        return self._latest_workout(lambda w: w.distance_m == 30 and "fly" in (w.workout_type or "").lower())
+
+    def special(self):
+        return self._latest_workout(lambda w: w.distance_m in SPECIAL_DISTANCES
+                                    and (w.workout_type or "").strip().lower() in SPECIAL_TYPES)
+
+    def middle_races(self) -> list[model_middle.Race]:
+        out = []
+        for m in self.marks:
+            code = _middle_code(m)
+            if code:
+                out.append(model_middle.Race(code, _fat(m), (self.as_of - m.date).days,
+                                             "indoor" if m.venue == "indoor" else "outdoor"))
+        return out
+
+    def has_own_mark(self, event) -> bool:
+        if event == "1600m":
+            return any(m.event in ("1500m", "1600m", "mile") for m in self.races)
+        return self.count(event) > 0
+
+
+def _profile(inp: Inputs, sex: str) -> dict | None:
+    marks = {"60": inp.best_time("60m"), "100": inp.best_time("100m"), "200": inp.best_time("200m"),
+             "400": inp.best_time("400m")}
+    middle = model_middle.profile_marks(inp.middle_races())
+    for fam in ("800", "1600", "3200"):
+        if fam in middle:
+            marks[fam] = middle[fam]
+    marks = {k: v for k, v in marks.items() if v is not None}
+    if not marks:
+        return None
+    races = {"60": inp.count("60m"), "100": inp.count("100m"), "200": inp.count("200m"),
+             "400": inp.count("400m"), "800": inp.count("800m"),
+             "1600": sum(inp.count(e) for e in ("1500m", "1600m", "mile")),
+             "3200": sum(inp.count(e) for e in ("3000m", "3200m", "2mile", "5000m"))}
+    prof = event_profile(marks, sex, races)
+    prof["events"] = [{**r, "label": EVENT_LABELS[r["event"]]} for r in prof["events"]]
+    return prof
+
+
+def _pack(event, result, inputs_used, inp: Inputs) -> dict:
+    return {
+        "event": event,
+        "prediction": round(result["prediction"], 2),
+        "range_low": round(result["range_low"], 2),
+        "range_high": round(result["range_high"], 2),
+        "range_coverage": result["range_coverage"],
+        "inputs_used": inputs_used,
+        "warnings": result.get("warnings", []),
+        "has_own_mark": inp.has_own_mark(event),
+        "equivalents": {k: round(v, 2) for k, v in result.get("equivalents", {}).items()},
+    }
+
+
+def _fmt(label, value):
+    return f"{label} {value:.2f}"
+
+
+def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of: date,
+                prediction_type: str = "Current Fitness", fatigue: int = 3) -> dict:
+    """Predictions for every event the athlete's marks support, plus the event profile."""
+    if prediction_type not in PREDICTION_TYPES:
+        raise InputError(f"Unknown prediction type: {prediction_type!r}")
+    inp = Inputs(marks, workouts, as_of)
+    out: dict = {"as_of": as_of.isoformat(), "prediction_type": prediction_type,
+                 "model_version": MODEL_VERSION, "predictions": [], "profile": None, "errors": []}
+    profile = _profile(inp, sex)
+    out["profile"] = profile
+    # Middle-distance models have no taper/next-season options yet: only Current Fitness.
+    fly = inp.fly_30()
+    fly_t = fly[1] if fly else None
+    fly_used = [_fmt("Flying 30 (workout, best rep)", fly_t)] if fly else []
+
+    def run(event, fn, used):
+        try:
+            result = fn()
+        except InputError as err:
+            out["errors"].append({"event": event, "message": str(err)})
+            return
+        if result is not None:
+            out["predictions"].append(_pack(event, result, used, inp))
+
+    # 100m
+    b100, r100 = inp.best("100m"), inp.recent("100m")
+    used = [x for x in (
+        b100 and _fmt("100 best" + (" (hand +0.24)" if b100.hand_timed else ""), _fat(b100)),
+        r100 and _fmt("100 most recent", _fat(r100)),
+        inp.best_time("200m") and _fmt("200 best", inp.best_time("200m")),
+        inp.best_time("60m") and _fmt("60 best", inp.best_time("60m")),
+        inp.best_time("400m") and _fmt("400 best", inp.best_time("400m")),
+    ) if x] + fly_used
+    run("100m", lambda: model_100.predict_100(
+        pr_100=_fat(b100) if b100 else None, recent_100=_fat(r100) if r100 else None,
+        pr_200=inp.best_time("200m"), pr_60=inp.best_time("60m"), pr_400=inp.best_time("400m"),
+        fly_30=fly_t,
+        pr_100_wind=b100.wind if b100 else None, recent_100_wind=r100.wind if r100 else None,
+        fatigue=fatigue, prediction_type=prediction_type, sex=sex), used)
+
+    # 200m
+    r200 = inp.recent("200m")
+    used = [x for x in (
+        inp.best_time("200m") and _fmt("200 best", inp.best_time("200m")),
+        r200 and _fmt("200 most recent", _fat(r200)),
+        inp.best_time("100m") and _fmt("100 best", inp.best_time("100m")),
+        inp.best_time("400m") and _fmt("400 best", inp.best_time("400m")),
+    ) if x] + fly_used
+    run("200m", lambda: model_200.predict_200(
+        pr_100=inp.best_time("100m"), pr_200=inp.best_time("200m"),
+        recent_200=_fat(r200) if r200 else None, pr_400=inp.best_time("400m"), fly_30=fly_t,
+        fatigue=fatigue, prediction_type=prediction_type, sex=sex), used)
+
+    # 400m (the original model with measured ranges; Next Season gain follows the profile)
+    r400, relay = inp.recent("400m"), inp.relay_400()
+    special = inp.special()
+    sp_dist = int(special[0].distance_m) if special else None
+    sp_time = special[1] if special else None
+    gain = NEXT_SEASON_GAIN_400[profile["biggest_gap"]] if profile and profile.get("limiter") else None
+    used = [x for x in (
+        inp.best_time("400m") and _fmt("400 best", inp.best_time("400m")),
+        r400 and _fmt("400 most recent", _fat(r400)),
+        relay and _fmt("4x400 split (most recent)", relay),
+        inp.best_time("200m") and _fmt("200 best", inp.best_time("200m")),
+        inp.best_time("100m") and _fmt("100 best", inp.best_time("100m")),
+        special and _fmt(f"{sp_dist} special endurance (workout, best rep)", sp_time),
+    ) if x]
+    run("400m", lambda: predict_400(
+        inp.best_time("100m"), inp.best_time("200m"), inp.best_time("400m"),
+        _fat(r400) if r400 else None, relay, sp_dist, sp_time, fatigue, prediction_type, sex, gain), used)
+
+    # 800m / 1600m
+    if prediction_type == "Current Fitness":
+        races = inp.middle_races()
+        if races:
+            for event in ("800m", "1600m"):
+                try:
+                    res = model_middle.predict_middle(event, races, sex)
+                except InputError as err:
+                    out["errors"].append({"event": event, "message": str(err)})
+                    continue
+                if res is not None:
+                    out["predictions"].append(_pack(event, res, res["inputs_used"], inp))
+    return out
+
+
+def season_bests(marks: list[MarkIn]) -> dict[str, float]:
+    best: dict[str, float] = {}
+    for m in marks:
+        if m.kind != "race":
+            continue
+        key = f"xc:{m.event}" if m.venue == "xc" else m.event
+        best[key] = min(best.get(key, m.mark), m.mark)
+    return best
+
+
+def timeline(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, season_start: date,
+             season_end: date) -> list[dict]:
+    """For each race in the season: what the app would have predicted the day before, vs the result.
+
+    Only races in an event the app predicts are included. This is the
+    athlete's own record of how close the predictions have been.
+    """
+    rows = []
+    for m in sorted(marks, key=lambda m: m.date):
+        if not (season_start <= m.date <= season_end) or m.kind != "race" or m.venue == "xc":
+            continue
+        target = m.event  # like-for-like only (a mile isn't scored against the 1600 prediction)
+        if target not in PREDICTED_EVENTS:
+            continue
+        prior = [x for x in marks if x.date < m.date]
+        prior_w = [w for w in workouts if w.date < m.date]
+        if not prior:
+            continue
+        before = predict_all(prior, prior_w, sex, m.date)
+        pred = next((p for p in before["predictions"] if p["event"] == target), None)
+        if pred is None:
+            continue
+        actual = _fat(m)
+        rows.append({"date": m.date.isoformat(), "event": m.event, "actual": round(actual, 2),
+                     "predicted": pred["prediction"], "range_low": pred["range_low"],
+                     "range_high": pred["range_high"],
+                     "error": round(actual - pred["prediction"], 2),
+                     "in_range": pred["range_low"] <= actual <= pred["range_high"]})
+    return rows
