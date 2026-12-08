@@ -84,3 +84,14 @@ def test_100_hand_time_and_wind():
     at.button[0].click().run()
     assert not at.exception
     assert any(m.value == f"{11.24 - 0.10:.2f}" for m in at.metric)
+
+
+def test_100_wind_aided_pr():
+    at = AppTest.from_file(APP).run()
+    at.radio[1].set_value("100m").run()
+    _number(at, "100m PR").set_value(10.70)
+    _number(at, "100m PR wind (m/s, + tailwind, - headwind)").set_value(4.8)
+    at.button[0].click().run()
+    assert not at.exception
+    assert any(m.value == "10.94" for m in at.metric)
+    assert any("wind-aided" in w.value for w in at.warning)

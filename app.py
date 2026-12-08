@@ -54,17 +54,23 @@ def render_200():
         st.caption("The flying 30 conversion is an early estimate until it can be checked against your team's results.")
 
 
+def wind_input(label):
+    return st.number_input(f"{label} (m/s, + tailwind, - headwind)", min_value=-6.0, max_value=6.0,
+                           step=0.1, value=None, placeholder="Leave blank if unknown")
+
+
 def render_100():
     pr_100 = time_input("100m PR")
     pr_100_hand = st.checkbox("100m PR is hand-timed")
+    pr_100_wind = wind_input("100m PR wind")
     recent_100 = time_input("Most Recent 100m")
+    recent_100_wind = wind_input("Most Recent 100m wind")
     pr_200 = time_input("200m PR")
     pr_60 = time_input("Indoor 60m PR")
     pr_400 = time_input("400m PR")
     st.caption("Optional workout mark. It refines the prediction when entered; leave blank otherwise.")
     fly_30 = time_input("Flying 30m (hand time, ~30m run-in)")
-    wind = st.number_input("Expected wind (m/s, + tailwind, - headwind)", min_value=-6.0, max_value=6.0,
-                           step=0.1, value=None, placeholder="Leave blank if unknown")
+    wind = wind_input("Expected wind")
     fatigue = st.slider("Fatigue Level", 1, 5, 3)
     prediction_type = st.selectbox("Prediction Type", list(model_100.PREDICTION_TYPES))
 
@@ -72,7 +78,7 @@ def render_100():
         return
     try:
         result = model_100.predict_100(pr_100, recent_100, pr_200, pr_60, pr_400, fly_30, pr_100_hand,
-                                       wind, fatigue, prediction_type, sex)
+                                       wind, pr_100_wind, recent_100_wind, fatigue, prediction_type, sex)
     except InputError as err:
         st.error(str(err))
         return
@@ -93,7 +99,7 @@ def render_100():
     st.subheader("Inputs Used")
     for label, value, weight in result["estimates"]:
         st.write(f"{label}: {value:.2f} (weight {weight:.0%})")
-    if wind:
+    if wind or pr_100_wind or recent_100_wind:
         st.caption("The wind adjustment uses a published estimate (about 0.05 s per m/s), not your team's results.")
     if fly_30 is not None:
         st.caption("The flying 30 conversion is an early estimate until it can be checked against your team's results.")

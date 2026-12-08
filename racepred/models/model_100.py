@@ -65,6 +65,21 @@ TAPER_GAIN = 0.07  # guess
 WIND_PER_MPS = {"tail": 0.05, "head": 0.06}
 WIND_LIMITS = (-6.0, 6.0)
 
+LEGAL_WIND = 2.0
+
+
+def wind_effect(wind):
+    """Seconds a wind reading took off (tailwind, negative) or added (headwind) to a 100."""
+    if not wind:
+        return 0.0
+    return -wind * (WIND_PER_MPS["tail"] if wind > 0 else WIND_PER_MPS["head"])
+
+
+def still_air(mark, wind):
+    """A 100 mark adjusted to what it would have been with no wind."""
+    return mark - wind_effect(wind)
+
+
 # Measured 80% ranges: (low, high) added to the prediction.
 RANGE_COVERAGE = 0.80
 RANGE_WITH_100 = {"M": (-0.29, 0.34), "F": (-0.30, 0.40)}
@@ -82,6 +97,8 @@ def predict_100(
     fly_30=None,
     pr_100_hand=False,
     wind=None,
+    pr_100_wind=None,
+    recent_100_wind=None,
     fatigue=3,
     prediction_type="Current Fitness",
     sex="M",
@@ -90,6 +107,9 @@ def predict_100(
 
     pr_100_hand marks the 100 PR as hand-timed. wind is the expected wind
     for the race in m/s (+ tailwind, - headwind); None means no adjustment.
+    pr_100_wind and recent_100_wind are the wind readings for those marks,
+    if known: the marks are converted to still air before blending, so a
+    wind-aided mark still counts but isn't taken at face value.
     """
     for name, value in (("100m PR", pr_100), ("Recent 100m", recent_100), ("200m PR", pr_200),
                         ("60m PR", pr_60), ("400m PR", pr_400), ("Flying 30", fly_30)):
@@ -101,18 +121,27 @@ def predict_100(
         raise InputError("Fatigue must be between 1 and 5.")
     if prediction_type not in PREDICTION_TYPES:
         raise InputError(f"Unknown prediction type for 100m: {prediction_type!r}")
-    if wind is not None and not WIND_LIMITS[0] <= wind <= WIND_LIMITS[1]:
-        raise InputError(f"Wind must be between {WIND_LIMITS[0]:g} and {WIND_LIMITS[1]:g} m/s.")
+    for value in (wind, pr_100_wind, recent_100_wind):
+        if value is not None and not WIND_LIMITS[0] <= value <= WIND_LIMITS[1]:
+            raise InputError(f"Wind must be between {WIND_LIMITS[0]:g} and {WIND_LIMITS[1]:g} m/s.")
 
     conv = CONVERSIONS[sex]
     estimates, warnings = [], []
     if pr_100 is not None:
+        label, value = "100 PR", pr_100
         if pr_100_hand:
-            estimates.append(("100 PR (hand +0.24)", pr_100 + HAND_TO_FAT, WEIGHTS["100 PR"]))
-        else:
-            estimates.append(("100 PR", pr_100, WEIGHTS["100 PR"]))
+            label, value = "100 PR (hand +0.24)", value + HAND_TO_FAT
+        if pr_100_wind:
+            label, value = f"{label} (wind {pr_100_wind:+.1f}, still-air)", still_air(value, pr_100_wind)
+        estimates.append((label, value, WEIGHTS["100 PR"]))
     if recent_100 is not None:
-        estimates.append(("Recent 100", recent_100, WEIGHTS["Recent 100"]))
+        label, value = "Recent 100", recent_100
+        if recent_100_wind:
+            label, value = f"{label} (wind {recent_100_wind:+.1f}, still-air)", still_air(value, recent_100_wind)
+        estimates.append((label, value, WEIGHTS["Recent 100"]))
+    for name, w in (("100 PR", pr_100_wind), ("Recent 100", recent_100_wind)):
+        if w is not None and w > LEGAL_WIND:
+            warnings.append(f"{name} was wind-aided ({w:+.1f} m/s). It's counted after adjusting to still air.")
     for label, key, value in (("200 Conversion", "200", pr_200), ("60 Conversion", "60", pr_60),
                               ("400 Conversion", "400", pr_400)):
         if value is not None:
@@ -134,8 +163,7 @@ def predict_100(
     prediction += (fatigue - FATIGUE_NEUTRAL) * FATIGUE_PER_POINT
     if prediction_type == "Championship/Tapered":
         prediction -= TAPER_GAIN
-    if wind:
-        prediction -= wind * (WIND_PER_MPS["tail"] if wind > 0 else WIND_PER_MPS["head"])
+    prediction += wind_effect(wind)
 
     has_100 = pr_100 is not None or recent_100 is not None
     low, high = (RANGE_WITH_100 if has_100 else RANGE_WITHOUT_100)[sex]

@@ -63,3 +63,24 @@ def test_invalid_inputs(kwargs):
 def test_unusual_flying_30_warns():
     r = predict_100(fly_30=6.0)
     assert r["warnings"] and "Flying 30" in r["warnings"][0]
+
+
+def test_wind_aided_pr_is_converted_to_still_air():
+    r = predict_100(pr_100=10.70, pr_100_wind=4.8)
+    assert r["prediction"] == pytest.approx(10.70 + 4.8 * 0.05)
+    assert any("wind-aided" in w for w in r["warnings"])
+
+
+def test_headwind_mark_is_credited():
+    r = predict_100(recent_100=11.13, recent_100_wind=-1.8)
+    assert r["prediction"] == pytest.approx(11.13 - 1.8 * 0.06)
+    assert not r["warnings"]
+
+
+def test_legal_wind_mark_has_no_warning():
+    assert not predict_100(pr_100=11.0, pr_100_wind=1.9)["warnings"]
+
+
+def test_mark_wind_out_of_bounds():
+    with pytest.raises(InputError):
+        predict_100(pr_100=11.0, pr_100_wind=9.0)
