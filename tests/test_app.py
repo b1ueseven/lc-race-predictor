@@ -117,3 +117,36 @@ def test_next_season_uses_profile_limiter():
     at.button[0].click().run()
     assert not at.exception
     assert any(m.label == "Biggest Improvement Opportunity" and m.value == "Special Endurance" for m in at.metric)
+
+
+def _text(at, label):
+    return next(t for t in at.text_input if t.label == label)
+
+
+def test_800_page_predicts_from_marks():
+    at = AppTest.from_file(APP).run()
+    at.radio[1].set_value("800m").run()
+    _text(at, "Best 800m (past 12 months)").set_value("2:05.00")
+    _text(at, "Most recent 800m").set_value("2:06.50")
+    at.button[0].click().run()
+    assert not at.exception
+    assert any(m.label == "Most Likely Race Time for 800m" and m.value.startswith("2:") for m in at.metric)
+    assert any("Likely range" in md.value for md in at.markdown)
+
+
+def test_1600_page_shows_equivalents_and_profile():
+    at = AppTest.from_file(APP).run()
+    at.radio[1].set_value("1600m").run()
+    _text(at, "Best 1600m (past 12 months)").set_value("4:40.00")
+    _text(at, "Best 800m (past 12 months)").set_value("2:20.00")
+    at.button[0].click().run()
+    assert not at.exception
+    assert any("Equivalent times" in md.value for md in at.markdown)
+    assert any(m.label == "Biggest Improvement Opportunity" for m in at.metric)
+
+
+def test_unreadable_time_shows_error():
+    at = AppTest.from_file(APP).run()
+    at.radio[1].set_value("800m").run()
+    _text(at, "Best 800m (past 12 months)").set_value("two minutes").run()
+    assert any("Couldn't read" in e.value for e in at.error)

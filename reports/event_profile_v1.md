@@ -40,6 +40,42 @@ Fair test (gap and improvement measured on separate races):
 | 200 | 27 | +0.31 | +0.37 s |
 | 400 | 12 | +0.45 | +0.44 s |
 
+## Update: middle distance added (1600 and 3200 families)
+
+The profile now also compares the 1600 (1500/1600/mile converted) and 3200
+(3000/3200/2 mile/5000 converted). Pairs of events whose marks correlate
+below 0.3 are no longer fitted (this dropped only the men's 60 vs 800 pair,
+which had a negative slope). The 60-800 fits are otherwise unchanged. NRCD
+college club, rerun with the new events (high school numbers above were not
+rerun: the team files are not kept):
+
+
+Naive test (luck in a one-off PR inflates this):
+
+| Event | Athlete-seasons | Correlation | Next-season gain per 1 s of gap |
+|---|---:|---:|---:|
+| 100 | 400 | +0.43 | +0.42 s |
+| 200 | 478 | +0.45 | +0.44 s |
+| 400 | 279 | +0.26 | +0.30 s |
+| 800 | 584 | +0.23 | +0.29 s |
+| 1600 | 1467 | +0.28 | +0.33 s |
+| 3200 | 869 | +0.37 | +0.40 s |
+
+Fair test (gap and improvement measured on separate races):
+
+| Event | Athlete-seasons | Correlation | Next-season gain per 1 s of gap |
+|---|---:|---:|---:|
+| 100 | 188 | -0.10 | -0.13 s |
+| 200 | 182 | +0.01 | +0.01 s |
+| 400 | 87 | -0.02 | -0.03 s |
+| 800 | 230 | +0.04 | +0.04 s |
+| 1600 | 792 | +0.02 | +0.02 s |
+| 3200 | 419 | +0.07 | +0.08 s |
+
+Same picture as the sprints: on college club athletes a middle-distance gap
+does not predict next-season improvement. There is no high school
+middle-distance data yet to run the test that showed a link for sprinters.
+
 ## Reading
 
 * The naive test looks strong everywhere, but on college club athletes it is all luck: with separate races for gap and improvement the link disappears.

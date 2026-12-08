@@ -61,3 +61,11 @@ def test_next_season_gain_override():
     nxt = predict_400(None, None, 52.0, None, None, None, None, 3, "Next Season Potential",
                       next_season_gain=1.10)["prediction"]
     assert base - nxt == pytest.approx(1.10)
+
+
+def test_middle_distance_events_in_profile():
+    prof = event_profile({"400": 56.0, "800": 125.0, "1600": 300.0, "3200": 640.0}, "M")
+    assert {r["event"] for r in prof["events"]} == {"400", "800", "1600", "3200"}
+    slow_1600 = event_profile({"800": 120.0, "1600": 320.0}, "M")
+    assert slow_1600["biggest_gap"] == "1600"
+    assert slow_1600["limiter"] == "Aerobic Power"

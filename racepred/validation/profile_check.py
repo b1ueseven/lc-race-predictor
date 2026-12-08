@@ -32,20 +32,31 @@ import numpy as np
 
 from racepred.db import connect
 from racepred.insight import profile
+from racepred.models.fitted_middle import FAMILY_OF, to_family
+from racepred.validation import fit_middle
 from racepred.validation.backtest import load_history
 
 EVENTS = profile.EVENTS
+MIDDLE_FAMILIES = ("1600", "3200")
 HAND = {"100": 0.24}  # other events: 0.20 (rough)
 
 
 def rows_from_db(conn):
     out = []
-    for aid, races in load_history(conn, events=tuple(f"{e}m" for e in EVENTS)).items():
+    sprint_events = tuple(f"{e}m" for e in EVENTS if e not in MIDDLE_FAMILIES)
+    for aid, races in load_history(conn, events=sprint_events).items():
         for r in races:
             e = r["event_code"].removesuffix("m")
             if (e == "60") != (r["venue_type"] == "indoor") or r["sex"] not in ("M", "F"):
                 continue
             out.append((f"nrcd:{aid}", r["sex"], e, dt.date.fromisoformat(r["event_date"]), r["mark"]))
+    # 1600 and 3200 families (1500/mile, 3000/2 mile/5000 converted), indoor and
+    # outdoor: most NRCD miles are indoor, and banked-track distance races are
+    # close to outdoor ones.
+    for aid, h in fit_middle.history_from_db(conn).items():
+        for r in h["races"]:
+            if r.family in MIDDLE_FAMILIES:
+                out.append((aid, h["sex"], r.family, r.day, r.mark))
     return out
 
 
@@ -54,7 +65,11 @@ def rows_from_csv(path):
     with open(path, newline="") as f:
         for r in csv.DictReader(f):
             mark = float(r["mark"]) + (HAND.get(r["event"], 0.20) if r.get("hand") == "1" else 0)
-            out.append((r["athlete"], r["sex"], r["event"], dt.date.fromisoformat(r["date"]), mark))
+            event = r["event"]
+            if event.removesuffix("m") not in EVENTS and event in FAMILY_OF:
+                event, mark = to_family(event, mark)  # e.g. a 1500 or mile becomes a 1600
+            out.append((r["athlete"], r["sex"], event.removesuffix("m"),
+                        dt.date.fromisoformat(r["date"]), mark))
     return out
 
 
@@ -85,6 +100,9 @@ def _equivalence_line(x, y):
     return b, np.mean(y) - b * np.mean(x)
 
 
+MIN_CORR = 0.3  # weaker links (e.g. 100m vs 3200m) carry no usable information
+
+
 def fit_pairs(bests, min_n=30):
     fits = {"M": defaultdict(dict), "F": defaultdict(dict)}
     for s in ("M", "F"):
@@ -93,6 +111,8 @@ def fit_pairs(bests, min_n=30):
             if len(pts) < min_n:
                 continue
             X, Y = np.array(pts).T
+            if np.corrcoef(X, Y)[0, 1] < MIN_CORR:
+                continue
             b, a = _equivalence_line(X, Y)
             res = Y - (a + b * X)
             keep = np.abs(res) < 3 * res.std()
@@ -144,7 +164,7 @@ def split_pairs(races, bests):
 
 def _corr_lines(pairs, label, split=False):
     lines = [f"| Event | {label} | Correlation | Next-season gain per 1 s of gap |", "|---|---:|---:|---:|"]
-    for e in ("100", "200", "400", "800"):
+    for e in ("100", "200", "400", "800", "1600", "3200"):
         ps = [p for p in pairs if p[0] == e]
         n = len(ps) // 2 if split else len(ps)
         if n < 10:
@@ -193,7 +213,8 @@ def main(argv=None):
         races, sex = season_races(nrcd_rows)
         fits = fit_pairs(season_bests(races, sex))
         profile.PARAMS.write_text(json.dumps(
-            {"source": "NRCD season bests (60 indoor; 100/200/400/800 outdoor)",
+            {"source": "NRCD season bests (60 indoor; 100/200/400/800 outdoor; "
+                       "1600 = 1500/1600/mile and 3200 = 3000/3200/2 mile/5000, indoor or outdoor)",
              "columns": ["multiplier", "offset", "typical_spread_s", "athlete_seasons"],
              "fits": fits}, indent=1) + "\n")
         profile._fits.cache_clear()

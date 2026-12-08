@@ -7,13 +7,15 @@ from the original 400m predictor and will grow to cover 60m through
 ## Layout
 
 ```
-app.py                       Streamlit app: 400m, 200m and 100m predictors
+app.py                       Streamlit app: 400m, 200m, 100m, 800m and 1600m predictors
 racepred/
   marks.py                   Parse and format times and field marks
   models/baseline_400.py     The original hand-tuned 400m model (the baseline)
   models/fitted_400.py       400m model fitted to data, by sex, with an 80% range
   models/model_200.py        200m model (fitted conversions, optional workout inputs)
   models/model_100.py        100m model (fitted conversions, hand-time and wind adjustments)
+  models/fitted_middle.py    800m and 1600m models fitted to race data (1500/mile, 3000-5000 converted)
+  models/model_middle.py     800m/1600m/1500m/mile predictions from a coach's entered marks
   insight/profile.py         Event profile: each event vs what the other events predict
   models/params/             Saved parameters for fitted models
   db/schema.sql              Results database schema (SQLite now, Postgres-ready)
@@ -23,6 +25,7 @@ racepred/
   validation/fit_400.py      Fit the 400m model and compare it with the baseline
   validation/backtest_200.py Score the 200m model on NRCD and an optional team CSV
   validation/backtest_100.py Score the 100m model on NRCD and an optional team CSV
+  validation/fit_middle.py   Fit and test the 800m and 1600m models (optional team CSV)
   validation/profile_check.py Fit the event profile and test whether its gaps predict improvement
   validation/splits.py       Stable by-athlete train/test split for fitted models
 reports/                     Backtest results
@@ -54,6 +57,7 @@ python -m racepred.ingest.nrcd --src /path/to/nrcd --db data/results.db
 python -m racepred.validation.backtest --db data/results.db --out reports/backtest_400_baseline.md
 python -m racepred.validation.fit_400 --db data/results.db --out reports/fitted_400_v1.md \
     --params racepred/models/params/fitted_400_v1.json
+python -m racepred.validation.fit_middle --db data/results.db --out reports/model_middle_v1.md --save-params
 ```
 
 ## Rules for data
