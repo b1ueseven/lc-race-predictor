@@ -1,0 +1,5 @@
+meet_id,sport_id,meet_name,start_date,end_date,meet_city,meet_state,meet_latitude,meet_longitude,meet_timezone,altitude,nirca_only,regionals,nationals,track_scoring_mode,track_scoring_places,allow_multiple_scoring_relays
+1,3,Spring Opener,2025-03-15,2025-03-15,Spokane,Washington,,,,580.0,False,False,False,,,
+2,3,Spring Classic,2025-04-12,2025-04-13,Spokane,Washington,,,,580.0,False,False,False,,,
+3,3,Conference,2025-05-10,2025-05-10,Spokane,Washington,,,,580.0,False,False,False,,,
+4,1,Fall XC,2024-10-05,2024-10-05,Spokane,Washington,,,,580.0,False,False,False,,,

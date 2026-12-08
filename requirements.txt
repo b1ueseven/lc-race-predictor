@@ -1,1 +1,3 @@
-streamlit
+# Runtime dependencies for the Streamlit app. Pinned so deploys are repeatable.
+streamlit==1.68.0
+numpy==2.5.5

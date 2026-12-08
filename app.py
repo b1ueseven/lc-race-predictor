@@ -1,11 +1,157 @@
 import streamlit as st
-from predictor import predict_400
+from racepred.models import model_100, model_200
+from racepred.insight.profile import EVENT_LABELS, NEXT_SEASON_GAIN_400, event_profile
+from racepred.models.baseline_400 import InputError, goal_targets, predict_400
 
-st.title("Lewis & Clark 400m Predictor")
+st.title("Lewis & Clark Sprint Predictor")
 
 name = st.text_input("Athlete Name")
 
+sex_label = st.radio("Event group", ["Boys", "Girls"], horizontal=True)
+sex = "F" if sex_label == "Girls" else "M"
 
+event = st.radio("Event", ["400m", "200m", "100m"], horizontal=True)
+
+
+def profile_for(marks):
+    try:
+        prof = event_profile(marks, sex)
+    except InputError:
+        return None
+    return prof if len(prof["events"]) >= 2 else None
+
+
+def render_profile(prof):
+    """Biggest improvement opportunity (primary limiter) from the event profile, and how each event compares with the others."""
+    if prof is None:
+        return
+    biggest = prof["biggest_gap"]
+    if biggest:
+        row = next(r for r in prof["events"] if r["event"] == biggest)
+        others = ", ".join(EVENT_LABELS[r["event"]] for r in prof["events"] if r["event"] != biggest)
+        st.metric("Biggest Improvement Opportunity", prof["limiter"], f"{EVENT_LABELS[biggest]} {row['gap']:+.2f} s vs other events",
+                  delta_color="inverse")
+        st.write(f"The {EVENT_LABELS[biggest]} is **{row['gap']:.2f} s** slower than the athlete's {others} "
+                 f"suggest. If it matched them, it would be about **{row['expected']:.2f}**.")
+    else:
+        st.metric("Biggest Improvement Opportunity", prof["limiter"])
+    for note in prof["notes"]:
+        st.caption(note)
+    st.subheader("Event Profile")
+    for r in prof["events"]:
+        st.write(f"{EVENT_LABELS[r['event']]}: {r['mark']:.2f}, expected from other events "
+                 f"{r['expected']:.2f} ({r['gap']:+.2f} s)")
+    st.caption(
+        "Compares each event with what athletes with the same other marks typically run. On past high "
+        "school results, the event with the biggest gap tended to improve most the next season (a small "
+        "sample of 29 athletes); on college athletes it didn't. A place to look, not a diagnosis."
+    )
+
+
+def time_input(label):
+    return st.number_input(label, min_value=0.0, step=0.01, value=None, placeholder="Enter time")
+
+
+def render_200():
+    pr_100 = time_input("100m PR")
+    pr_200 = time_input("200m PR")
+    recent_200 = time_input("Most Recent 200m")
+    pr_400 = time_input("400m PR")
+    st.caption("Optional workout mark. It refines the prediction when entered; leave blank otherwise.")
+    fly_30 = time_input("Flying 30m (hand time, ~30m run-in)")
+    fatigue = st.slider("Fatigue Level", 1, 5, 3)
+    prediction_type = st.selectbox("Prediction Type", list(model_200.PREDICTION_TYPES))
+
+    if not st.button("Predict 200m"):
+        return
+    try:
+        result = model_200.predict_200(pr_100, pr_200, recent_200, pr_400, fly_30,
+                                       fatigue, prediction_type, sex)
+    except InputError as err:
+        st.error(str(err))
+        return
+    if result is None:
+        st.warning("Enter at least one mark to predict.")
+        return
+    for warning in result["warnings"]:
+        st.warning(warning)
+    st.subheader(f"Prediction for {name}")
+    st.metric("Most Likely Race Time for 200m", f"{result['prediction']:.2f}")
+    st.write(f"Likely range: **{result['range_low']:.2f} - {result['range_high']:.2f}**")
+    st.caption(
+        f"About {result['range_coverage']:.0%} of real races land in this range, measured on "
+        "high school results. The range is wider when there's no 200 mark."
+    )
+    st.caption("This is an estimate based on available marks, not a guarantee. Use it as a coaching reference point.")
+    st.subheader("Inputs Used")
+    for label, value, weight in result["estimates"]:
+        st.write(f"{label}: {value:.2f} (weight {weight:.0%})")
+    if fly_30 is not None:
+        st.caption("The flying 30 conversion is an early estimate until it can be checked against your team's results.")
+    render_profile(profile_for({"100": pr_100, "200": pr_200, "400": pr_400}))
+
+
+def wind_input(label):
+    return st.number_input(f"{label} (m/s, + tailwind, - headwind)", min_value=-6.0, max_value=6.0,
+                           step=0.1, value=None, placeholder="Leave blank if unknown")
+
+
+def render_100():
+    pr_100 = time_input("100m PR")
+    pr_100_hand = st.checkbox("100m PR is hand-timed")
+    pr_100_wind = wind_input("100m PR wind")
+    recent_100 = time_input("Most Recent 100m")
+    recent_100_wind = wind_input("Most Recent 100m wind")
+    pr_200 = time_input("200m PR")
+    pr_60 = time_input("Indoor 60m PR")
+    pr_400 = time_input("400m PR")
+    st.caption("Optional workout mark. It refines the prediction when entered; leave blank otherwise.")
+    fly_30 = time_input("Flying 30m (hand time, ~30m run-in)")
+    wind = wind_input("Expected wind")
+    fatigue = st.slider("Fatigue Level", 1, 5, 3)
+    prediction_type = st.selectbox("Prediction Type", list(model_100.PREDICTION_TYPES))
+
+    if not st.button("Predict 100m"):
+        return
+    try:
+        result = model_100.predict_100(pr_100, recent_100, pr_200, pr_60, pr_400, fly_30, pr_100_hand,
+                                       wind, pr_100_wind, recent_100_wind, fatigue, prediction_type, sex)
+    except InputError as err:
+        st.error(str(err))
+        return
+    if result is None:
+        st.warning("Enter at least one mark to predict.")
+        return
+    for warning in result["warnings"]:
+        st.warning(warning)
+    st.subheader(f"Prediction for {name}")
+    st.metric("Most Likely Race Time for 100m", f"{result['prediction']:.2f}")
+    st.write(f"Likely range: **{result['range_low']:.2f} - {result['range_high']:.2f}**")
+    st.caption(
+        f"About {result['range_coverage']:.0%} of real races land in this range, measured on past "
+        "results. The range is wider when there's no 100 mark. Wind isn't in the range: most "
+        "results don't record it."
+    )
+    st.caption("This is an estimate based on available marks, not a guarantee. Use it as a coaching reference point.")
+    st.subheader("Inputs Used")
+    for label, value, weight in result["estimates"]:
+        st.write(f"{label}: {value:.2f} (weight {weight:.0%})")
+    if wind or pr_100_wind or recent_100_wind:
+        st.caption("The wind adjustment uses a published estimate (about 0.05 s per m/s), not your team's results.")
+    if fly_30 is not None:
+        st.caption("The flying 30 conversion is an early estimate until it can be checked against your team's results.")
+    best_100 = pr_100
+    if best_100 is not None:
+        best_100 = model_100.still_air(best_100 + (model_100.HAND_TO_FAT if pr_100_hand else 0), pr_100_wind)
+    render_profile(profile_for({"60": pr_60, "100": best_100, "200": pr_200, "400": pr_400}))
+
+
+if event == "200m":
+    render_200()
+    st.stop()
+if event == "100m":
+    render_100()
+    st.stop()
 
 pr_100 = st.number_input(
     "100m PR",
@@ -45,7 +191,10 @@ relay_400_split = st.number_input(
 )
 special_distance = st.selectbox(
     "Recent Special Endurance Distance",
-    [150, 200, 300]
+    [150, 200, 300],
+    index=None,
+    placeholder="Choose distance",
+    format_func=lambda d: f"{d}m",
 )
 
 special_time = st.number_input(
@@ -74,87 +223,75 @@ prediction_type = st.selectbox(
 
 if st.button("Predict 400m"):
 
-    result = predict_400(
-        pr_100,
-        pr_200,
-        pr_400,
-        recent_400,
-        relay_400_split,
-        special_distance,
-        special_time,
-        fatigue,
-        prediction_type
-    )
+    profile = profile_for({"100": pr_100, "200": pr_200, "400": pr_400})
+    try:
+        result = predict_400(
+            pr_100,
+            pr_200,
+            pr_400,
+            recent_400,
+            relay_400_split,
+            special_distance,
+            special_time,
+            fatigue,
+            prediction_type,
+            sex,
+            NEXT_SEASON_GAIN_400[profile["limiter"]] if profile else None,
+        )
+    except InputError as err:
+        st.error(str(err))
+        st.stop()
 
     if result is None:
         st.warning("Enter at least one mark to predict.")
     else:
         prediction = result["prediction"]
-        confidence = result["confidence"]
         estimates = result["estimates"]
-        limiter = result["limiter"]
-        confidence = min(95, len(estimates) * 20)
+
+        for warning in result["warnings"]:
+            st.warning(warning)
 
         st.subheader(f"Prediction for {name}")
         st.metric("Most Likely Race Time for 400m", f"{prediction:.2f}")
-        st.metric("Confidence", f"{confidence}%")
-        st.metric("Primary Limiter", limiter)
         st.write(f"Prediction Type: {prediction_type}")
         if prediction_type == "Next Season Potential":
             st.caption(
-                "Next Season Potential assumes consistent training, healthy development, and improvement of the athlete's primary limiter over roughly one year."
+                "Next Season Potential assumes consistent training, healthy development, and improvement in the athlete's biggest improvement opportunity over roughly one year."
             )
-        
-        st.write(f"Likely range: **{prediction - 0.35:.2f} - {prediction + 0.35:.2f}**")
+
+        st.write(f"Likely range: **{result['range_low']:.2f} - {result['range_high']:.2f}**")
+        st.caption(
+            f"About {result['range_coverage']:.0%} of real races land in this range, "
+            "measured on past results. The range is wider when there's no 400 mark."
+        )
         st.caption("This is an estimate based on available marks, not a guarantee. Use it as a coaching reference point.")
 
         st.subheader("Inputs Used")
 
         for label, value, weight in estimates:
             st.write(f"{label}: {value:.2f} (weight {weight:.0%})")
-        
+
+        render_profile(profile)
+
         if goal_400 is not None:
             st.subheader("Goal Time Targets")
 
-            gap = prediction - goal_400
-
-            suggested_200 = None
-            suggested_300 = None
-
-            if pr_200 is not None:
-                if gap <= 0.75:
-                    suggested_200 = pr_200 - 0.10
-                elif gap <= 1.5:
-                    suggested_200 = pr_200 - 0.20
-                else:
-                    suggested_200 = pr_200 - 0.35
-            else:
-                suggested_200 = (goal_400 - 5.8) / 2
-
-            if special_distance == 300 and special_time is not None:
-                if gap <= 0.75:
-                    suggested_300 = special_time - 0.40
-                elif gap <= 1.5:
-                    suggested_300 = special_time - 0.80
-                else:
-                    suggested_300 = special_time - 1.20
-            else:
-                suggested_300 = goal_400 - 12.5
+            targets = goal_targets(prediction, goal_400, pr_200, special_distance, special_time, sex)
 
             st.write(f"To target **{goal_400:.2f}**, the most useful supporting marks are likely:")
 
-            st.write(f"200m speed: around **{suggested_200:.2f}**")
-            st.write(f"300m special endurance: around **{suggested_300:.2f}**")
+            st.write(f"200m speed: around **{targets['suggested_200']:.2f}**")
+            st.write(f"300m special endurance: around **{targets['suggested_300']:.2f}**")
 
             st.caption(
                 "These are development targets based on the athlete's current profile, not strict requirements."
             )
 
-            if gap <= 0:
+            if targets["status"] == "within":
                 st.success("This goal is within or below the current projection range.")
-            elif gap <= 0.75:
+            elif targets["status"] == "close":
                 st.info("This goal is close. It likely requires a strong race, good competition, and clean execution.")
-            elif gap <= 1.5:
+            elif targets["status"] == "aggressive":
                 st.warning("This goal is aggressive. It may require improvement in speed, speed endurance, or race execution.")
             else:
                 st.error("This goal is a longer-term target based on the current profile.")

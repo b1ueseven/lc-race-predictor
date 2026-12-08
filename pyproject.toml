@@ -1,0 +1,15 @@
+[project]
+name = "racepred"
+version = "0.1.0"
+description = "Race prediction engine for the Lewis & Clark predictor"
+requires-python = ">=3.11"
+
+[tool.setuptools.packages.find]
+include = ["racepred*"]
+
+[tool.setuptools.package-data]
+"racepred.db" = ["schema.sql"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
