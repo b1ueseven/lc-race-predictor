@@ -15,8 +15,9 @@
   in almost every group (71-75% when the only other event is a 400).
 * The median error is close to zero; the mean is slightly fast (-0.5 s 800, -1.0 s 1600) because a
   few races go badly (falls, illness, tactical jogs). The range accounts for that.
-* **High school check** (two boys' teams, 2026; see below): the 1600 beats repeating the season best
-  (5.75 s vs 6.09 s); the 800 does not (4.30 s vs 3.98 s).
+* **High school check** (two teams, boys and girls, 2026; see below): both models beat repeating
+  the last race or the season best overall (800 4.22 s vs 4.34 s; 1600 6.13 s vs 6.52 s). For boys'
+  800s alone, the season best did better (3.98 s vs 4.30 s).
 * 1500, 1600 and mile races are fitted together with the plain distance conversion. NRCD 1600m
   races run 4-7 s slower than athletes' 1500/mile form (lower-key college club meets). A fitted
   offset for that was tried and removed: it made high school 1600 predictions 4 s too slow.
@@ -72,25 +73,28 @@ What would actually move it: (1) high school results to check and recalibrate on
 coach's workout and mileage data for the weeks before a race, which is the information
 race marks can't carry, and (3) knowing which races were run all-out.
 
-## High school check (two boys' teams, 2026 outdoor)
+## High school check (two teams, boys and girls, 2026 outdoor)
 
 Races were read from the coach's screenshots, anonymised, scored and not saved (names and
-times are not in this repo). 45 athletes, 372 races. Every race was predicted only from earlier
-races that season (no 400 or cross country marks were available), by the NRCD-fitted model with
-no high school fitting.
+times are not in this repo). 84 athletes, 684 races; 6 hand-timed girls' 800s were left out.
+Every race was predicted only from earlier races that season (no 400 or cross country marks were
+available), by the NRCD-fitted model with no high school fitting.
 
 | | Races | Model | Repeat last race | Repeat season best | Avg of best and last | Noise floor | Inside 80% range |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 800 | 142 | 4.30 s (3.0%) | 4.44 s | 3.98 s | 3.94 s | 3.53 s (2.5%) | 76% |
-| 1600 | 146 | 5.75 s (1.9%) | 6.32 s | 6.09 s | 6.03 s | 4.16 s (1.4%) | 87% |
+| 800 boys | 142 | 4.30 s (3.0%) | 4.44 s | 3.98 s | 3.94 s | 3.53 s (2.5%) | 76% |
+| 800 girls | 126 | 4.13 s (2.4%) | 4.93 s | 4.74 s | 4.64 s | 3.37 s (2.0%) | 87% |
+| 800 all | 268 | 4.22 s (2.7%) | 4.67 s | 4.34 s | 4.27 s | 3.45 s (2.3%) | 81% |
+| 1600 boys | 146 | 5.74 s (1.8%) | 6.32 s | 6.09 s | 6.03 s | 4.16 s (1.4%) | 87% |
+| 1600 girls | 122 | 6.60 s (1.7%) | 7.28 s | 7.03 s | 6.57 s | 5.06 s (1.3%) | 93% |
+| 1600 all | 268 | 6.13 s (1.8%) | 6.76 s | 6.52 s | 6.28 s | 4.59 s (1.4%) | 90% |
 
-* High school 800s vary more race to race than college club ones (noise floor 2.5% vs 1.9% of time),
-  while high school 1600s vary less (1.4% vs 1.7%).
-* The 800 model expects more improvement than these boys showed (1.5 s too fast on average,
-  3.9 s for the slowest third). Simple rules are already within 0.4-0.5 s of the floor, so there is
-  little left to gain on the 800 from race marks; refitting on one season of 38 athletes would
-  mostly fit noise.
-* The 1600 ranges are a little wide on high school races (87% inside an 80% range).
+* The 800 model expected more improvement than the boys showed (1.5 s too fast on average), but
+  predicted the girls clearly better than any simple rule. Across both it is the best single
+  choice, so it stays.
+* The 1600 ranges are too wide on high school races (90% inside an 80% range); they were
+  measured on college club races, which vary more. More high school seasons would let them be
+  narrowed.
 
 ## Workout inputs: planned, not built
 
