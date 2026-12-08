@@ -31,6 +31,16 @@ from racepred.models.baseline_400 import SEXES, InputError
 PARAMS = Path(__file__).resolve().parent.parent / "models" / "params" / "event_profile_v1.json"
 EVENTS = ("60", "100", "200", "400", "800")
 EVENT_LABELS = {"60": "60m (indoor)", "100": "100m", "200": "200m", "400": "400m", "800": "800m"}
+# The quality each event's gap points to (coach's labels), and the
+# primary limiter when no event is flagged.
+QUALITY = {"60": "Top-End Speed", "100": "Top-End Speed", "200": "Speed Endurance",
+           "400": "Special Endurance", "800": "Endurance"}
+BALANCED = "Balanced"
+# Next Season Potential gain for the 400 by limiter: the original model's
+# values carried over (400 behind = its "Speed Endurance" 1.10 s; speed
+# behind = its "Top-End Speed" 0.75 s; balanced 0.90 s). Still guesses.
+NEXT_SEASON_GAIN_400 = {"Top-End Speed": 0.75, "Speed Endurance": 0.75, "Special Endurance": 1.10,
+                        "Endurance": 0.90, BALANCED: 0.90}
 FLAG_AT = 1.0  # typical spreads behind before an event is called the biggest gap
 MIN_RACES = 3  # below this, a PR may be one lucky or unlucky day
 
@@ -62,7 +72,8 @@ def event_profile(marks, sex="M", races=None):
     marks: {"100": 11.2, "200": 22.9, "400": 51.5, ...} (best marks, seconds;
     60 is indoor). races: optional {"400": 1, ...} number of races behind each
     mark, used to warn when a PR rests on very few races.
-    Returns {"events": [...], "biggest_gap": event or None, "notes": [...]}.
+    Returns {"events": [...], "biggest_gap": event or None,
+    "limiter": quality label ("Balanced" when nothing is flagged), "notes": [...]}.
     """
     if sex not in SEXES:
         raise InputError(f"Sex must be one of {', '.join(SEXES)}.")
@@ -86,7 +97,7 @@ def event_profile(marks, sex="M", races=None):
     notes = []
     if len(rows) < 2:
         notes.append("Enter marks in at least two events to compare them.")
-        return {"events": rows, "biggest_gap": None, "notes": notes}
+        return {"events": rows, "biggest_gap": None, "limiter": None, "notes": notes}
     worst = max(rows, key=lambda r: r["spreads"])
     biggest = worst["event"] if worst["spreads"] >= FLAG_AT else None
     if biggest and races and races.get(biggest, MIN_RACES) < MIN_RACES:
@@ -94,4 +105,5 @@ def event_profile(marks, sex="M", races=None):
                      "may be one off day rather than a real gap.")
     if biggest is None:
         notes.append("No event is more than a typical spread behind the others: the profile is balanced.")
-    return {"events": rows, "biggest_gap": biggest, "notes": notes}
+    limiter = QUALITY[biggest] if biggest else BALANCED
+    return {"events": rows, "biggest_gap": biggest, "limiter": limiter, "notes": notes}

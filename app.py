@@ -1,6 +1,6 @@
 import streamlit as st
 from racepred.models import model_100, model_200
-from racepred.insight.profile import EVENT_LABELS, event_profile
+from racepred.insight.profile import EVENT_LABELS, NEXT_SEASON_GAIN_400, event_profile
 from racepred.models.baseline_400 import InputError, goal_targets, predict_400
 
 st.title("Lewis & Clark Sprint Predictor")
@@ -13,24 +13,31 @@ sex = "F" if sex_label == "Girls" else "M"
 event = st.radio("Event", ["400m", "200m", "100m"], horizontal=True)
 
 
-def render_profile(marks):
-    """Show where the athlete's events are out of line with each other."""
+def profile_for(marks):
     try:
         prof = event_profile(marks, sex)
     except InputError:
+        return None
+    return prof if len(prof["events"]) >= 2 else None
+
+
+def render_profile(prof):
+    """Biggest improvement opportunity (primary limiter) from the event profile, and how each event compares with the others."""
+    if prof is None:
         return
-    if len(prof["events"]) < 2:
-        return
-    st.subheader("Event Profile")
     biggest = prof["biggest_gap"]
     if biggest:
         row = next(r for r in prof["events"] if r["event"] == biggest)
         others = ", ".join(EVENT_LABELS[r["event"]] for r in prof["events"] if r["event"] != biggest)
-        st.metric("Biggest Gap", EVENT_LABELS[biggest], f"{row['gap']:+.2f} s vs other events", delta_color="inverse")
+        st.metric("Biggest Improvement Opportunity", prof["limiter"], f"{EVENT_LABELS[biggest]} {row['gap']:+.2f} s vs other events",
+                  delta_color="inverse")
         st.write(f"The {EVENT_LABELS[biggest]} is **{row['gap']:.2f} s** slower than the athlete's {others} "
                  f"suggest. If it matched them, it would be about **{row['expected']:.2f}**.")
+    else:
+        st.metric("Biggest Improvement Opportunity", prof["limiter"])
     for note in prof["notes"]:
         st.caption(note)
+    st.subheader("Event Profile")
     for r in prof["events"]:
         st.write(f"{EVENT_LABELS[r['event']]}: {r['mark']:.2f}, expected from other events "
                  f"{r['expected']:.2f} ({r['gap']:+.2f} s)")
@@ -81,7 +88,7 @@ def render_200():
         st.write(f"{label}: {value:.2f} (weight {weight:.0%})")
     if fly_30 is not None:
         st.caption("The flying 30 conversion is an early estimate until it can be checked against your team's results.")
-    render_profile({"100": pr_100, "200": pr_200, "400": pr_400})
+    render_profile(profile_for({"100": pr_100, "200": pr_200, "400": pr_400}))
 
 
 def wind_input(label):
@@ -136,7 +143,7 @@ def render_100():
     best_100 = pr_100
     if best_100 is not None:
         best_100 = model_100.still_air(best_100 + (model_100.HAND_TO_FAT if pr_100_hand else 0), pr_100_wind)
-    render_profile({"60": pr_60, "100": best_100, "200": pr_200, "400": pr_400})
+    render_profile(profile_for({"60": pr_60, "100": best_100, "200": pr_200, "400": pr_400}))
 
 
 if event == "200m":
@@ -216,6 +223,7 @@ prediction_type = st.selectbox(
 
 if st.button("Predict 400m"):
 
+    profile = profile_for({"100": pr_100, "200": pr_200, "400": pr_400})
     try:
         result = predict_400(
             pr_100,
@@ -228,6 +236,7 @@ if st.button("Predict 400m"):
             fatigue,
             prediction_type,
             sex,
+            NEXT_SEASON_GAIN_400[profile["limiter"]] if profile else None,
         )
     except InputError as err:
         st.error(str(err))
@@ -238,18 +247,16 @@ if st.button("Predict 400m"):
     else:
         prediction = result["prediction"]
         estimates = result["estimates"]
-        limiter = result["limiter"]
 
         for warning in result["warnings"]:
             st.warning(warning)
 
         st.subheader(f"Prediction for {name}")
         st.metric("Most Likely Race Time for 400m", f"{prediction:.2f}")
-        st.metric("Primary Limiter", limiter)
         st.write(f"Prediction Type: {prediction_type}")
         if prediction_type == "Next Season Potential":
             st.caption(
-                "Next Season Potential assumes consistent training, healthy development, and improvement of the athlete's primary limiter over roughly one year."
+                "Next Season Potential assumes consistent training, healthy development, and improvement in the athlete's biggest improvement opportunity over roughly one year."
             )
 
         st.write(f"Likely range: **{result['range_low']:.2f} - {result['range_high']:.2f}**")
@@ -264,7 +271,7 @@ if st.button("Predict 400m"):
         for label, value, weight in estimates:
             st.write(f"{label}: {value:.2f} (weight {weight:.0%})")
 
-        render_profile({"100": pr_100, "200": pr_200, "400": pr_400})
+        render_profile(profile)
 
         if goal_400 is not None:
             st.subheader("Goal Time Targets")

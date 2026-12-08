@@ -19,21 +19,21 @@ def test_gap_is_mark_minus_expected():
 def test_flags_a_clearly_lagging_400():
     # A 22.0 200 sprinter who has only run 56.0
     prof = event_profile({"100": 10.9, "200": 22.0, "400": 56.0})
-    assert prof["biggest_gap"] == "400"
+    assert prof["biggest_gap"] == "400" and prof["limiter"] == "Special Endurance"
     row = next(r for r in prof["events"] if r["event"] == "400")
     assert row["spreads"] >= FLAG_AT and row["expected"] < 52
 
 
 def test_flags_a_lagging_100():
     prof = event_profile({"100": 12.2, "200": 22.6, "400": 50.0})
-    assert prof["biggest_gap"] == "100"
+    assert prof["biggest_gap"] == "100" and prof["limiter"] == "Top-End Speed"
 
 
 def test_balanced_profile_flags_nothing():
     m = {"200": 23.0}
     m["400"] = expected_time("400", m, "M")[0]
     prof = event_profile(m)
-    assert prof["biggest_gap"] is None
+    assert prof["biggest_gap"] is None and prof["limiter"] == "Balanced"
     assert any("balanced" in n for n in prof["notes"])
 
 
@@ -53,3 +53,11 @@ def test_girls_use_their_own_fits():
 def test_invalid(marks, sex):
     with pytest.raises(InputError):
         event_profile(marks, sex)
+
+
+def test_next_season_gain_override():
+    from racepred.models.baseline_400 import predict_400
+    base = predict_400(None, None, 52.0, None, None, None, None, 3, "Current Fitness")["prediction"]
+    nxt = predict_400(None, None, 52.0, None, None, None, None, 3, "Next Season Potential",
+                      next_season_gain=1.10)["prediction"]
+    assert base - nxt == pytest.approx(1.10)

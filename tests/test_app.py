@@ -104,5 +104,16 @@ def test_event_profile_shows_biggest_gap():
     _number(at, "Current 400m PR").set_value(56.0)
     at.button[0].click().run()
     assert not at.exception
-    assert any("Event Profile" in s.value for s in at.subheader)
-    assert any(m.label == "Biggest Gap" and m.value == "400m" for m in at.metric)
+    assert any(m.label == "Biggest Improvement Opportunity" and m.value == "Special Endurance" for m in at.metric)
+    assert sum(m.label == "Biggest Improvement Opportunity" for m in at.metric) == 1
+
+
+def test_next_season_uses_profile_limiter():
+    at = AppTest.from_file(APP).run()
+    _number(at, "100m PR").set_value(10.9)
+    _number(at, "200m PR").set_value(22.0)
+    _number(at, "Current 400m PR").set_value(56.0)
+    at.selectbox[1].set_value("Next Season Potential")
+    at.button[0].click().run()
+    assert not at.exception
+    assert any(m.label == "Biggest Improvement Opportunity" and m.value == "Special Endurance" for m in at.metric)

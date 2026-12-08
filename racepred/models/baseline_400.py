@@ -126,9 +126,13 @@ def predict_400(
     fatigue,
     prediction_type,
     sex: str = "M",
+    next_season_gain: float | None = None,
 ):
     """Predict a 400m time. Same inputs and outputs as the original model,
     plus sex ("M" by default, which reproduces the original numbers).
+
+    next_season_gain overrides the Next Season Potential gain that the
+    original limiter would pick (the app passes the event profile's).
 
     Returns None when no marks are given. Raises InputError for invalid
     input. The result dict has the original keys plus "warnings".
@@ -204,7 +208,7 @@ def predict_400(
     limiter = classify_limiter(pr_200, pr_400, sex)
 
     if prediction_type == "Next Season Potential":
-        prediction -= NEXT_SEASON_GAIN[limiter]
+        prediction -= NEXT_SEASON_GAIN[limiter] if next_season_gain is None else next_season_gain
 
     has_400 = any(v is not None for v in (pr_400, recent_400, relay_400_split))
     low, high = RANGE_WITH_400 if has_400 else RANGE_SPEED_ONLY[sex]
