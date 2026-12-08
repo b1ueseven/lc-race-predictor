@@ -131,7 +131,7 @@ def build_cases(history, lookback_days: int) -> list[Case]:
 def score(cases: list[Case]) -> None:
     for c in cases:
         result = predict_400(c.pr_100, c.pr_200, c.pr_400, c.recent_400, None, None, None, 3,
-                             "Current Fitness")
+                             "Current Fitness", c.sex if c.sex in ("M", "F") else "M")
         c.predictions["baseline"] = result["prediction"]
         # The original fixed range, kept so the report shows what it achieved.
         c.range_low = result["prediction"] - LEGACY_RANGE_HALF_WIDTH

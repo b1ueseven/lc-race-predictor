@@ -43,3 +43,12 @@ def test_goal_targets_render():
     at.button[0].click().run()
     assert not at.exception
     assert any("Goal Time Targets" in s.value for s in at.subheader)
+
+
+def test_girls_option_changes_speed_conversion():
+    at = AppTest.from_file(APP).run()
+    at.radio[0].set_value("Girls")
+    _number(at, "200m PR").set_value(26.5)
+    at.button[0].click().run()
+    assert not at.exception
+    assert any(m.value == f"{26.5 * 2.371 - 2.46:.2f}" for m in at.metric)

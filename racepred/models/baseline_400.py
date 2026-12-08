@@ -53,6 +53,21 @@ RELAY_OFFSET = 0.40
 RELAY_WEIGHT = 0.25
 SPEED_200_MULT, SPEED_200_OFFSET, SPEED_200_WEIGHT = 2.0, 5.8, 0.10
 SPEED_100_MULT, SPEED_100_OFFSET, SPEED_100_WEIGHT = 4.0, 7.2, 0.05
+
+# 100/200 -> 400 speed conversions by sex: (multiplier, offset).
+# Boys ("M") keep the original constants. The original constants predicted
+# girls 1.8 s too fast from their 200 (65 high school girls' races), so girls
+# ("F") use a 200 conversion fitted on NRCD women's outdoor 400s with no
+# earlier 400 (least squares on 58 races, trimming errors over 4 s). On the
+# high school girls it cut the 200-only error from 2.08 s to 1.62 s. The
+# NRCD women's 100 fit made high school girls 4 s too slow, so girls keep
+# the original 100 conversion. Refit on high school data when there is
+# enough of it.
+SEXES = ("M", "F")
+SPEED_CONVERSIONS = {
+    "M": {200: (SPEED_200_MULT, SPEED_200_OFFSET), 100: (SPEED_100_MULT, SPEED_100_OFFSET)},
+    "F": {200: (2.371, -2.46), 100: (SPEED_100_MULT, SPEED_100_OFFSET)},
+}
 FATIGUE_NEUTRAL, FATIGUE_PER_POINT = 3, 0.25
 TAPER_GAIN = 0.30
 NEXT_SEASON_GAIN = {
@@ -64,11 +79,12 @@ NEXT_SEASON_GAIN = {
 # about 8 in 10 races land inside. With a 400 mark: measured on the coach's
 # own team, 2024-2026 (110 races, 30 athletes, each athlete scored by a model
 # setting that didn't use them). Without a 400 mark (100/200 only): measured on
-# 276 NRCD college club races, because the team had only 10 such races.
+# 276 NRCD college club races, because the team had only 10 such races
+# (girls: 61 NRCD women's outdoor races, with the girls' conversion below).
 # These replace the original fixed +/-0.35 s, which contained about 1 in 4 races.
 RANGE_COVERAGE = 0.80
 RANGE_WITH_400 = (-1.70, 2.00)
-RANGE_SPEED_ONLY = (-1.70, 6.20)
+RANGE_SPEED_ONLY = {"M": (-1.70, 6.20), "F": (-2.27, 6.49)}
 LEGACY_RANGE_HALF_WIDTH = 0.35
 
 
@@ -109,8 +125,10 @@ def predict_400(
     special_time,
     fatigue,
     prediction_type,
+    sex: str = "M",
 ):
-    """Predict a 400m time. Same inputs and outputs as the original model.
+    """Predict a 400m time. Same inputs and outputs as the original model,
+    plus sex ("M" by default, which reproduces the original numbers).
 
     Returns None when no marks are given. Raises InputError for invalid
     input. The result dict has the original keys plus "warnings".
@@ -126,6 +144,9 @@ def predict_400(
         _check_mark(name, value)
     if not 1 <= fatigue <= 5:
         raise InputError("Fatigue must be between 1 and 5.")
+    if sex not in SEXES:
+        raise InputError(f"Sex must be one of {', '.join(SEXES)}.")
+    conv = SPEED_CONVERSIONS[sex]
     if prediction_type not in PREDICTION_TYPES:
         raise InputError(f"Unknown prediction type: {prediction_type!r}")
 
@@ -145,12 +166,12 @@ def predict_400(
 
     if pr_200 is not None:
         estimates.append(
-            ("200 Speed Conversion", pr_200 * SPEED_200_MULT + SPEED_200_OFFSET, SPEED_200_WEIGHT)
+            ("200 Speed Conversion", pr_200 * conv[200][0] + conv[200][1], SPEED_200_WEIGHT)
         )
 
     if pr_100 is not None:
         estimates.append(
-            ("100 Speed Conversion", pr_100 * SPEED_100_MULT + SPEED_100_OFFSET, SPEED_100_WEIGHT)
+            ("100 Speed Conversion", pr_100 * conv[100][0] + conv[100][1], SPEED_100_WEIGHT)
         )
 
     if special_time is not None:
@@ -180,13 +201,13 @@ def predict_400(
     if prediction_type == "Championship/Tapered":
         prediction -= TAPER_GAIN
 
-    limiter = classify_limiter(pr_200, pr_400)
+    limiter = classify_limiter(pr_200, pr_400, sex)
 
     if prediction_type == "Next Season Potential":
         prediction -= NEXT_SEASON_GAIN[limiter]
 
     has_400 = any(v is not None for v in (pr_400, recent_400, relay_400_split))
-    low, high = RANGE_WITH_400 if has_400 else RANGE_SPEED_ONLY
+    low, high = RANGE_WITH_400 if has_400 else RANGE_SPEED_ONLY[sex]
 
     return {
         "prediction": prediction,
@@ -199,11 +220,12 @@ def predict_400(
     }
 
 
-def classify_limiter(pr_200: float | None, pr_400: float | None) -> str:
+def classify_limiter(pr_200: float | None, pr_400: float | None, sex: str = "M") -> str:
     """Compare a 400 PR with what the 200 PR implies."""
     if pr_200 is None or pr_400 is None:
         return "Balanced"
-    difference = pr_400 - (pr_200 * SPEED_200_MULT + SPEED_200_OFFSET)
+    mult, offset = SPEED_CONVERSIONS[sex][200]
+    difference = pr_400 - (pr_200 * mult + offset)
     if difference > 1.0:
         return "Speed Endurance"
     if difference < -0.5:
@@ -211,7 +233,7 @@ def classify_limiter(pr_200: float | None, pr_400: float | None) -> str:
     return "Balanced"
 
 
-def goal_targets(prediction, goal_400, pr_200, special_distance, special_time):
+def goal_targets(prediction, goal_400, pr_200, special_distance, special_time, sex="M"):
     """Supporting marks for a 400m goal. Same logic as the original app.
 
     Returns gap, suggested_200, suggested_300 and a status of
@@ -227,7 +249,8 @@ def goal_targets(prediction, goal_400, pr_200, special_distance, special_time):
         else:
             suggested_200 = pr_200 - 0.35
     else:
-        suggested_200 = (goal_400 - SPEED_200_OFFSET) / 2
+        mult, offset = SPEED_CONVERSIONS[sex][200]
+        suggested_200 = (goal_400 - offset) / mult
 
     if special_distance == 300 and special_time is not None:
         if gap <= 0.75:

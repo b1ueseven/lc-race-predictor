@@ -5,6 +5,9 @@ st.title("Lewis & Clark 400m Predictor")
 
 name = st.text_input("Athlete Name")
 
+sex_label = st.radio("Event group", ["Boys", "Girls"], horizontal=True)
+sex = "F" if sex_label == "Girls" else "M"
+
 
 
 pr_100 = st.number_input(
@@ -87,7 +90,8 @@ if st.button("Predict 400m"):
             special_distance,
             special_time,
             fatigue,
-            prediction_type
+            prediction_type,
+            sex,
         )
     except InputError as err:
         st.error(str(err))
@@ -127,7 +131,7 @@ if st.button("Predict 400m"):
         if goal_400 is not None:
             st.subheader("Goal Time Targets")
 
-            targets = goal_targets(prediction, goal_400, pr_200, special_distance, special_time)
+            targets = goal_targets(prediction, goal_400, pr_200, special_distance, special_time, sex)
 
             st.write(f"To target **{goal_400:.2f}**, the most useful supporting marks are likely:")
 

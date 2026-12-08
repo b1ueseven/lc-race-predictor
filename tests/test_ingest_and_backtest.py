@@ -73,7 +73,7 @@ def test_backtest_uses_only_earlier_marks(db):
     speed_only = by_date[(a102, "2025-04-12")]
     assert speed_only.pr_400 is None and speed_only.pr_200 == 27.1
     assert "last 400" not in speed_only.predictions
-    assert speed_only.predictions["baseline"] == pytest.approx(27.1 * 2 + 5.8)
+    assert speed_only.predictions["baseline"] == pytest.approx(27.1 * 2.371 - 2.46)  # girls conversion
 
     assert "# 400m baseline backtest" in text
 

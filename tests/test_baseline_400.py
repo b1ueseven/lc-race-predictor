@@ -135,3 +135,31 @@ def test_speed_only_range_is_wider_and_skewed_slow():
     r = predict_400(11.0, 22.5, None, None, None, None, None, 3, "Current Fitness")
     assert r["range_high"] - r["prediction"] == pytest.approx(6.20)
     assert r["prediction"] - r["range_low"] == pytest.approx(1.70)
+
+
+def test_girls_use_their_own_speed_conversion():
+    boys = predict_400(None, 26.5, None, None, None, None, None, 3, "Current Fitness")
+    girls = predict_400(None, 26.5, None, None, None, None, None, 3, "Current Fitness", "F")
+    assert boys["prediction"] == pytest.approx(26.5 * 2 + 5.8)
+    assert girls["prediction"] == pytest.approx(26.5 * 2.371 - 2.46)
+    assert girls["range_high"] - girls["prediction"] == pytest.approx(6.49)
+
+
+def test_sex_only_changes_speed_conversions():
+    # With only 400 marks, boys and girls get the same prediction and range.
+    b = predict_400(None, None, 60.0, 61.0, None, None, None, 3, "Current Fitness")
+    g = predict_400(None, None, 60.0, 61.0, None, None, None, 3, "Current Fitness", "F")
+    assert (b["prediction"], b["range_low"], b["range_high"]) == (g["prediction"], g["range_low"], g["range_high"])
+
+
+def test_girls_limiter_and_goal_use_girls_conversion():
+    # 61.0 vs 2.371*26.5-2.46 = 60.37: balanced for girls; the boys formula says speed endurance.
+    assert predict_400(None, 26.5, 61.0, None, None, None, None, 3, "Current Fitness", "F")["limiter"] == "Balanced"
+    assert predict_400(None, 26.5, 61.0, None, None, None, None, 3, "Current Fitness")["limiter"] == "Speed Endurance"
+    t = goal_targets(62.0, 60.0, None, None, None, "F")
+    assert t["suggested_200"] == pytest.approx((60.0 + 2.46) / 2.371)
+
+
+def test_unknown_sex_rejected():
+    with pytest.raises(InputError):
+        predict_400(None, None, 52.0, None, None, None, None, 3, "Current Fitness", "Z")
