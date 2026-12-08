@@ -52,3 +52,14 @@ def test_girls_option_changes_speed_conversion():
     at.button[0].click().run()
     assert not at.exception
     assert any(m.value == f"{26.5 * 2.371 - 2.46:.2f}" for m in at.metric)
+
+
+def test_200_event_predicts():
+    at = AppTest.from_file(APP).run()
+    at.radio[1].set_value("200m").run()
+    _number(at, "200m PR").set_value(23.0)
+    _number(at, "Most Recent 200m").set_value(23.4)
+    at.button[0].click().run()
+    assert not at.exception
+    assert any(m.label == "Most Likely Race Time for 200m" for m in at.metric)
+    assert any("80% of real races" in c.value for c in at.caption)

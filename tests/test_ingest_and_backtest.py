@@ -93,3 +93,21 @@ def test_fit_report_runs_on_tiny_data(db):
     # Too little data to fit anything: every race falls back to the baseline.
     assert all(c.predictions["fitted"] == c.predictions["baseline"] for c in cases)
     assert "# 400m fitted model v1" in text
+
+
+def test_backtest_200_on_team_csv(tmp_path):
+    from racepred.validation import backtest_200
+
+    path = tmp_path / "team.csv"
+    path.write_text(
+        "athlete,sex,date,event,mark,hand\n"
+        "A,M,2025-03-20,200,23.50,0\n"
+        "A,M,2025-03-27,100,11.40,0\n"
+        "A,M,2025-04-03,200,23.10,0\n"
+        "A,M,2025-04-10,200,23.00,1\n"   # hand time: input only, not scored
+        "A,M,2025-04-17,200,22.90,0\n"
+    )
+    cases = backtest_200.build_cases(backtest_200.history_from_csv(path))
+    assert [c["actual"] for c in cases] == [23.10, 22.90]
+    assert cases[1]["pr_200"] == 23.00 and cases[1]["recent_200"] == 23.00
+    assert cases[0]["pr_100"] == 11.40

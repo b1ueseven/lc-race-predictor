@@ -1,14 +1,63 @@
 import streamlit as st
+from racepred.models import model_200
 from racepred.models.baseline_400 import InputError, goal_targets, predict_400
 
-st.title("Lewis & Clark 400m Predictor")
+st.title("Lewis & Clark Sprint Predictor")
 
 name = st.text_input("Athlete Name")
 
 sex_label = st.radio("Event group", ["Boys", "Girls"], horizontal=True)
 sex = "F" if sex_label == "Girls" else "M"
 
+event = st.radio("Event", ["400m", "200m"], horizontal=True)
 
+
+def time_input(label):
+    return st.number_input(label, min_value=0.0, step=0.01, value=None, placeholder="Enter time")
+
+
+def render_200():
+    pr_100 = time_input("100m PR")
+    pr_200 = time_input("200m PR")
+    recent_200 = time_input("Most Recent 200m")
+    pr_400 = time_input("400m PR")
+    st.caption("Optional workout marks. They refine the prediction when entered; leave blank otherwise.")
+    fly_30 = time_input("Flying 30m (electronic)")
+    tt_150 = time_input("150m Time Trial")
+    fatigue = st.slider("Fatigue Level", 1, 5, 3)
+    prediction_type = st.selectbox("Prediction Type", list(model_200.PREDICTION_TYPES))
+
+    if not st.button("Predict 200m"):
+        return
+    try:
+        result = model_200.predict_200(pr_100, pr_200, recent_200, pr_400, fly_30, tt_150,
+                                       fatigue, prediction_type, sex)
+    except InputError as err:
+        st.error(str(err))
+        return
+    if result is None:
+        st.warning("Enter at least one mark to predict.")
+        return
+    for warning in result["warnings"]:
+        st.warning(warning)
+    st.subheader(f"Prediction for {name}")
+    st.metric("Most Likely Race Time for 200m", f"{result['prediction']:.2f}")
+    st.write(f"Likely range: **{result['range_low']:.2f} - {result['range_high']:.2f}**")
+    st.caption(
+        f"About {result['range_coverage']:.0%} of real races land in this range, measured on "
+        "high school results. The range is wider when there's no 200 mark."
+    )
+    st.caption("This is an estimate based on available marks, not a guarantee. Use it as a coaching reference point.")
+    st.subheader("Inputs Used")
+    for label, value, weight in result["estimates"]:
+        st.write(f"{label}: {value:.2f} (weight {weight:.0%})")
+    if fly_30 is not None or tt_150 is not None:
+        st.caption("Workout conversions are early estimates until they can be checked against your team's results.")
+
+
+if event == "200m":
+    render_200()
+    st.stop()
 
 pr_100 = st.number_input(
     "100m PR",
