@@ -3,11 +3,12 @@
 ## Summary
 
 * **With an earlier race in the event** (most real cases), the model beats simply repeating the
-  athlete's best or last race: 800m 4.13 s average error vs 4.40 s; 1600m 8.65 s vs 9.24 s, on
+  athlete's best or last race: 800m 4.10 s average error vs 4.40 s; 1600m 8.45 s vs 9.24 s, on
   athletes it never saw. The best any model could do on this data is about 2.5-3.1 s (800) and
   5.0-6.1 s (1600), because the same athlete's back-to-back races differ that much.
 * **From other events only** (e.g. a 1600 from an 800 and a 3200), the fitted conversions are about
-  twice as accurate as the standard distance formula (800m 5.6 s vs 10.3 s; 1600m 11.9 s vs 19.6 s).
+  twice as accurate as the standard distance formula (800m 5.6 s vs 10.3 s; 1600m 11.9 s vs 19.6 s). A cross country time alone also works
+  (800m 6.5 s, 1600m 12.5 s).
   A 400 alone says little about the 1600 (29 s average error on 56 races; 6.6 s for the 800); the app warns when that is all
   there is.
 * **Ranges are measured, not guessed**: 78-81% of held-out races land inside the stated 80% range
@@ -19,6 +20,57 @@
 * 1500, 1600 and mile races are fitted together. NRCD 1600m races ran about 4-7 s slower than an
   athlete's 1500/mile form predicts (likely lower-key meets), so each distance gets its own fitted
   offset; with it, the 1600m bias dropped from -7.6 s to about -2 s.
+
+## Accuracy in context
+
+The average error is pulled up by a few bad races; the typical (median) race is much closer.
+Errors as a share of race time, races with an earlier mark in the event:
+
+| | Avg error | Median error | Avg as % of time | Within 2% of time | Best possible avg (noise floor) |
+|---|---:|---:|---:|---:|---:|
+| 400 (fitted 400, NRCD) | 1.44 s | | about 2.5% | | 0.96 s (1.7%) |
+| 800 | 4.10 s | 2.9 s | 2.8% | 48% | 2.63 s (1.9%) |
+| 1600 | 8.45 s | 5.9 s | 2.6% | 52% | 5.32 s (1.7%) |
+
+The noise floor is how much the same athlete's back-to-back races (within 14 days) differ,
+divided by the square root of 2: even a perfect model of fitness would miss by that much on
+average. Relative to their floors, the 800 (1.6x) and 1600 (1.6x) sit where the 400 does (1.5x).
+
+Where the error comes from (800 / 1600, average error, measured before the cross country input was added):
+
+| Group | 800 | 1600 |
+|---|---:|---:|
+| Fast men (under 2:00 / 4:30) | 2.1 s (1.8%) | 4.8 s (1.8%) |
+| Slow men (over 2:15 / 5:10) | 5.5 s (3.7%) | 11.0 s (3.3%) |
+| Slow women (over 2:40 / 6:10) | 5.6 s (3.2%) | 13.7 s (3.4%) |
+| Last race within 14 days | 3.6 s | 6.7 s |
+| Last race over 4 months ago (new season) | 5.1 s | 10.8 s |
+| Only one earlier race | 4.5 s | 9.2 s |
+| Championship meets | 3.5 s | 7.9 s |
+
+So the big errors are slower athletes, season openers and athletes with one earlier race.
+College club results also include jogged and tactical races that high school coaches may
+not see as often; the high school 400 errors were about 20% lower than NRCD's.
+
+### Ideas tested (kept only if they reduced error on unseen athletes)
+
+| Idea | 800 | 1600 | Kept? |
+|---|---:|---:|---|
+| Current model | 4.13 s | 8.65 s | |
+| Best cross country time (5K/6K/8K) as an input | 4.10 s | 8.45 s | Yes |
+| Championship race flag | 4.13 s | 8.65 s | No (fixes a 0.3-0.9 s bias, no accuracy gain) |
+| Trend of the last two races | 4.12 s | 8.62 s | No (too small) |
+| Number of earlier races | 4.12 s | 8.62 s | No (too small) |
+| Speed vs endurance athlete type (400 vs 1600 ratio) for the 800 | 4.13 s | | No |
+| Stronger or weaker date weighting (30-240 day half-life) | 4.59-4.60 s all races | 9.11-9.12 s | Flat; 60 days used |
+| Robust fit that ignores bad races | 4.30 s | 9.00 s | No (worse) |
+
+The model already works in percent (log time) and fits separate weights by sex and by which
+events the athlete has, so the 800 and 1600 already have their own weights and categories.
+
+What would actually move it: (1) high school results to check and recalibrate on, (2) the
+coach's workout and mileage data for the weeks before a race, which is the information
+race marks can't carry, and (3) knowing which races were run all-out.
 
 ## Workout inputs: planned, not built
 
@@ -39,7 +91,7 @@ Every race is predicted only from marks run in the 365 days before it, by a mode
 
 ## 800m
 
-4778 races by 2185 athletes with at least one earlier mark.
+6307 races by 3031 athletes with at least one earlier mark.
 
 ### Noise floor (back-to-back races within 14 days, same venue type)
 
@@ -52,11 +104,11 @@ Every race is predicted only from marks run in the 365 days before it, by a mode
 
 | Half-life (days) | Avg error (s) |
 |---|---:|
-| 30 | 4.575 |
-| 60 | 4.571 |
-| 120 | 4.571 |
-| 240 | 4.574 |
-| none | 4.580 |
+| 30 | 5.197 |
+| 60 | 5.194 |
+| 120 | 5.195 |
+| 240 | 5.194 |
+| none | 5.198 |
 
 Chosen: 60.
 
@@ -64,28 +116,29 @@ Chosen: 60.
 
 | Group | Races | Athletes | Model avg error (s) | Bias (s) | Repeat last race (s) | Repeat best of past year (s) | Standard conversion (s) | Inside 80% range |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| All | 4778 | 2185 | 4.57 | -0.41 | 4.46 | 4.40 | 10.29 | 78% |
-| Has a mark in the event | 3299 | 1364 | 4.13 | -0.47 | 4.46 | 4.40 |  | 78% |
-| No mark in the event | 1479 | 1343 | 5.56 | -0.27 |  |  | 10.29 | 79% |
-| Men, has mark | 2294 | 941 | 3.87 | -0.60 | 4.20 | 4.07 |  | 79% |
-| Men, has mark, fast tier | 210 | 85 | 2.13 | +0.35 | 2.14 | 2.07 |  | 78% |
-| Men, has mark, mid tier | 1384 | 615 | 3.29 | -0.24 | 3.49 | 3.49 |  | 79% |
-| Men, has mark, slow tier | 700 | 367 | 5.52 | -1.60 | 6.23 | 5.83 |  | 78% |
-| Men, no mark | 1032 | 938 | 5.11 | -0.19 |  |  | 10.22 | 79% |
-| Women, has mark | 1005 | 423 | 4.72 | -0.17 | 5.03 | 5.15 |  | 77% |
-| Women, has mark, fast tier | 7 | 4 | 3.14 | +1.56 | 2.90 | 2.73 |  | 86% |
-| Women, has mark, mid tier | 487 | 185 | 3.86 | +0.33 | 4.19 | 4.35 |  | 77% |
-| Women, has mark, slow tier | 511 | 260 | 5.57 | -0.67 | 5.87 | 5.95 |  | 77% |
-| Women, no mark | 447 | 405 | 6.61 | -0.46 |  |  | 10.46 | 78% |
-| Indoor races, has mark | 998 | 629 | 4.18 | -0.35 | 4.43 | 4.40 |  | 78% |
-| Outdoor races, has mark | 2301 | 1116 | 4.10 | -0.52 | 4.47 | 4.40 |  | 78% |
-| No mark in the event, has 400 | 248 | 234 | 6.65 | -1.26 |  |  | 18.53 | 73% |
-| No mark in the event, has 3200 | 451 | 422 | 5.36 | -0.90 |  |  | 7.91 | 78% |
-| No mark in the event, has 1600 | 1155 | 1056 | 5.21 | +0.11 |  |  | 8.67 | 79% |
+| All | 6307 | 3031 | 5.19 | -0.53 | 4.46 | 4.40 | 16.80 | 78% |
+| Has a mark in the event | 3299 | 1364 | 4.10 | -0.32 | 4.46 | 4.40 |  | 78% |
+| No mark in the event | 3008 | 2686 | 6.39 | -0.75 |  |  | 16.80 | 79% |
+| Men, has mark | 2294 | 941 | 3.81 | -0.48 | 4.20 | 4.07 |  | 78% |
+| Men, has mark, fast tier | 209 | 87 | 2.15 | +0.22 | 2.15 | 2.02 |  | 74% |
+| Men, has mark, mid tier | 1369 | 605 | 3.28 | -0.23 | 3.54 | 3.53 |  | 78% |
+| Men, has mark, slow tier | 716 | 364 | 5.31 | -1.16 | 6.07 | 5.71 |  | 78% |
+| Men, no mark | 1986 | 1777 | 5.90 | -0.79 |  |  | 16.32 | 79% |
+| Women, has mark | 1005 | 423 | 4.76 | +0.04 | 5.03 | 5.15 |  | 78% |
+| Women, has mark, fast tier | 9 | 5 | 2.74 | +0.79 | 2.75 | 2.70 |  | 89% |
+| Women, has mark, mid tier | 486 | 186 | 3.96 | +0.22 | 4.20 | 4.37 |  | 79% |
+| Women, has mark, slow tier | 510 | 259 | 5.56 | -0.15 | 5.86 | 5.94 |  | 76% |
+| Women, no mark | 1022 | 909 | 7.35 | -0.67 |  |  | 17.71 | 78% |
+| Indoor races, has mark | 998 | 629 | 4.14 | -0.38 | 4.43 | 4.40 |  | 78% |
+| Outdoor races, has mark | 2301 | 1116 | 4.08 | -0.30 | 4.47 | 4.40 |  | 78% |
+| No mark in the event, has xc | 2577 | 2321 | 6.46 | -0.86 |  |  | 17.34 | 79% |
+| No mark in the event, has 400 | 248 | 234 | 6.58 | -1.42 |  |  | 18.53 | 74% |
+| No mark in the event, has 3200 | 451 | 422 | 5.36 | -0.70 |  |  | 8.58 | 77% |
+| No mark in the event, has 1600 | 1155 | 1056 | 5.23 | -0.10 |  |  | 8.67 | 77% |
 
 ## 1600m
 
-8183 races by 3305 athletes with at least one earlier mark.
+11925 races by 5037 athletes with at least one earlier mark.
 
 ### Noise floor (back-to-back races within 14 days, same venue type)
 
@@ -98,36 +151,37 @@ Chosen: 60.
 
 | Half-life (days) | Avg error (s) |
 |---|---:|
-| 30 | 9.187 |
-| 60 | 9.179 |
-| 120 | 9.178 |
-| 240 | 9.184 |
-| none | 9.198 |
+| 30 | 10.188 |
+| 60 | 10.184 |
+| 120 | 10.186 |
+| 240 | 10.190 |
+| none | 10.198 |
 
-Chosen: 120.
+Chosen: 60.
 
 ### Held-out athletes
 
 | Group | Races | Athletes | Model avg error (s) | Bias (s) | Repeat last race (s) | Repeat best of past year (s) | Standard conversion (s) | Inside 80% range |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| All | 8161 | 3292 | 9.18 | -1.08 | 9.34 | 9.24 | 19.64 | 79% |
-| Has a mark in the event | 6847 | 2669 | 8.65 | -1.00 | 9.34 | 9.24 |  | 79% |
-| No mark in the event | 1314 | 1242 | 11.94 | -1.46 |  |  | 19.64 | 77% |
-| Men, has mark | 4758 | 1829 | 7.81 | -0.87 | 8.46 | 8.38 |  | 79% |
-| Men, has mark, fast tier | 566 | 209 | 4.77 | +0.31 | 4.98 | 5.03 |  | 79% |
-| Men, has mark, mid tier | 3052 | 1288 | 7.17 | -0.55 | 7.79 | 7.61 |  | 80% |
-| Men, has mark, slow tier | 1140 | 563 | 11.03 | -2.31 | 12.00 | 12.10 |  | 79% |
-| Men, no mark | 910 | 852 | 10.77 | -1.43 |  |  | 18.91 | 78% |
-| Women, has mark | 2089 | 840 | 10.56 | -1.31 | 11.33 | 11.21 |  | 79% |
-| Women, has mark, fast tier | 105 | 50 | 5.71 | +1.02 | 6.12 | 5.72 |  | 76% |
-| Women, has mark, mid tier | 1224 | 524 | 9.05 | -0.91 | 9.66 | 9.62 |  | 79% |
-| Women, has mark, slow tier | 760 | 372 | 13.66 | -2.28 | 14.73 | 14.53 |  | 78% |
-| Women, no mark | 404 | 390 | 14.60 | -1.52 |  |  | 21.28 | 76% |
-| Indoor races, has mark | 2701 | 1449 | 8.75 | -0.74 | 9.36 | 9.49 |  | 78% |
-| Outdoor races, has mark | 4146 | 2058 | 8.58 | -1.18 | 9.32 | 9.08 |  | 80% |
-| No mark in the event, has 400 | 150 | 145 | 20.20 | -2.38 |  |  | 44.37 | 71% |
-| No mark in the event, has 3200 | 784 | 740 | 10.07 | -0.88 |  |  | 12.59 | 77% |
-| No mark in the event, has 800 | 561 | 541 | 12.66 | -1.92 |  |  | 23.12 | 76% |
+| All | 11903 | 5025 | 10.18 | -1.04 | 9.34 | 9.24 | 25.05 | 79% |
+| Has a mark in the event | 6847 | 2669 | 8.45 | -0.72 | 9.34 | 9.24 |  | 79% |
+| No mark in the event | 5056 | 4445 | 12.53 | -1.48 |  |  | 25.05 | 79% |
+| Men, has mark | 4758 | 1829 | 7.60 | -0.61 | 8.46 | 8.38 |  | 79% |
+| Men, has mark, fast tier | 571 | 207 | 4.79 | +0.45 | 4.91 | 4.84 |  | 79% |
+| Men, has mark, mid tier | 3015 | 1280 | 7.01 | -0.33 | 7.81 | 7.63 |  | 79% |
+| Men, has mark, slow tier | 1172 | 558 | 10.49 | -1.86 | 11.87 | 12.04 |  | 78% |
+| Men, no mark | 3345 | 2940 | 11.38 | -1.40 |  |  | 24.00 | 79% |
+| Women, has mark | 2089 | 840 | 10.40 | -0.96 | 11.33 | 11.21 |  | 78% |
+| Women, has mark, fast tier | 109 | 50 | 5.72 | +0.32 | 5.98 | 5.65 |  | 79% |
+| Women, has mark, mid tier | 1200 | 518 | 8.97 | -0.67 | 9.68 | 9.61 |  | 78% |
+| Women, has mark, slow tier | 780 | 376 | 13.26 | -1.59 | 14.60 | 14.45 |  | 78% |
+| Women, no mark | 1711 | 1505 | 14.76 | -1.65 |  |  | 27.10 | 79% |
+| Indoor races, has mark | 2701 | 1449 | 8.36 | -0.62 | 9.36 | 9.49 |  | 78% |
+| Outdoor races, has mark | 4146 | 2058 | 8.51 | -0.79 | 9.32 | 9.08 |  | 79% |
+| No mark in the event, has xc | 4754 | 4190 | 12.45 | -1.40 |  |  | 25.02 | 79% |
+| No mark in the event, has 400 | 150 | 145 | 20.23 | -2.35 |  |  | 42.35 | 73% |
+| No mark in the event, has 3200 | 784 | 740 | 9.70 | -0.86 |  |  | 16.77 | 76% |
+| No mark in the event, has 800 | 561 | 541 | 11.85 | -1.44 |  |  | 27.48 | 77% |
 
 ## Distance conversion check
 

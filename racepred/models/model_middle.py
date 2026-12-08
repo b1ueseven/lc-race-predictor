@@ -22,7 +22,9 @@ from racepred.models.fitted_middle import (
 
 TARGET_EVENTS = {"800m": "800", "1500m": "1600", "1600m": "1600", "mile": "1600"}
 EVENT_NAMES = {"400m": "400m", "800m": "800m", "1500m": "1500m", "1600m": "1600m", "mile": "Mile",
-               "3000m": "3000m", "3200m": "3200m", "2mile": "2 Mile", "5000m": "5000m"}
+               "3000m": "3000m", "3200m": "3200m", "2mile": "2 Mile", "5000m": "5000m",
+               "xc:5000m": "5K cross country", "xc:6000m": "6K cross country",
+               "xc:8000m": "8K cross country"}
 RANGE_COVERAGE = 0.80
 
 
@@ -58,8 +60,8 @@ def predict_middle(target_event: str, races: list[Race], sex: str = "M",
     """Predict an 800m, 1500m, 1600m or mile time in seconds.
 
     races: the athlete's marks from the past year in any of 400m, 800m,
-    1500m, 1600m, mile, 3000m, 3200m, 2 mile, 5000m (marks older than a
-    year are ignored). Returns None when no usable mark is entered.
+    1500m, 1600m, mile, 3000m, 3200m, 2 mile, 5000m, or cross country
+    5K/6K/8K (marks older than a year are ignored). Returns None when no usable mark is entered.
     """
     _check(races, sex, target_event)
     family = TARGET_EVENTS[target_event]
@@ -119,5 +121,6 @@ def profile_marks(races: list[Race]) -> dict:
         if r.days_ago > LOOKBACK_DAYS:
             continue
         fam, eq = to_family(r.event, r.mark)
-        best[fam] = min(best.get(fam, eq), eq)
+        if fam != "xc":  # courses differ too much to compare with track events
+            best[fam] = min(best.get(fam, eq), eq)
     return best

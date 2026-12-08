@@ -216,6 +216,12 @@ def render_middle(group):
     code, mark = other_family_input("3200", "mid_3200")
     if mark is not None:
         races.append(model_middle.Race(code, mark, 30))
+    cols = st.columns([1, 2])
+    xc_code = cols[0].selectbox("Cross country", ["xc:5000m", "xc:6000m", "xc:8000m"], key="mid_xc_event",
+                                format_func=model_middle.EVENT_NAMES.get)
+    xc = mark_input(f"Best {model_middle.EVENT_NAMES[xc_code]} (past 12 months)", "mid_xc")
+    if xc is not None:
+        races.append(model_middle.Race(xc_code, xc, 90))
     target_indoor = st.checkbox("Race to predict is indoors", key="mid_target_indoor")
 
     if not st.button(f"Predict {name_t}"):

@@ -37,7 +37,7 @@ import numpy as np
 
 from racepred.db import connect
 from racepred.models.fitted_middle import (
-    DISTANCE_EXPONENT, DISTANCES, FAMILY_OF, LOOKBACK_DAYS, OTHER_INPUTS, PARAMS_DIR, SANE, TARGETS,
+    DISTANCE_EXPONENT, DISTANCES, FAMILY_DISTANCE, FAMILY_OF, LOOKBACK_DAYS, OTHER_INPUTS, PARAMS_DIR, SANE, TARGETS,
     TIERS, FittedMiddle, Marks, to_family,
 )
 from racepred.validation.splits import athlete_fold
@@ -68,6 +68,7 @@ class Case:
     other_raw: dict = field(default_factory=dict)  # best raw (code, mark) per other family
     predictions: dict = field(default_factory=dict)
     fitted_range: tuple | None = None
+    day: dt.date | None = None
 
 
 def _add(hist, athlete, sex, day, code, mark, venue):
@@ -92,7 +93,7 @@ def history_from_db(conn):
         JOIN meet m ON m.meet_id = r.meet_id
         WHERE r.event_code IN ({', '.join('?' for _ in CODES)})
           AND r.status = 'ok' AND r.mark IS NOT NULL AND r.relay_leg IS NULL
-          AND m.venue_type IN ('outdoor', 'indoor')
+          AND m.venue_type IN ('outdoor', 'indoor', 'xc')
         """, CODES).fetchall()
     hist = _new_hist()
     for aid, sex, code, day, mark, venue in rows:
@@ -135,7 +136,7 @@ def build_cases(hist, target: str) -> list[Case]:
                 continue
             m = Marks(h["sex"], [((t.day - r.day).days, r.mark, r.venue) for r in same], others,
                       t.venue == "indoor", t.code, same[0].code if same else None)
-            cases.append(Case(aid, h["sex"], target, t.code, t.venue, t.mark, m, raw))
+            cases.append(Case(aid, h["sex"], target, t.code, t.venue, t.mark, m, raw, day=t.day))
     return cases
 
 
@@ -146,8 +147,9 @@ def benchmarks(cases: list[Case]) -> None:
             c.predictions["best"] = min(x for _, x, _ in c.marks.prior)
         else:
             # Standard conversion from the nearest other event by distance.
-            fam = min(c.marks.others, key=lambda f: abs(math.log(int(f) / int(c.target))))
-            c.predictions["convert"] = c.marks.others[fam] * (int(c.target) / int(fam)) ** DISTANCE_EXPONENT
+            dist = lambda f: FAMILY_DISTANCE[f]  # noqa: E731
+            fam = min(c.marks.others, key=lambda f: abs(math.log(dist(f) / dist(c.target))))
+            c.predictions["convert"] = c.marks.others[fam] * (dist(c.target) / dist(fam)) ** DISTANCE_EXPONENT
 
 
 def noise_floor(hist, target: str, max_days: int = 14) -> dict:
@@ -254,7 +256,7 @@ def exponent_check(hist, pairs=(("1500m", "mile"), ("1500m", "1600m"), ("3000m",
 
 
 def _fam_dist(r):
-    return {"400": 400.0, "800": 800.0, "1600": 1600.0, "3200": 3200.0}[r.family]
+    return {"400": 400.0, "800": 800.0, "1600": 1600.0, "3200": 3200.0, "xc": 3200.0}[r.family]
 
 
 def run(conn, team_csv=None, save=False):

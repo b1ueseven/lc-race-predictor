@@ -10,6 +10,9 @@ middle distance:
   (DISTANCE_EXPONENT, checked on NRCD in reports/model_middle_v1.md).
 * The model works in log time, so a conversion is a ratio (a 2% gap is
   2% for a 2:00 runner and for a 2:40 runner).
+* Best cross country time of the past year (5K, 6K or 8K, converted)
+  is an optional input. It cut the 1600 error by about 2% on held-out
+  athletes; courses vary, so it never replaces a track mark.
 * For the target event it uses the athlete's best in the past year, the
   most recent race, a date-weighted "form" mark and the days since the
   last race. Other events (400, 800 or 1600, 3200) come in as bests.
@@ -39,24 +42,28 @@ PARAMS_DIR = Path(__file__).resolve().parent / "params"
 DISTANCE_EXPONENT = 1.07
 DISTANCES = {"400m": 400.0, "600m": 600.0, "800m": 800.0, "1000m": 1000.0,
              "1500m": 1500.0, "1600m": 1600.0, "mile": 1609.344,
-             "3000m": 3000.0, "3200m": 3200.0, "2mile": 3218.688, "5000m": 5000.0}
+             "3000m": 3000.0, "3200m": 3200.0, "2mile": 3218.688, "5000m": 5000.0,
+             "xc:5000m": 5000.0, "xc:6000m": 6000.0, "xc:8000m": 8000.0}
 # Family -> member event codes. Marks are converted to the family's distance.
 FAMILIES = {
     "400": ("400m",),
     "800": ("800m",),
     "1600": ("1500m", "1600m", "mile"),
     "3200": ("3000m", "3200m", "2mile", "5000m"),
+    # Cross country, converted to a 3200-equivalent but kept apart from track
+    # marks: courses differ, so it gets its own fitted weight.
+    "xc": ("xc:5000m", "xc:6000m", "xc:8000m"),
 }
-FAMILY_DISTANCE = {"400": 400.0, "800": 800.0, "1600": 1600.0, "3200": 3200.0}
+FAMILY_DISTANCE = {"400": 400.0, "800": 800.0, "1600": 1600.0, "3200": 3200.0, "xc": 3200.0}
 FAMILY_OF = {code: fam for fam, codes in FAMILIES.items() for code in codes}
 # Plausible family-equivalent times (seconds); marks outside are typos or jogs.
 SANE = {"400": (43.0, 110.0), "800": (100.0, 240.0), "1600": (220.0, 600.0),
-        "3200": (480.0, 1300.0)}
+        "3200": (480.0, 1300.0), "xc": (480.0, 1300.0)}
 
 TARGETS = ("800", "1600")
 # Other families used as inputs for each target, in the order they are
 # dropped when a combination is too rare to fit.
-OTHER_INPUTS = {"800": ("400", "3200", "1600"), "1600": ("400", "3200", "800")}
+OTHER_INPUTS = {"800": ("xc", "400", "3200", "1600"), "1600": ("xc", "400", "3200", "800")}
 
 # Event codes that get their own offset (the mile is the reference).
 CODE_OFFSETS = {"1600": ("1500m", "1600m")}

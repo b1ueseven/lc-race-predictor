@@ -43,3 +43,9 @@ def test_profile_marks_convert_to_families():
     marks = profile_marks([Race("1500m", 250.0), Race("mile", 290.0), Race("800m", 125.0)])
     assert set(marks) == {"1600", "800"}
     assert marks["1600"] < 290.0
+
+
+def test_cross_country_alone_predicts_and_stays_out_of_profile():
+    r = predict_middle("1600m", [Race("xc:5000m", 17 * 60.0, 60)], "M")
+    assert 4 * 60 < r["prediction"] < 6 * 60
+    assert "xc" not in r["profile_marks"]
