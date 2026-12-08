@@ -35,16 +35,21 @@ EVENT_LABELS = {"60": "60m (indoor)", "100": "100m", "200": "200m", "400": "400m
 # The quality each event's gap points to (coach's labels), and the
 # primary limiter when no event is flagged.
 QUALITY = {"60": "Top-End Speed", "100": "Top-End Speed", "200": "Speed Endurance",
-           "400": "Special Endurance", "800": "Endurance",
-           # Provisional labels for the distance events, pending the coach's choice.
+           "400": "Special Endurance", "800": "Special Endurance",
            "1600": "Aerobic Power", "3200": "Aerobic Endurance"}
 BALANCED = "Balanced"
-# Next Season Potential gain for the 400 by limiter: the original model's
-# values carried over (400 behind = its "Speed Endurance" 1.10 s; speed
-# behind = its "Top-End Speed" 0.75 s; balanced 0.90 s). Still guesses.
-NEXT_SEASON_GAIN_400 = {"Top-End Speed": 0.75, "Speed Endurance": 0.75, "Special Endurance": 1.10,
-                        "Endurance": 0.90, "Aerobic Power": 0.90, "Aerobic Endurance": 0.90,
-                        BALANCED: 0.90}
+# When an event is behind its LONGER events rather than its shorter ones, the
+# missing quality is on the speed side, so some events get a different label
+# (coach's choice): a 400 behind the athlete's 800/1600 is Speed Endurance.
+# An 800 stays Special Endurance either way.
+QUALITY_BEHIND_LONGER = {"400": "Speed Endurance"}
+# Next Season Potential gain for the 400 by which event is behind (None =
+# balanced): the original model's values carried over (400 behind = its
+# "Speed Endurance" 1.10 s; speed behind = its "Top-End Speed" 0.75 s;
+# otherwise 0.90 s). Keyed by event, not label, because the 400 and 800
+# share a label. Still guesses.
+NEXT_SEASON_GAIN_400 = {"60": 0.75, "100": 0.75, "200": 0.75, "400": 1.10, "800": 0.90,
+                        "1600": 0.90, "3200": 0.90, None: 0.90}
 FLAG_AT = 1.0  # typical spreads behind before an event is called the biggest gap
 MIN_RACES = 3  # below this, a PR may be one lucky or unlucky day
 
@@ -76,7 +81,8 @@ def event_profile(marks, sex="M", races=None):
     marks: {"100": 11.2, "200": 22.9, "400": 51.5, ...} (best marks, seconds;
     60 is indoor). races: optional {"400": 1, ...} number of races behind each
     mark, used to warn when a PR rests on very few races.
-    Returns {"events": [...], "biggest_gap": event or None,
+    Returns {"events": [...], "biggest_gap": event or None, "behind": "shorter" or
+    "longer" (which side the biggest gap is against),
     "limiter": quality label ("Balanced" when nothing is flagged), "notes": [...]}.
     """
     if sex not in SEXES:
@@ -109,5 +115,24 @@ def event_profile(marks, sex="M", races=None):
                      "may be one off day rather than a real gap.")
     if biggest is None:
         notes.append("No event is more than a typical spread behind the others: the profile is balanced.")
-    limiter = QUALITY[biggest] if biggest else BALANCED
-    return {"events": rows, "biggest_gap": biggest, "limiter": limiter, "notes": notes}
+    behind = _behind(biggest, marks, sex) if biggest else None
+    if biggest is None:
+        limiter = BALANCED
+    elif behind == "longer" and biggest in QUALITY_BEHIND_LONGER:
+        limiter = QUALITY_BEHIND_LONGER[biggest]
+    else:
+        limiter = QUALITY[biggest]
+    return {"events": rows, "biggest_gap": biggest, "behind": behind, "limiter": limiter,
+            "notes": notes}
+
+
+def _behind(event, marks, sex):
+    """Whether `event` lags mostly against shorter or longer events ("shorter"/"longer")."""
+    order = EVENTS.index(event)
+    spreads = {}
+    for side, keep in (("shorter", lambda e: EVENTS.index(e) < order),
+                       ("longer", lambda e: EVENTS.index(e) > order)):
+        exp = expected_time(event, {e: m for e, m in marks.items() if e == event or keep(e)}, sex)
+        if exp is not None:
+            spreads[side] = (marks[event] - exp[0]) / exp[1]
+    return max(spreads, key=spreads.get) if spreads else None

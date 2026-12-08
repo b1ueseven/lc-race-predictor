@@ -69,3 +69,22 @@ def test_middle_distance_events_in_profile():
     slow_1600 = event_profile({"800": 120.0, "1600": 320.0}, "M")
     assert slow_1600["biggest_gap"] == "1600"
     assert slow_1600["limiter"] == "Aerobic Power"
+
+
+def test_800_behind_is_special_endurance_but_keeps_its_next_season_gain():
+    from racepred.insight.profile import NEXT_SEASON_GAIN_400
+    prof = event_profile({"400": 52.0, "800": 140.0}, "M")
+    assert prof["biggest_gap"] == "800" and prof["limiter"] == "Special Endurance"
+    assert NEXT_SEASON_GAIN_400["800"] == 0.90 and NEXT_SEASON_GAIN_400["400"] == 1.10
+
+
+def test_400_label_depends_on_which_side_it_lags():
+    sprinter = event_profile({"200": 23.0, "400": 56.0}, "M")
+    assert sprinter["biggest_gap"] == "400" and sprinter["behind"] == "shorter"
+    assert sprinter["limiter"] == "Special Endurance"
+    miler = event_profile({"400": 60.0, "800": 125.0, "1600": 270.0}, "M")
+    assert miler["biggest_gap"] == "400" and miler["behind"] == "longer"
+    assert miler["limiter"] == "Speed Endurance"
+    # An 800 stays Special Endurance whichever side it lags.
+    assert event_profile({"400": 52.0, "800": 140.0}, "M")["limiter"] == "Special Endurance"
+    assert event_profile({"800": 135.0, "1600": 265.0}, "M")["limiter"] == "Special Endurance"
