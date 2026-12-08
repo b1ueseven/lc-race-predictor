@@ -1,16 +1,17 @@
 import streamlit as st
-from racepred.models import model_100, model_200
+from racepred.marks import format_time, parse_time
+from racepred.models import model_100, model_200, model_middle
 from racepred.insight.profile import EVENT_LABELS, NEXT_SEASON_GAIN_400, event_profile
 from racepred.models.baseline_400 import InputError, goal_targets, predict_400
 
-st.title("Lewis & Clark Sprint Predictor")
+st.title("Lewis & Clark Race Predictor")
 
 name = st.text_input("Athlete Name")
 
 sex_label = st.radio("Event group", ["Boys", "Girls"], horizontal=True)
 sex = "F" if sex_label == "Girls" else "M"
 
-event = st.radio("Event", ["400m", "200m", "100m"], horizontal=True)
+event = st.radio("Event", ["400m", "200m", "100m", "800m", "1600m"], horizontal=True)
 
 
 def profile_for(marks):
@@ -146,6 +147,109 @@ def render_100():
     render_profile(profile_for({"60": pr_60, "100": best_100, "200": pr_200, "400": pr_400}))
 
 
+def mark_input(label, key):
+    """A time typed as m:ss.xx or seconds. Returns seconds or None; shows an error if unreadable."""
+    text = st.text_input(label, key=key, placeholder="e.g. 2:05.40")
+    try:
+        return parse_time(text)
+    except ValueError:
+        st.error(f"Couldn't read {text!r} as a time. Use m:ss.xx, e.g. 4:52.10.")
+        return None
+
+
+def weeks_input(label, key, default):
+    return st.number_input(label, min_value=0, max_value=52, value=default, step=1, key=key)
+
+
+FAMILY_CHOICES = {"1600": ["1600m", "1500m", "mile"], "3200": ["3200m", "3000m", "2mile", "5000m"]}
+
+
+def other_family_input(family, key):
+    cols = st.columns([1, 2])
+    code = cols[0].selectbox(f"{family} type", FAMILY_CHOICES[family], key=f"{key}_event",
+                             format_func=model_middle.EVENT_NAMES.get)
+    mark = cols[1].text_input(f"Best {model_middle.EVENT_NAMES[code]} (past 12 months)", key=key,
+                              placeholder="e.g. 10:45.00")
+    try:
+        return code, parse_time(mark)
+    except ValueError:
+        st.error(f"Couldn't read {mark!r} as a time.")
+        return code, None
+
+
+def render_middle(group):
+    if group == "1600":
+        target = st.selectbox("Race to predict", ["1600m", "1500m", "mile"],
+                              format_func=model_middle.EVENT_NAMES.get)
+    else:
+        target = "800m"
+    name_t = model_middle.EVENT_NAMES[target]
+    st.caption("Times as m:ss.xx. Any event in the same group counts: for the 1600, a 1500 or mile "
+               "mark works too (it is converted).")
+    races = []
+    same_code = "800m"
+    if group == "1600":
+        same_code = st.selectbox("The athlete's marks below are", FAMILY_CHOICES["1600"],
+                                 format_func=model_middle.EVENT_NAMES.get)
+    best = mark_input(f"Best {model_middle.EVENT_NAMES[same_code]} (past 12 months)", "mid_best")
+    best_weeks = weeks_input("Weeks since that best", "mid_best_w", 6)
+    recent = mark_input(f"Most recent {model_middle.EVENT_NAMES[same_code]}", "mid_recent")
+    recent_weeks = weeks_input("Weeks since that race", "mid_recent_w", 1)
+    recent_indoor = st.checkbox("Most recent race was indoors", key="mid_recent_indoor")
+    if best is not None:
+        races.append(model_middle.Race(same_code, best, best_weeks * 7))
+    if recent is not None:
+        races.append(model_middle.Race(same_code, recent, recent_weeks * 7,
+                                       "indoor" if recent_indoor else "outdoor"))
+    st.subheader("Other events (optional)")
+    pr_400 = mark_input("Best 400m (past 12 months)", "mid_400")
+    if pr_400 is not None:
+        races.append(model_middle.Race("400m", pr_400, 30))
+    if group == "1600":
+        pr_800 = mark_input("Best 800m (past 12 months)", "mid_800")
+        if pr_800 is not None:
+            races.append(model_middle.Race("800m", pr_800, 30))
+    else:
+        code, mark = other_family_input("1600", "mid_1600")
+        if mark is not None:
+            races.append(model_middle.Race(code, mark, 30))
+    code, mark = other_family_input("3200", "mid_3200")
+    if mark is not None:
+        races.append(model_middle.Race(code, mark, 30))
+    target_indoor = st.checkbox("Race to predict is indoors", key="mid_target_indoor")
+
+    if not st.button(f"Predict {name_t}"):
+        return
+    try:
+        result = model_middle.predict_middle(target, races, sex, target_indoor)
+    except InputError as err:
+        st.error(str(err))
+        return
+    if result is None:
+        st.warning("Enter at least one mark to predict.")
+        return
+    for warning in result["warnings"]:
+        st.warning(warning)
+    st.subheader(f"Prediction for {name}")
+    st.metric(f"Most Likely Race Time for {name_t}", format_time(result["prediction"]))
+    st.write(f"Likely range: **{format_time(result['range_low'])} - {format_time(result['range_high'])}**")
+    st.caption(f"About {result['range_coverage']:.0%} of real races landed in this range when the model "
+               "was tested on athletes it had never seen (college club results; not yet checked on high "
+               "school middle-distance races).")
+    if result["equivalents"]:
+        st.write("Equivalent times: " + ", ".join(f"{k} {format_time(v)}"
+                                                    for k, v in result["equivalents"].items()))
+    st.caption("This is an estimate based on race marks only, not a guarantee. Workout inputs for middle "
+               "distance will be added once they can be checked against your team's results.")
+    st.subheader("Inputs Used")
+    for line in result["inputs_used"]:
+        st.write(line)
+    render_profile(profile_for(result["profile_marks"]))
+
+
+if event in ("800m", "1600m"):
+    render_middle(event.removesuffix("m"))
+    st.stop()
 if event == "200m":
     render_200()
     st.stop()
