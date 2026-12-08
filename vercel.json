@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "server/coach_api/main.py": {
+      "excludeFiles": "{tests/**,web/**,reports/**,docs/**,data/**,**/*.db}"
+    }
+  }
+}
