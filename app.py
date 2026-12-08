@@ -22,15 +22,15 @@ def render_200():
     recent_200 = time_input("Most Recent 200m")
     pr_400 = time_input("400m PR")
     st.caption("Optional workout marks. They refine the prediction when entered; leave blank otherwise.")
-    fly_30 = time_input("Flying 30m (electronic)")
-    tt_150 = time_input("150m Time Trial")
+    fly_30 = time_input("Flying 30m (hand time, ~30m run-in)")
+    rep_150 = time_input("150m Rep (two-point start)")
     fatigue = st.slider("Fatigue Level", 1, 5, 3)
     prediction_type = st.selectbox("Prediction Type", list(model_200.PREDICTION_TYPES))
 
     if not st.button("Predict 200m"):
         return
     try:
-        result = model_200.predict_200(pr_100, pr_200, recent_200, pr_400, fly_30, tt_150,
+        result = model_200.predict_200(pr_100, pr_200, recent_200, pr_400, fly_30, rep_150,
                                        fatigue, prediction_type, sex)
     except InputError as err:
         st.error(str(err))
@@ -51,7 +51,7 @@ def render_200():
     st.subheader("Inputs Used")
     for label, value, weight in result["estimates"]:
         st.write(f"{label}: {value:.2f} (weight {weight:.0%})")
-    if fly_30 is not None or tt_150 is not None:
+    if fly_30 is not None or rep_150 is not None:
         st.caption("Workout conversions are early estimates until they can be checked against your team's results.")
 
 

@@ -17,9 +17,12 @@ original 400m model, the numbers here come from data:
 
 Coach-entered extras (all optional, never required):
 
-* Flying 30 and a 150 time trial. **These conversions are guesses**, not
-  fitted, because no results data has workouts. They get small weights
-  and should be replaced once the team logs them alongside races.
+* Flying 30 (hand-timed, ~30 m run-in) and a 150 workout rep (two-point
+  start). This is how the coach records them. **These conversions are
+  guesses**, not fitted, because no results data has workouts. The 150 is
+  a workout rep, not an all-out trial, so effort varies and it gets the
+  smallest weight. Both should be refitted once the team logs them
+  alongside race results.
 * Fatigue and "Championship/Tapered" adjustments. **Also guesses**, kept
   at about half the 400m values.
 
@@ -41,8 +44,10 @@ CONVERSIONS = {
 }
 
 # GUESSES, not fitted: there is no workout data to fit on.
-FLY30_MULT, FLY30_OFFSET = 7.0, 1.5  # electronic flying 30 m, seconds
-TT150_MULT = 1.34  # 150 m time trial from a standing start
+# Hand-timed flying 30 reads about 0.1 s faster than electronic, so the
+# electronic guess (7.0 x t + 1.5) becomes 7.0 x (t + 0.1) + 1.5.
+FLY30_MULT, FLY30_OFFSET = 7.0, 2.2
+REP150_MULT = 1.34  # 150 m rep from a two-point start
 
 WEIGHTS = {
     "200 PR": 0.35,
@@ -50,7 +55,7 @@ WEIGHTS = {
     "100": 0.10,
     "400": 0.05,
     "Flying 30": 0.05,  # guess
-    "150 time trial": 0.10,  # guess
+    "150 rep": 0.05,  # guess; workout effort varies
 }
 
 FATIGUE_NEUTRAL, FATIGUE_PER_POINT = 3, 0.12  # guess
@@ -61,7 +66,7 @@ RANGE_COVERAGE = 0.80
 RANGE_WITH_200 = {"M": (-0.66, 0.60), "F": (-0.85, 1.02)}
 RANGE_WITHOUT_200 = (-1.04, 0.96)
 
-PLAUSIBLE = {"Flying 30": (2.3, 5.0), "150 time trial": (14.0, 30.0)}
+PLAUSIBLE = {"Flying 30": (2.2, 5.0), "150 rep": (14.0, 32.0)}
 
 
 def predict_200(
@@ -70,14 +75,14 @@ def predict_200(
     recent_200=None,
     pr_400=None,
     fly_30=None,
-    tt_150=None,
+    rep_150=None,
     fatigue=3,
     prediction_type="Current Fitness",
     sex="M",
 ):
     """Predict a 200m time in seconds. Returns None when nothing is entered."""
     for name, value in (("100m PR", pr_100), ("200m PR", pr_200), ("Recent 200m", recent_200),
-                        ("400m PR", pr_400), ("Flying 30", fly_30), ("150 time trial", tt_150)):
+                        ("400m PR", pr_400), ("Flying 30", fly_30), ("150 rep", rep_150)):
         if value is not None and value <= 0:
             raise InputError(f"{name} must be a positive time in seconds.")
     if sex not in SEXES:
@@ -102,10 +107,9 @@ def predict_200(
     if fly_30 is not None:
         estimates.append(("Flying 30 Conversion (guess)", fly_30 * FLY30_MULT + FLY30_OFFSET,
                           WEIGHTS["Flying 30"]))
-    if tt_150 is not None:
-        estimates.append(("150 Time Trial Conversion (guess)", tt_150 * TT150_MULT,
-                          WEIGHTS["150 time trial"]))
-    for name, value in (("Flying 30", fly_30), ("150 time trial", tt_150)):
+    if rep_150 is not None:
+        estimates.append(("150 Rep Conversion (guess)", rep_150 * REP150_MULT, WEIGHTS["150 rep"]))
+    for name, value in (("Flying 30", fly_30), ("150 rep", rep_150)):
         lo, hi = PLAUSIBLE[name]
         if value is not None and not lo <= value <= hi:
             warnings.append(f"{value:.2f} is an unusual {name} time (expected {lo:g}-{hi:g} s).")
