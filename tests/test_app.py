@@ -63,3 +63,24 @@ def test_200_event_predicts():
     assert not at.exception
     assert any(m.label == "Most Likely Race Time for 200m" for m in at.metric)
     assert any("80% of real races" in c.value for c in at.caption)
+
+
+def test_100_event_predicts():
+    at = AppTest.from_file(APP).run()
+    at.radio[1].set_value("100m").run()
+    _number(at, "100m PR").set_value(11.2)
+    at.button[0].click().run()
+    assert not at.exception
+    assert any(m.value == "11.20" for m in at.metric)
+    assert any("80% of real races" in c.value for c in at.caption)
+
+
+def test_100_hand_time_and_wind():
+    at = AppTest.from_file(APP).run()
+    at.radio[1].set_value("100m").run()
+    _number(at, "100m PR").set_value(11.0)
+    at.checkbox[0].check()
+    _number(at, "Expected wind (m/s, + tailwind, - headwind)").set_value(2.0)
+    at.button[0].click().run()
+    assert not at.exception
+    assert any(m.value == f"{11.24 - 0.10:.2f}" for m in at.metric)

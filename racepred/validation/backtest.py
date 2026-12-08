@@ -32,7 +32,7 @@ from racepred.db import connect
 from racepred.models.baseline_400 import LEGACY_RANGE_HALF_WIDTH, SPEED_100_MULT, SPEED_100_OFFSET, SPEED_200_MULT, SPEED_200_OFFSET, predict_400
 
 # Marks outside these windows are treated as data errors and dropped.
-SANE = {"100m": (9.5, 20.0), "200m": (19.0, 45.0), "400m": (43.0, 110.0), "800m": (100.0, 240.0)}
+SANE = {"60m": (6.0, 12.0), "100m": (9.5, 20.0), "200m": (19.0, 45.0), "400m": (43.0, 110.0), "800m": (100.0, 240.0)}
 
 # Level bands by prior 400 PR (seconds), per sex: (upper bound, label).
 BANDS = {
@@ -63,19 +63,25 @@ class Case:
     measured_range: tuple[float, float] | None = None
 
 
-def load_history(conn):
+DEFAULT_EVENTS = ("100m", "200m", "400m", "800m")
+
+
+def load_history(conn, events=DEFAULT_EVENTS):
+    marks = ", ".join("?" for _ in events)
     rows = conn.execute(
-        """
-        SELECT r.athlete_id, a.source_athlete_id, a.sex, r.event_code, r.event_date, r.mark, m.venue_type
+        f"""
+        SELECT r.athlete_id, a.source_athlete_id, a.sex, r.event_code, r.event_date, r.mark, m.venue_type,
+               r.wind_mps
         FROM result r
         JOIN athlete a ON a.athlete_id = r.athlete_id
         JOIN meet m ON m.meet_id = r.meet_id
-        WHERE r.event_code IN ('100m', '200m', '400m', '800m')
+        WHERE r.event_code IN ({marks})
           AND r.status = 'ok' AND r.mark IS NOT NULL
           AND r.relay_leg IS NULL AND r.athlete_id IS NOT NULL
           AND m.venue_type IN ('outdoor', 'indoor')
         ORDER BY r.athlete_id, r.event_date
-        """
+        """,
+        tuple(events),
     ).fetchall()
     history = defaultdict(list)
     for r in rows:

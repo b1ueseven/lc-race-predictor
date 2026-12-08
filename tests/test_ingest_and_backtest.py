@@ -111,3 +111,29 @@ def test_backtest_200_on_team_csv(tmp_path):
     assert [c["actual"] for c in cases] == [23.10, 22.90]
     assert cases[1]["pr_200"] == 23.00 and cases[1]["recent_200"] == 23.00
     assert cases[0]["pr_100"] == 11.40
+
+
+def test_backtest_100_on_team_csv(tmp_path):
+    from racepred.validation import backtest_100
+
+    path = tmp_path / "team.csv"
+    path.write_text(
+        "athlete,sex,date,event,mark,hand\n"
+        "A,F,2025-03-20,100,12.80,0\n"
+        "A,F,2025-03-27,100,12.40,1\n"   # hand time: +0.24 as an input, not scored
+        "A,F,2025-04-03,200,26.00,0\n"
+        "A,F,2025-04-10,100,12.70,0\n"
+    )
+    hist = backtest_100.history_from_csv(path)
+    cases = backtest_100.build_cases(hist)
+    assert [c["actual"] for c in cases] == [12.70]
+    assert cases[0]["pr_100"] == pytest.approx(12.64) and cases[0]["recent_100"] == pytest.approx(12.64)
+    assert cases[0]["pr_200"] == 26.00
+    assert "# 100m model v1" in backtest_100.report(hist, hist)
+
+
+def test_backtest_100_on_db(db):
+    from racepred.validation import backtest_100
+
+    text = backtest_100.report(backtest_100.history_from_db(connect(db)), None)
+    assert "NRCD college club" in text

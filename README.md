@@ -7,12 +7,13 @@ from the original 400m predictor and will grow to cover 60m through
 ## Layout
 
 ```
-app.py                       Streamlit app (the current 400m predictor UI)
+app.py                       Streamlit app: 400m, 200m and 100m predictors
 racepred/
   marks.py                   Parse and format times and field marks
   models/baseline_400.py     The original hand-tuned 400m model (the baseline)
   models/fitted_400.py       400m model fitted to data, by sex, with an 80% range
   models/model_200.py        200m model (fitted conversions, optional workout inputs)
+  models/model_100.py        100m model (fitted conversions, hand-time and wind adjustments)
   models/params/             Saved parameters for fitted models
   db/schema.sql              Results database schema (SQLite now, Postgres-ready)
   db/__init__.py             Event catalogue, connect, init, delete a source
@@ -20,6 +21,7 @@ racepred/
   validation/backtest.py     Score the baseline on real race history
   validation/fit_400.py      Fit the 400m model and compare it with the baseline
   validation/backtest_200.py Score the 200m model on NRCD and an optional team CSV
+  validation/backtest_100.py Score the 100m model on NRCD and an optional team CSV
   validation/splits.py       Stable by-athlete train/test split for fitted models
 reports/                     Backtest results
 tests/                       pytest suite (includes a frozen copy of the original model)
