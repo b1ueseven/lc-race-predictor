@@ -65,8 +65,13 @@ TARGETS = ("800", "1600")
 # dropped when a combination is too rare to fit.
 OTHER_INPUTS = {"800": ("xc", "400", "3200", "1600"), "1600": ("xc", "400", "3200", "800")}
 
-# Event codes that get their own offset (the mile is the reference).
-CODE_OFFSETS = {"1600": ("1500m", "1600m")}
+# Event codes that get their own fitted offset on top of the distance
+# conversion. Empty on purpose: on NRCD, 1600m races run 4-7 s slower than
+# athletes' 1500/mile form, and an offset fixed that there, but it is a
+# college club meet effect. On high school 1600s it made predictions 4 s too
+# slow (7.0 s average error vs 5.7 s without), and NRCD error overall was
+# the same either way (8.44 vs 8.46 s).
+CODE_OFFSETS: dict[str, tuple[str, ...]] = {}
 
 MIN_ROWS = 40
 RIDGE = 1e-3
@@ -106,10 +111,8 @@ class Marks:
     others: dict[str, float] = field(default_factory=dict)
     target_indoor: bool = False
     # Event codes of the race being predicted and of the most recent race in
-    # the family (e.g. "1500m", "mile"). Races at different distances in a
-    # family are run in different settings (an NRCD 1600 is usually a lower-key
-    # meet than a mile), so each gets its own fitted offset on top of the
-    # distance conversion.
+    # the family (e.g. "1500m", "mile"). Only used for distances listed in
+    # CODE_OFFSETS (none at present, see there).
     target_code: str | None = None
     recent_code: str | None = None
 
