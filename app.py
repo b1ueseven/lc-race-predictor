@@ -346,7 +346,7 @@ if st.button("Predict 400m"):
             fatigue,
             prediction_type,
             sex,
-            NEXT_SEASON_GAIN_400[profile["limiter"]] if profile else None,
+            NEXT_SEASON_GAIN_400[profile["biggest_gap"]] if profile else None,
         )
     except InputError as err:
         st.error(str(err))

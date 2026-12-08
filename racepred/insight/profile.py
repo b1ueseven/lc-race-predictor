@@ -35,16 +35,16 @@ EVENT_LABELS = {"60": "60m (indoor)", "100": "100m", "200": "200m", "400": "400m
 # The quality each event's gap points to (coach's labels), and the
 # primary limiter when no event is flagged.
 QUALITY = {"60": "Top-End Speed", "100": "Top-End Speed", "200": "Speed Endurance",
-           "400": "Special Endurance", "800": "Endurance",
-           # Provisional labels for the distance events, pending the coach's choice.
+           "400": "Special Endurance", "800": "Special Endurance",
            "1600": "Aerobic Power", "3200": "Aerobic Endurance"}
 BALANCED = "Balanced"
-# Next Season Potential gain for the 400 by limiter: the original model's
-# values carried over (400 behind = its "Speed Endurance" 1.10 s; speed
-# behind = its "Top-End Speed" 0.75 s; balanced 0.90 s). Still guesses.
-NEXT_SEASON_GAIN_400 = {"Top-End Speed": 0.75, "Speed Endurance": 0.75, "Special Endurance": 1.10,
-                        "Endurance": 0.90, "Aerobic Power": 0.90, "Aerobic Endurance": 0.90,
-                        BALANCED: 0.90}
+# Next Season Potential gain for the 400 by which event is behind (None =
+# balanced): the original model's values carried over (400 behind = its
+# "Speed Endurance" 1.10 s; speed behind = its "Top-End Speed" 0.75 s;
+# otherwise 0.90 s). Keyed by event, not label, because the 400 and 800
+# share a label. Still guesses.
+NEXT_SEASON_GAIN_400 = {"60": 0.75, "100": 0.75, "200": 0.75, "400": 1.10, "800": 0.90,
+                        "1600": 0.90, "3200": 0.90, None: 0.90}
 FLAG_AT = 1.0  # typical spreads behind before an event is called the biggest gap
 MIN_RACES = 3  # below this, a PR may be one lucky or unlucky day
 
