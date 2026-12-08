@@ -32,7 +32,7 @@ from racepred.db import connect
 from racepred.models.baseline_400 import SPEED_100_MULT, SPEED_100_OFFSET, SPEED_200_MULT, SPEED_200_OFFSET, predict_400
 
 # Marks outside these windows are treated as data errors and dropped.
-SANE = {"100m": (9.5, 20.0), "200m": (19.0, 45.0), "400m": (43.0, 110.0)}
+SANE = {"100m": (9.5, 20.0), "200m": (19.0, 45.0), "400m": (43.0, 110.0), "800m": (100.0, 240.0)}
 
 # Level bands by prior 400 PR (seconds), per sex: (upper bound, label).
 BANDS = {
@@ -52,19 +52,24 @@ class Case:
     recent_400: float | None
     pr_200: float | None
     pr_100: float | None
+    pr_800: float | None = None
+    # Prior 400s as (days before the target race, mark, venue type), newest first.
+    prior_400s: list[tuple[int, float, str]] = field(default_factory=list)
+    athlete_key: str = ""
     predictions: dict[str, float] = field(default_factory=dict)
     range_low: float | None = None
     range_high: float | None = None
+    fitted_range: tuple[float, float] | None = None
 
 
 def load_history(conn):
     rows = conn.execute(
         """
-        SELECT r.athlete_id, a.sex, r.event_code, r.event_date, r.mark, m.venue_type
+        SELECT r.athlete_id, a.source_athlete_id, a.sex, r.event_code, r.event_date, r.mark, m.venue_type
         FROM result r
         JOIN athlete a ON a.athlete_id = r.athlete_id
         JOIN meet m ON m.meet_id = r.meet_id
-        WHERE r.event_code IN ('100m', '200m', '400m')
+        WHERE r.event_code IN ('100m', '200m', '400m', '800m')
           AND r.status = 'ok' AND r.mark IS NOT NULL
           AND r.relay_leg IS NULL AND r.athlete_id IS NOT NULL
           AND m.venue_type IN ('outdoor', 'indoor')
@@ -93,6 +98,8 @@ def build_cases(history, lookback_days: int) -> list[Case]:
             by_event = defaultdict(list)
             for r in prior:
                 by_event[r["event_code"]].append(r)
+            if not (by_event["400m"] or by_event["200m"] or by_event["100m"]):
+                continue  # the baseline needs a 100, 200 or 400; keep both models on the same races
             fours = by_event["400m"]
             recent = None
             if fours:
@@ -109,6 +116,12 @@ def build_cases(history, lookback_days: int) -> list[Case]:
                     recent_400=recent,
                     pr_200=min((r["mark"] for r in by_event["200m"]), default=None),
                     pr_100=min((r["mark"] for r in by_event["100m"]), default=None),
+                    pr_800=min((r["mark"] for r in by_event["800m"]), default=None),
+                    prior_400s=sorted(
+                        ((day - dt.date.fromisoformat(r["event_date"])).days, r["mark"], r["venue_type"])
+                        for r in fours
+                    ),
+                    athlete_key=str(target["source_athlete_id"]),
                 )
             )
     return cases

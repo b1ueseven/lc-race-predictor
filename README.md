@@ -11,10 +11,13 @@ app.py                       Streamlit app (the current 400m predictor UI)
 racepred/
   marks.py                   Parse and format times and field marks
   models/baseline_400.py     The original hand-tuned 400m model (the baseline)
+  models/fitted_400.py       400m model fitted to data, by sex, with an 80% range
+  models/params/             Saved parameters for fitted models
   db/schema.sql              Results database schema (SQLite now, Postgres-ready)
   db/__init__.py             Event catalogue, connect, init, delete a source
   ingest/nrcd.py             Load the National Running Club Database export
   validation/backtest.py     Score the baseline on real race history
+  validation/fit_400.py      Fit the 400m model and compare it with the baseline
   validation/splits.py       Stable by-athlete train/test split for fitted models
 reports/                     Backtest results
 tests/                       pytest suite (includes a frozen copy of the original model)
@@ -43,6 +46,8 @@ docs/DATA_SOURCES.md), then:
 ```
 python -m racepred.ingest.nrcd --src /path/to/nrcd --db data/results.db
 python -m racepred.validation.backtest --db data/results.db --out reports/backtest_400_baseline.md
+python -m racepred.validation.fit_400 --db data/results.db --out reports/fitted_400_v1.md \
+    --params racepred/models/params/fitted_400_v1.json
 ```
 
 ## Rules for data

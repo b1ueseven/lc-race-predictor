@@ -84,3 +84,12 @@ def test_lookback_window_excludes_old_marks(db):
     assert cases == []
     cases, _ = backtest.run(db, lookback_days=30)
     assert len(cases) == 3
+
+
+def test_fit_report_runs_on_tiny_data(db):
+    from racepred.validation import fit_400
+
+    cases, text, _ = fit_400.run(db)
+    # Too little data to fit anything: every race falls back to the baseline.
+    assert all(c.predictions["fitted"] == c.predictions["baseline"] for c in cases)
+    assert "# 400m fitted model v1" in text
