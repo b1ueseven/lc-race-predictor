@@ -63,7 +63,7 @@ TAPER_GAIN = 0.07  # guess
 # a 1 m/s tailwind is worth about 0.05 s over 100 m, a headwind costs a
 # little more. Not fitted on our data. Applied to the race being predicted.
 WIND_PER_MPS = {"tail": 0.05, "head": 0.06}
-WIND_LIMITS = (-4.0, 4.0)
+WIND_LIMITS = (-6.0, 6.0)
 
 # Measured 80% ranges: (low, high) added to the prediction.
 RANGE_COVERAGE = 0.80

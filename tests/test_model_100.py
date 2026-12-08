@@ -53,7 +53,7 @@ def test_fatigue_and_taper():
 
 @pytest.mark.parametrize("kwargs", [
     dict(pr_100=-1), dict(pr_100=11, sex="X"), dict(pr_100=11, fatigue=6),
-    dict(pr_100=11, prediction_type="Next Season Potential"), dict(pr_100=11, wind=6.0),
+    dict(pr_100=11, prediction_type="Next Season Potential"), dict(pr_100=11, wind=7.0),
 ])
 def test_invalid_inputs(kwargs):
     with pytest.raises(InputError):

@@ -63,7 +63,7 @@ def render_100():
     pr_400 = time_input("400m PR")
     st.caption("Optional workout mark. It refines the prediction when entered; leave blank otherwise.")
     fly_30 = time_input("Flying 30m (hand time, ~30m run-in)")
-    wind = st.number_input("Expected wind (m/s, + tailwind, - headwind)", min_value=-4.0, max_value=4.0,
+    wind = st.number_input("Expected wind (m/s, + tailwind, - headwind)", min_value=-6.0, max_value=6.0,
                            step=0.1, value=None, placeholder="Leave blank if unknown")
     fatigue = st.slider("Fatigue Level", 1, 5, 3)
     prediction_type = st.selectbox("Prediction Type", list(model_100.PREDICTION_TYPES))
