@@ -1,5 +1,5 @@
 import streamlit as st
-from predictor import predict_400
+from racepred.models.baseline_400 import InputError, goal_targets, predict_400
 
 st.title("Lewis & Clark 400m Predictor")
 
@@ -45,7 +45,10 @@ relay_400_split = st.number_input(
 )
 special_distance = st.selectbox(
     "Recent Special Endurance Distance",
-    [150, 200, 300]
+    [150, 200, 300],
+    index=None,
+    placeholder="Choose distance",
+    format_func=lambda d: f"{d}m",
 )
 
 special_time = st.number_input(
@@ -74,17 +77,21 @@ prediction_type = st.selectbox(
 
 if st.button("Predict 400m"):
 
-    result = predict_400(
-        pr_100,
-        pr_200,
-        pr_400,
-        recent_400,
-        relay_400_split,
-        special_distance,
-        special_time,
-        fatigue,
-        prediction_type
-    )
+    try:
+        result = predict_400(
+            pr_100,
+            pr_200,
+            pr_400,
+            recent_400,
+            relay_400_split,
+            special_distance,
+            special_time,
+            fatigue,
+            prediction_type
+        )
+    except InputError as err:
+        st.error(str(err))
+        st.stop()
 
     if result is None:
         st.warning("Enter at least one mark to predict.")
@@ -93,7 +100,9 @@ if st.button("Predict 400m"):
         confidence = result["confidence"]
         estimates = result["estimates"]
         limiter = result["limiter"]
-        confidence = min(95, len(estimates) * 20)
+
+        for warning in result["warnings"]:
+            st.warning(warning)
 
         st.subheader(f"Prediction for {name}")
         st.metric("Most Likely Race Time for 400m", f"{prediction:.2f}")
@@ -104,57 +113,34 @@ if st.button("Predict 400m"):
             st.caption(
                 "Next Season Potential assumes consistent training, healthy development, and improvement of the athlete's primary limiter over roughly one year."
             )
-        
-        st.write(f"Likely range: **{prediction - 0.35:.2f} - {prediction + 0.35:.2f}**")
+
+        st.write(f"Likely range: **{result['range_low']:.2f} - {result['range_high']:.2f}**")
         st.caption("This is an estimate based on available marks, not a guarantee. Use it as a coaching reference point.")
 
         st.subheader("Inputs Used")
 
         for label, value, weight in estimates:
             st.write(f"{label}: {value:.2f} (weight {weight:.0%})")
-        
+
         if goal_400 is not None:
             st.subheader("Goal Time Targets")
 
-            gap = prediction - goal_400
-
-            suggested_200 = None
-            suggested_300 = None
-
-            if pr_200 is not None:
-                if gap <= 0.75:
-                    suggested_200 = pr_200 - 0.10
-                elif gap <= 1.5:
-                    suggested_200 = pr_200 - 0.20
-                else:
-                    suggested_200 = pr_200 - 0.35
-            else:
-                suggested_200 = (goal_400 - 5.8) / 2
-
-            if special_distance == 300 and special_time is not None:
-                if gap <= 0.75:
-                    suggested_300 = special_time - 0.40
-                elif gap <= 1.5:
-                    suggested_300 = special_time - 0.80
-                else:
-                    suggested_300 = special_time - 1.20
-            else:
-                suggested_300 = goal_400 - 12.5
+            targets = goal_targets(prediction, goal_400, pr_200, special_distance, special_time)
 
             st.write(f"To target **{goal_400:.2f}**, the most useful supporting marks are likely:")
 
-            st.write(f"200m speed: around **{suggested_200:.2f}**")
-            st.write(f"300m special endurance: around **{suggested_300:.2f}**")
+            st.write(f"200m speed: around **{targets['suggested_200']:.2f}**")
+            st.write(f"300m special endurance: around **{targets['suggested_300']:.2f}**")
 
             st.caption(
                 "These are development targets based on the athlete's current profile, not strict requirements."
             )
 
-            if gap <= 0:
+            if targets["status"] == "within":
                 st.success("This goal is within or below the current projection range.")
-            elif gap <= 0.75:
+            elif targets["status"] == "close":
                 st.info("This goal is close. It likely requires a strong race, good competition, and clean execution.")
-            elif gap <= 1.5:
+            elif targets["status"] == "aggressive":
                 st.warning("This goal is aggressive. It may require improvement in speed, speed endurance, or race execution.")
             else:
                 st.error("This goal is a longer-term target based on the current profile.")

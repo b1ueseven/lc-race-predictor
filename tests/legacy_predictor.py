@@ -1,3 +1,6 @@
+# Frozen copy of the original predictor.py, used only to prove the
+# refactored baseline gives identical numbers. Do not edit.
+
 def predict_400(
     pr_100,
     pr_200,

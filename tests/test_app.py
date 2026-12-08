@@ -1,0 +1,42 @@
+"""Smoke tests for the Streamlit app. Skipped if Streamlit isn't installed."""
+
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("streamlit")
+from streamlit.testing.v1 import AppTest  # noqa: E402
+
+APP = str(Path(__file__).resolve().parent.parent / "app.py")
+
+
+def _number(at, label):
+    return next(n for n in at.number_input if n.label == label)
+
+
+def test_predicts_with_a_400_pr():
+    at = AppTest.from_file(APP).run()
+    _number(at, "Current 400m PR").set_value(52.0)
+    at.button[0].click().run()
+    assert not at.exception
+    assert any(m.value == "52.00" for m in at.metric)
+
+
+def test_special_time_without_distance_shows_error():
+    at = AppTest.from_file(APP).run()
+    assert at.selectbox[0].value is None  # no silent 150 default
+    _number(at, "Current 400m PR").set_value(52.0)
+    _number(at, "Recent Special Endurance Time").set_value(36.5)
+    at.button[0].click().run()
+    assert not at.exception
+    assert any("Choose the special endurance distance" in e.value for e in at.error)
+
+
+def test_goal_targets_render():
+    at = AppTest.from_file(APP).run()
+    _number(at, "200m PR").set_value(23.0)
+    _number(at, "Current 400m PR").set_value(52.0)
+    _number(at, "Goal 400m Time").set_value(51.0)
+    at.button[0].click().run()
+    assert not at.exception
+    assert any("Goal Time Targets" in s.value for s in at.subheader)

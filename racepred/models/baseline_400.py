@@ -1,0 +1,244 @@
+"""The original Lewis & Clark 400m model, kept as the baseline.
+
+This is the hand-tuned model from the first version of the app. Every
+fitted model has to beat it on the backtest before it replaces it, so its
+arithmetic is deliberately unchanged. The only changes from the original
+predictor.py are input validation:
+
+* A special endurance time with no distance chosen is now an error.
+  Before, the app's dropdown defaulted to 150, so a 300 rep entered
+  without touching the dropdown was silently converted as a 150.
+* A special endurance distance other than 150/200/300 is now a clear
+  error. Before, it crashed with UnboundLocalError.
+* Non-positive marks and fatigue outside 1-5 are rejected.
+
+tests/test_baseline_400.py checks that, for every valid input, the
+numbers match the original function exactly.
+
+Known weaknesses (to be fixed in fitted models, not here): the constants
+and weights are hand-set; "confidence" is 20% per input rather than
+measured error; the +/-0.35 s range never changes; marks have no dates;
+the relay conversion adds 0.40 s to a running-start split.
+"""
+
+from __future__ import annotations
+
+PREDICTION_TYPES = (
+    "Current Fitness",
+    "Championship/Tapered",
+    "Next Season Potential",
+)
+
+# (multiplier, offset, weight, label) for each special endurance distance.
+SPECIAL_ENDURANCE = {
+    150: (2.75, 4.5, 0.08, "150m Special Endurance Conversion"),
+    200: (2.0, 5.8, 0.12, "200m Special Endurance Conversion"),
+    300: (1.0, 12.5, 0.18, "300m Special Endurance Conversion"),
+}
+
+# Rough plausible time windows (seconds) for each special endurance rep,
+# wide enough to cover slow developmental athletes and world-class ones.
+# Used only to warn about a likely wrong distance, never to reject.
+SPECIAL_PLAUSIBLE = {
+    150: (14.0, 30.0),
+    200: (19.5, 42.0),
+    300: (30.0, 65.0),
+}
+
+PR_400_WEIGHT = 0.35
+RECENT_400_WEIGHT = 0.40
+RELAY_OFFSET = 0.40
+RELAY_WEIGHT = 0.25
+SPEED_200_MULT, SPEED_200_OFFSET, SPEED_200_WEIGHT = 2.0, 5.8, 0.10
+SPEED_100_MULT, SPEED_100_OFFSET, SPEED_100_WEIGHT = 4.0, 7.2, 0.05
+FATIGUE_NEUTRAL, FATIGUE_PER_POINT = 3, 0.25
+TAPER_GAIN = 0.30
+NEXT_SEASON_GAIN = {
+    "Speed Endurance": 1.10,
+    "Top-End Speed/Max Velocity": 0.75,
+    "Balanced": 0.90,
+}
+RANGE_HALF_WIDTH = 0.35
+
+
+class InputError(ValueError):
+    """Raised when the inputs can't produce a meaningful prediction."""
+
+
+def _check_mark(name: str, value: float | None) -> None:
+    if value is not None and value <= 0:
+        raise InputError(f"{name} must be a positive time in seconds.")
+
+
+def special_endurance_warning(distance: int | None, time: float | None) -> str | None:
+    """Return a warning if a special endurance time looks wrong for its distance.
+
+    This is what catches a 300 rep entered under the 150 setting.
+    """
+    if time is None or distance not in SPECIAL_PLAUSIBLE:
+        return None
+    low, high = SPECIAL_PLAUSIBLE[distance]
+    if low <= time <= high:
+        return None
+    likely = [d for d, (lo, hi) in SPECIAL_PLAUSIBLE.items() if lo <= time <= hi]
+    hint = f" It looks more like a {' or '.join(f'{d}m' for d in likely)} time." if likely else ""
+    return (
+        f"{time:.2f} is an unusual time for {distance}m "
+        f"(expected {low:.0f}-{high:.0f} s).{hint} Check the distance."
+    )
+
+
+def predict_400(
+    pr_100,
+    pr_200,
+    pr_400,
+    recent_400,
+    relay_400_split,
+    special_distance,
+    special_time,
+    fatigue,
+    prediction_type,
+):
+    """Predict a 400m time. Same inputs and outputs as the original model.
+
+    Returns None when no marks are given. Raises InputError for invalid
+    input. The result dict has the original keys plus "warnings".
+    """
+    for name, value in (
+        ("100m PR", pr_100),
+        ("200m PR", pr_200),
+        ("400m PR", pr_400),
+        ("Recent 400m", recent_400),
+        ("Relay split", relay_400_split),
+        ("Special endurance time", special_time),
+    ):
+        _check_mark(name, value)
+    if not 1 <= fatigue <= 5:
+        raise InputError("Fatigue must be between 1 and 5.")
+    if prediction_type not in PREDICTION_TYPES:
+        raise InputError(f"Unknown prediction type: {prediction_type!r}")
+
+    warnings = []
+    estimates = []
+
+    if pr_400 is not None:
+        estimates.append(("400 PR", pr_400, PR_400_WEIGHT))
+
+    if recent_400 is not None:
+        estimates.append(("Recent 400", recent_400, RECENT_400_WEIGHT))
+
+    if relay_400_split is not None:
+        estimates.append(
+            ("4x400 Relay Split Conversion", relay_400_split + RELAY_OFFSET, RELAY_WEIGHT)
+        )
+
+    if pr_200 is not None:
+        estimates.append(
+            ("200 Speed Conversion", pr_200 * SPEED_200_MULT + SPEED_200_OFFSET, SPEED_200_WEIGHT)
+        )
+
+    if pr_100 is not None:
+        estimates.append(
+            ("100 Speed Conversion", pr_100 * SPEED_100_MULT + SPEED_100_OFFSET, SPEED_100_WEIGHT)
+        )
+
+    if special_time is not None:
+        if special_distance is None:
+            raise InputError("Choose the special endurance distance for the time entered.")
+        if special_distance not in SPECIAL_ENDURANCE:
+            supported = ", ".join(f"{d}m" for d in SPECIAL_ENDURANCE)
+            raise InputError(
+                f"Special endurance distance {special_distance}m isn't supported yet "
+                f"(supported: {supported})."
+            )
+        mult, offset, weight, label = SPECIAL_ENDURANCE[special_distance]
+        estimates.append((label, special_time * mult + offset, weight))
+        warning = special_endurance_warning(special_distance, special_time)
+        if warning:
+            warnings.append(warning)
+
+    if not estimates:
+        return None
+
+    weighted_total = sum(value * weight for _, value, weight in estimates)
+    weight_total = sum(weight for _, _, weight in estimates)
+    prediction = weighted_total / weight_total
+
+    prediction += (fatigue - FATIGUE_NEUTRAL) * FATIGUE_PER_POINT
+
+    if prediction_type == "Championship/Tapered":
+        prediction -= TAPER_GAIN
+
+    confidence = min(95, len(estimates) * 20)
+
+    limiter = classify_limiter(pr_200, pr_400)
+
+    if prediction_type == "Next Season Potential":
+        prediction -= NEXT_SEASON_GAIN[limiter]
+
+    return {
+        "prediction": prediction,
+        "confidence": confidence,
+        "estimates": estimates,
+        "range_low": prediction - RANGE_HALF_WIDTH,
+        "range_high": prediction + RANGE_HALF_WIDTH,
+        "limiter": limiter,
+        "warnings": warnings,
+    }
+
+
+def classify_limiter(pr_200: float | None, pr_400: float | None) -> str:
+    """Compare a 400 PR with what the 200 PR implies."""
+    if pr_200 is None or pr_400 is None:
+        return "Balanced"
+    difference = pr_400 - (pr_200 * SPEED_200_MULT + SPEED_200_OFFSET)
+    if difference > 1.0:
+        return "Speed Endurance"
+    if difference < -0.5:
+        return "Top-End Speed/Max Velocity"
+    return "Balanced"
+
+
+def goal_targets(prediction, goal_400, pr_200, special_distance, special_time):
+    """Supporting marks for a 400m goal. Same logic as the original app.
+
+    Returns gap, suggested_200, suggested_300 and a status of
+    "within", "close", "aggressive" or "long_term".
+    """
+    gap = prediction - goal_400
+
+    if pr_200 is not None:
+        if gap <= 0.75:
+            suggested_200 = pr_200 - 0.10
+        elif gap <= 1.5:
+            suggested_200 = pr_200 - 0.20
+        else:
+            suggested_200 = pr_200 - 0.35
+    else:
+        suggested_200 = (goal_400 - SPEED_200_OFFSET) / 2
+
+    if special_distance == 300 and special_time is not None:
+        if gap <= 0.75:
+            suggested_300 = special_time - 0.40
+        elif gap <= 1.5:
+            suggested_300 = special_time - 0.80
+        else:
+            suggested_300 = special_time - 1.20
+    else:
+        suggested_300 = goal_400 - 12.5
+
+    if gap <= 0:
+        status = "within"
+    elif gap <= 0.75:
+        status = "close"
+    elif gap <= 1.5:
+        status = "aggressive"
+    else:
+        status = "long_term"
+
+    return {
+        "gap": gap,
+        "suggested_200": suggested_200,
+        "suggested_300": suggested_300,
+        "status": status,
+    }
