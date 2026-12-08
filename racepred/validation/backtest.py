@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from racepred.db import connect
-from racepred.models.baseline_400 import SPEED_100_MULT, SPEED_100_OFFSET, SPEED_200_MULT, SPEED_200_OFFSET, predict_400
+from racepred.models.baseline_400 import LEGACY_RANGE_HALF_WIDTH, SPEED_100_MULT, SPEED_100_OFFSET, SPEED_200_MULT, SPEED_200_OFFSET, predict_400
 
 # Marks outside these windows are treated as data errors and dropped.
 SANE = {"100m": (9.5, 20.0), "200m": (19.0, 45.0), "400m": (43.0, 110.0), "800m": (100.0, 240.0)}
@@ -60,6 +60,7 @@ class Case:
     range_low: float | None = None
     range_high: float | None = None
     fitted_range: tuple[float, float] | None = None
+    measured_range: tuple[float, float] | None = None
 
 
 def load_history(conn):
@@ -132,7 +133,10 @@ def score(cases: list[Case]) -> None:
         result = predict_400(c.pr_100, c.pr_200, c.pr_400, c.recent_400, None, None, None, 3,
                              "Current Fitness")
         c.predictions["baseline"] = result["prediction"]
-        c.range_low, c.range_high = result["range_low"], result["range_high"]
+        # The original fixed range, kept so the report shows what it achieved.
+        c.range_low = result["prediction"] - LEGACY_RANGE_HALF_WIDTH
+        c.range_high = result["prediction"] + LEGACY_RANGE_HALF_WIDTH
+        c.measured_range = (result["range_low"], result["range_high"])
         if c.recent_400 is not None:
             c.predictions["last 400"] = c.recent_400
             c.predictions["400 PR"] = c.pr_400
@@ -154,6 +158,8 @@ def metrics(cases: list[Case], model: str) -> dict | None:
     if model == "baseline":
         inside = [c.range_low <= c.actual <= c.range_high for c in cases]
         out["range_hit"] = sum(inside) / len(inside)
+        measured = [c.measured_range[0] <= c.actual <= c.measured_range[1] for c in cases]
+        out["measured_hit"] = sum(measured) / len(measured)
     return out
 
 
@@ -189,15 +195,15 @@ def conversion_check(cases: list[Case]) -> list[tuple]:
 
 def _table(groups: dict[str, list[Case]], models: list[str]) -> list[str]:
     lines = [
-        "| Group | Model | Races | Athletes | Avg error (s) | Median (s) | Bias (s) | Within 0.3 s | Inside ±0.35 range |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|",
+        "| Group | Model | Races | Athletes | Avg error (s) | Median (s) | Bias (s) | Within 0.3 s | Inside old ±0.35 range | Inside new measured range |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for name, group in groups.items():
         for model in models:
             m = metrics(group, model)
             if not m:
                 continue
-            hit = f"{m['range_hit']:.0%}" if "range_hit" in m else ""
+            hit = f"{m['range_hit']:.0%} | {m['measured_hit']:.0%}" if "range_hit" in m else " | "
             lines.append(
                 f"| {name} | {model} | {m['n']} | {m['athletes']} | {m['mae']:.2f} | "
                 f"{m['median']:.2f} | {m['bias']:+.2f} | {m['within_0.3']:.0%} | {hit} |"

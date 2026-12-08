@@ -2,8 +2,8 @@
 
 This is the hand-tuned model from the first version of the app. Every
 fitted model has to beat it on the backtest before it replaces it, so its
-arithmetic is deliberately unchanged. The only changes from the original
-predictor.py are input validation:
+arithmetic is deliberately unchanged. The changes from the original
+predictor.py are input validation and the range:
 
 * A special endurance time with no distance chosen is now an error.
   Before, the app's dropdown defaulted to 150, so a 300 rep entered
@@ -11,13 +11,15 @@ predictor.py are input validation:
 * A special endurance distance other than 150/200/300 is now a clear
   error. Before, it crashed with UnboundLocalError.
 * Non-positive marks and fatigue outside 1-5 are rejected.
+* The fixed +/-0.35 s range is replaced by a measured range that contains
+  about 8 in 10 real races, and the "confidence" (20% per input entered)
+  is dropped, because it wasn't a measure of anything.
 
 tests/test_baseline_400.py checks that, for every valid input, the
-numbers match the original function exactly.
+prediction matches the original function exactly.
 
 Known weaknesses (to be fixed in fitted models, not here): the constants
-and weights are hand-set; "confidence" is 20% per input rather than
-measured error; the +/-0.35 s range never changes; marks have no dates;
+and weights are hand-set; marks have no dates;
 the relay conversion adds 0.40 s to a running-start split.
 """
 
@@ -58,7 +60,16 @@ NEXT_SEASON_GAIN = {
     "Top-End Speed/Max Velocity": 0.75,
     "Balanced": 0.90,
 }
-RANGE_HALF_WIDTH = 0.35
+# Measured ranges: the 10th to 90th percentile of (actual - predicted), so
+# about 8 in 10 races land inside. With a 400 mark: measured on the coach's
+# own team, 2024-2026 (110 races, 30 athletes, each athlete scored by a model
+# setting that didn't use them). Without a 400 mark (100/200 only): measured on
+# 276 NRCD college club races, because the team had only 10 such races.
+# These replace the original fixed +/-0.35 s, which contained about 1 in 4 races.
+RANGE_COVERAGE = 0.80
+RANGE_WITH_400 = (-1.70, 2.00)
+RANGE_SPEED_ONLY = (-1.70, 6.20)
+LEGACY_RANGE_HALF_WIDTH = 0.35
 
 
 class InputError(ValueError):
@@ -169,19 +180,20 @@ def predict_400(
     if prediction_type == "Championship/Tapered":
         prediction -= TAPER_GAIN
 
-    confidence = min(95, len(estimates) * 20)
-
     limiter = classify_limiter(pr_200, pr_400)
 
     if prediction_type == "Next Season Potential":
         prediction -= NEXT_SEASON_GAIN[limiter]
 
+    has_400 = any(v is not None for v in (pr_400, recent_400, relay_400_split))
+    low, high = RANGE_WITH_400 if has_400 else RANGE_SPEED_ONLY
+
     return {
         "prediction": prediction,
-        "confidence": confidence,
         "estimates": estimates,
-        "range_low": prediction - RANGE_HALF_WIDTH,
-        "range_high": prediction + RANGE_HALF_WIDTH,
+        "range_low": prediction + low,
+        "range_high": prediction + high,
+        "range_coverage": RANGE_COVERAGE,
         "limiter": limiter,
         "warnings": warnings,
     }

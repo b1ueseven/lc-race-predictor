@@ -97,7 +97,6 @@ if st.button("Predict 400m"):
         st.warning("Enter at least one mark to predict.")
     else:
         prediction = result["prediction"]
-        confidence = result["confidence"]
         estimates = result["estimates"]
         limiter = result["limiter"]
 
@@ -106,7 +105,6 @@ if st.button("Predict 400m"):
 
         st.subheader(f"Prediction for {name}")
         st.metric("Most Likely Race Time for 400m", f"{prediction:.2f}")
-        st.metric("Confidence", f"{confidence}%")
         st.metric("Primary Limiter", limiter)
         st.write(f"Prediction Type: {prediction_type}")
         if prediction_type == "Next Season Potential":
@@ -115,6 +113,10 @@ if st.button("Predict 400m"):
             )
 
         st.write(f"Likely range: **{result['range_low']:.2f} - {result['range_high']:.2f}**")
+        st.caption(
+            f"About {result['range_coverage']:.0%} of real races land in this range, "
+            "measured on past results. The range is wider when there's no 400 mark."
+        )
         st.caption("This is an estimate based on available marks, not a guarantee. Use it as a coaching reference point.")
 
         st.subheader("Inputs Used")

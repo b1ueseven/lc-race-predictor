@@ -20,6 +20,9 @@ def test_predicts_with_a_400_pr():
     at.button[0].click().run()
     assert not at.exception
     assert any(m.value == "52.00" for m in at.metric)
+    assert not any(m.label == "Confidence" for m in at.metric)
+    assert any("50.30 - 54.00" in md.value for md in at.markdown)
+    assert any("80% of real races" in c.value for c in at.caption)
 
 
 def test_special_time_without_distance_shows_error():

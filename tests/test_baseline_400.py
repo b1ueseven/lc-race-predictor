@@ -38,7 +38,7 @@ def test_matches_original_model_for_valid_inputs():
         if old is None:
             assert new is None
             continue
-        for key in ("prediction", "confidence", "range_low", "range_high", "limiter"):
+        for key in ("prediction", "limiter"):
             assert new[key] == pytest.approx(old[key], abs=1e-9), key
         assert [(l, pytest.approx(v), w) for l, v, w in new["estimates"]] == old["estimates"]
 
@@ -47,7 +47,9 @@ def test_worked_example():
     r = predict_400(11.0, 22.5, 50.0, 50.4, None, None, None, 3, "Current Fitness")
     # (50*.35 + 50.4*.40 + 50.8*.10 + 51.2*.05) / .90 = 45.3 / .90
     assert r["prediction"] == pytest.approx(50.3333333, abs=1e-6)
-    assert r["confidence"] == 80
+    assert r["range_low"] == pytest.approx(r["prediction"] - 1.70)
+    assert r["range_high"] == pytest.approx(r["prediction"] + 2.00)
+    assert r["range_coverage"] == 0.80
     assert r["limiter"] == "Top-End Speed/Max Velocity"  # 50.0 vs 50.8 from the 200
     assert r["warnings"] == []
 
@@ -127,3 +129,9 @@ def test_goal_targets_without_supporting_marks():
     t = goal_targets(51.0, 50.0, None, None, None)
     assert t["suggested_200"] == pytest.approx((50.0 - 5.8) / 2)
     assert t["suggested_300"] == pytest.approx(37.5)
+
+
+def test_speed_only_range_is_wider_and_skewed_slow():
+    r = predict_400(11.0, 22.5, None, None, None, None, None, 3, "Current Fitness")
+    assert r["range_high"] - r["prediction"] == pytest.approx(6.20)
+    assert r["prediction"] - r["range_low"] == pytest.approx(1.70)
