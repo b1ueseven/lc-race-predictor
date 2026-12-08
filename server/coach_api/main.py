@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -15,6 +16,8 @@ from .routers import athletes, auth, imports
 async def lifespan(_app):
     if settings.cookie_secure and settings.secret_key.startswith("dev-only"):
         raise RuntimeError("Set SECRET_KEY before running in production.")
+    if os.environ.get("VERCEL") and settings.database_url.startswith("sqlite"):
+        raise RuntimeError("Set DATABASE_URL to the Supabase connection string.")
     init_db()
     yield
 

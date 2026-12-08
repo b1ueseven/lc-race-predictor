@@ -50,6 +50,7 @@ class MarkIn:
     venue: str = "outdoor"
     hand_timed: bool = False
     wind: float | None = None
+    season_id: int | None = None
 
 
 @dataclass
@@ -270,8 +271,7 @@ def season_bests(marks: list[MarkIn]) -> dict[str, float]:
     return best
 
 
-def timeline(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, season_start: date,
-             season_end: date) -> list[dict]:
+def timeline(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, season_id: int) -> list[dict]:
     """For each race in the season: what the app would have predicted the day before, vs the result.
 
     Only races in an event the app predicts are included. This is the
@@ -279,7 +279,7 @@ def timeline(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, season_st
     """
     rows = []
     for m in sorted(marks, key=lambda m: m.date):
-        if not (season_start <= m.date <= season_end) or m.kind != "race" or m.venue == "xc":
+        if m.season_id != season_id or m.kind != "race" or m.venue == "xc":
             continue
         target = m.event  # like-for-like only (a mile isn't scored against the 1600 prediction)
         if target not in PREDICTED_EVENTS:

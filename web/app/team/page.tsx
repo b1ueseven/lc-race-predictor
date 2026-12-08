@@ -15,6 +15,11 @@ function TeamPage() {
   const load = () => api<CoachRow[]>("/auth/coaches").then(setCoaches);
   useEffect(() => { load(); }, []);
   const isHead = me?.role === "head";
+  const [share, setShare] = useState(me?.share_for_models ?? true);
+  async function toggleShare(value: boolean) {
+    const r = await api<{ share_for_models: boolean }>("/auth/team", { method: "PATCH", json: { share_for_models: value } });
+    setShare(r.share_for_models);
+  }
 
   async function add(e: React.FormEvent) {
     e.preventDefault(); setError(""); setMsg("");
@@ -60,9 +65,19 @@ function TeamPage() {
         </form>
       )}
       <div className="panel small muted">
-        <b>Student privacy.</b> Only coaches on this team can see its athletes. Athletes don&apos;t log in. The app stores name, Boys/Girls,
-        grad year, event group and the marks you log; no birthdates, contact details or school IDs are needed. Each athlete&apos;s page has
-        &ldquo;Download all data&rdquo; and &ldquo;Delete athlete&rdquo; for family requests.
+        <b>Student privacy.</b> Only coaches on this team can see its roster and athletes. Athletes don&apos;t log in. The app stores name,
+        Boys/Girls, grad year, event group and the marks you log; no birthdates, contact details or school IDs are needed. Each athlete&apos;s
+        page has &ldquo;Download all data&rdquo; and &ldquo;Delete athlete&rdquo; for family requests.
+        <p style={{ marginBottom: 0 }}>
+          <b>Better models for everyone.</b> Every team&apos;s marks and workouts, with names, IDs, meets and team removed, are pooled to
+          refine the prediction models. Other teams never see your roster or your athletes.
+          {isHead && me && (
+            <label className="check" style={{ marginTop: 8 }}>
+              <input type="checkbox" checked={share} onChange={(e) => toggleShare(e.target.checked)} />
+              Include this team&apos;s data (without names) in model training
+            </label>
+          )}
+        </p>
       </div>
     </div>
   );

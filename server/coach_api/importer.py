@@ -332,7 +332,7 @@ def _results_row(db, team_id, coach_id, idx, row, m, touched):
                                        Mark.kind == kind, Mark.mark == mark))
     if dup:
         return "skipped"
-    db.add(Mark(athlete_id=a.id, season_id=season_for(db, team_id, d).id, date=d, event=event,
+    db.add(Mark(athlete_id=a.id, season_id=season_for(db, team_id, d, venue).id, date=d, event=event,
                 mark=mark, kind=kind, venue=venue, hand_timed=hand, wind=wind,
                 meet=str(meet) if meet else None, round=str(rnd) if rnd else None,
                 notes=str(notes) if notes else None, source="import", entered_by=coach_id))

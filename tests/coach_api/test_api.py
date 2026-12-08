@@ -279,3 +279,43 @@ def test_import_requires_columns(coach):
     res = _upload(coach, "/imports/commit", "results", "r.csv", b"Name,Date\nA,2026-01-01\n",
                   mapping=json.dumps({"full_name": 0, "date": 1}))
     assert res.status_code == 422 and "event" in res.json()["detail"]
+
+
+def test_seasons_split_by_xc_indoor_outdoor(coach):
+    from datetime import date as D
+    a = add_athlete(coach)
+    for day, event, mark, venue in ((D(2025, 10, 1), "5000m", 1000, "xc"), (D(2026, 1, 20), "400m", 53.0, "indoor"),
+                                    (D(2026, 3, 7), "400m", 52.8, "indoor"), (D(2026, 4, 10), "400m", 52.1, "outdoor")):
+        r = coach.post(f"/athletes/{a['id']}/marks", json={"date": day.isoformat(), "event": event, "mark": mark,
+                                                            "venue": venue})
+        assert r.status_code == 200, r.text
+    seasons = {s["name"]: s for s in coach.get(f"/athletes/{a['id']}").json()["seasons"]}
+    assert {"2025 Cross Country", "2025-26 Indoor", "2026 Outdoor"} <= set(seasons)
+    indoor = coach.get(f"/athletes/{a['id']}/history", params={"season_id": seasons["2025-26 Indoor"]["id"]}).json()
+    assert sorted(m["mark"] for m in indoor["marks"]) == [52.8, 53.0]  # the March indoor meet stays indoor
+    assert indoor["season_bests"] == {"400m": 52.8}
+    assert coach.get(f"/athletes/{a['id']}").json()["current_season_id"] == seasons["2026 Outdoor"]["id"]
+
+
+def test_training_export_is_deidentified_and_pooled(engine, client):
+    from sqlalchemy.orm import Session
+
+    from coach_api.training import mark_rows
+    signup(client)
+    a = add_athlete(client, first_name="Unique", last_name="Surname", code="LC-77")
+    client.post(f"/athletes/{a['id']}/marks", json={"date": d(3), "event": "400m", "mark": 52, "meet": "Secret Meet"})
+    other = TestClient(app)
+    signup(other, email="other@example.com", team="Rival HS")
+    b = add_athlete(other, first_name="Other")
+    other.post(f"/athletes/{b['id']}/marks", json={"date": d(3), "event": "200m", "mark": 23})
+    with Session(engine) as s:
+        rows = list(mark_rows(s, "k" * 32))
+    assert len(rows) == 2  # both teams contribute
+    text = repr(rows)
+    for private in ("Unique", "Surname", "LC-77", "Secret Meet", "Test HS", "Rival HS"):
+        assert private not in text
+    assert other.get("/athletes").json()[0]["name"] == "Other Runner"  # rosters stay separate
+    # A head coach can opt the team out.
+    assert other.patch("/auth/team", json={"share_for_models": False}).json()["share_for_models"] is False
+    with Session(engine) as s:
+        assert len(list(mark_rows(s, "k" * 32))) == 1

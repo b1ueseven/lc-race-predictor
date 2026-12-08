@@ -55,7 +55,7 @@ def ingest(db: Session, team_id: int, provider: str, results: Iterable[FeedResul
         event, relay = parse_event(r.event)
         fields = dict(date=r.date, event=event, mark=r.mark, kind="relay_split" if relay else "race",
                       venue=r.venue, hand_timed=r.hand_timed, wind=r.wind, meet=r.meet,
-                      season_id=season_for(db, team_id, r.date).id)
+                      season_id=season_for(db, team_id, r.date, r.venue).id)
         m = db.scalar(select(Mark).where(Mark.source == source, Mark.source_ref == r.result_id))
         if m is None:
             db.add(Mark(athlete_id=a.id, source=source, source_ref=r.result_id, **fields))

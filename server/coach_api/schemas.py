@@ -72,6 +72,12 @@ class Me(BaseModel):
     team_id: int
     team_name: str
     role: str
+    share_for_models: bool = True
+
+
+class TeamPatch(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=200)
+    share_for_models: bool | None = None
 
 
 class AthleteIn(BaseModel):

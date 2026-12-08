@@ -1,4 +1,4 @@
 -r requirements.txt
 pytest==9.2.0
 httpx  # FastAPI test client
--r api/requirements.txt
+-r server/requirements.txt

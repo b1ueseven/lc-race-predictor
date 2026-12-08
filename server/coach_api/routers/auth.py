@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import get_db
 from ..models import Coach, Membership, Team
-from ..schemas import CoachIn, Login, Me, Signup
+from ..schemas import CoachIn, Login, Me, Signup, TeamPatch
 from ..security import COOKIE, Ctx, current, hash_password, head_coach, make_token, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -22,7 +22,8 @@ def _set_cookie(response: Response, coach_id: int) -> None:
 
 def _me(ctx: Ctx) -> Me:
     return Me(coach_id=ctx.coach.id, name=ctx.coach.name, email=ctx.coach.email, team_id=ctx.team_id,
-              team_name=ctx.membership.team.name, role=ctx.membership.role)
+              team_name=ctx.membership.team.name, role=ctx.membership.role,
+              share_for_models=ctx.membership.team.share_for_models)
 
 
 def _local_only():
@@ -67,6 +68,17 @@ def logout(response: Response):
 
 @router.get("/me", response_model=Me)
 def me(ctx: Ctx = Depends(current)):
+    return _me(ctx)
+
+
+@router.patch("/team", response_model=Me)
+def update_team(body: TeamPatch, ctx: Ctx = Depends(head_coach), db: Session = Depends(get_db)):
+    team = db.get(Team, ctx.team_id)
+    for k, v in body.model_dump(exclude_unset=True).items():
+        if v is not None:
+            setattr(team, k, v)
+    db.commit()
+    db.refresh(ctx.membership)
     return _me(ctx)
 
 

@@ -3,6 +3,8 @@
 Everything an athlete owns (marks, workouts, mileage, prediction snapshots)
 belongs to one team and is deleted with the athlete. Coaches only ever see
 their own team's rows: every query in the routers filters by team_id.
+Model training uses every contributing team's rows, de-identified
+(training.py); that never goes back to another team's screens.
 
 Results feed readiness: a mark records where it came from (`source`:
 "manual", "import", or "feed:<provider>") and the provider's own id for
@@ -31,6 +33,8 @@ class Team(Base):
     __tablename__ = "teams"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
+    # Contribute this team's marks and workouts, without names, to model training (training.py).
+    share_for_models: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -57,12 +61,13 @@ class Membership(Base):
 
 
 class Season(Base):
-    """A school year (Aug 1 - Jul 31): fall cross country, winter indoor, spring track."""
+    """A cross country, indoor or outdoor season in one school year (see seasons.py)."""
     __tablename__ = "seasons"
     __table_args__ = (UniqueConstraint("team_id", "name"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(50))
+    kind: Mapped[str] = mapped_column(String(10), default="outdoor")  # xc, indoor, outdoor
     start_date: Mapped[date] = mapped_column(Date)
     end_date: Mapped[date] = mapped_column(Date)
 

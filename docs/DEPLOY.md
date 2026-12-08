@@ -1,0 +1,51 @@
+# Putting the coach app online (Supabase + Vercel)
+
+Two free accounts, about 20 minutes. Passwords and keys go straight into
+the Supabase and Vercel screens; they never need to be sent to anyone.
+
+Note: Vercel's free Hobby plan is for non-commercial use. It's fine for
+your own team's trial; switch the team to Pro before selling the app.
+
+## 1. Supabase (the database)
+
+1. Go to https://supabase.com and choose **Start your project**, then
+   **Continue with GitHub**.
+2. Create an organization (any name, Free plan), then **New project**:
+   - Name: `coach-app`
+   - Database password: use **Generate a password**, and save it in your
+     password manager.
+   - Region: **West US (Oregon)** (closest to Spokane).
+3. When the project is ready, click **Connect** at the top. Under
+   **Connection String**, choose **Transaction pooler** (port 6543) and
+   copy the URI. Replace `[YOUR-PASSWORD]` with the password from step 2.
+   Keep this string for step 2.4 below.
+
+## 2. Vercel (runs the app)
+
+1. Merge the coach app pull request into `main` first: Vercel deploys `main`.
+2. Go to https://vercel.com/signup, choose **Hobby**, then **Continue
+   with GitHub**, and allow access to `lc-race-predictor`.
+3. **Add New > Project**, import `lc-race-predictor`. This first project
+   is the API:
+   - Project name: `coach-api`
+   - Root Directory: leave as the repository root
+   - Framework Preset: FastAPI (should be detected; pick it if not)
+4. Open **Environment Variables** and add:
+   - `DATABASE_URL`: the Supabase string from step 1.3
+   - `SECRET_KEY`: a long random string (at least 40 characters, for
+     example a generated password from your password manager)
+   - `TRAINING_KEY`: another long random string
+5. **Deploy**. When it finishes, open the URL it shows and add `/health`
+   to the end: you should see `{"ok":true}`. Copy the base URL (like
+   `https://coach-api-xyz.vercel.app`).
+6. **Add New > Project** again, import the same repository. This one is
+   the website:
+   - Project name: `coach-web`
+   - Root Directory: click **Edit** and choose `web`
+   - Framework Preset: Next.js
+   - Environment Variable `API_URL`: the API base URL from step 5
+7. **Deploy**. The `coach-web` URL is the app: open it and choose **Set
+   up a team**.
+
+Optional, for speed: in `coach-api` > Settings > Functions, set the
+region to **Portland, USA (West) - pdx1** to sit next to the database.

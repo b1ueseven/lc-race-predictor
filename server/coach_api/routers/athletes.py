@@ -40,6 +40,17 @@ def meta():
     }
 
 
+def _default_season(db: Session, team_id: int, athlete_id: int) -> Season:
+    """The season to open on: that of the athlete's latest race, else today's."""
+    latest = db.scalars(select(Mark).where(Mark.athlete_id == athlete_id)
+                        .order_by(Mark.date.desc(), Mark.id.desc()).limit(1)).first()
+    return db.get(Season, latest.season_id) if latest else season_for(db, team_id, date.today())
+
+
+def _season(s: Season) -> dict:
+    return {"id": s.id, "name": s.name, "kind": s.kind, "start_date": s.start_date, "end_date": s.end_date}
+
+
 # ---- roster ---------------------------------------------------------------
 
 def _latest_snapshots(db: Session, athlete_ids: list[int]) -> dict[int, dict]:
@@ -73,14 +84,13 @@ def get_profile(athlete_id: int, ctx: Ctx = Depends(current), db: Session = Depe
     a = get_athlete(db, ctx.team_id, athlete_id)
     season_ids = set(db.scalars(select(Mark.season_id).where(Mark.athlete_id == a.id)).all())
     season_ids |= set(db.scalars(select(Workout.season_id).where(Workout.athlete_id == a.id)).all())
-    current_season = season_for(db, ctx.team_id, date.today())
+    current_season = _default_season(db, ctx.team_id, a.id)
     db.commit()
     season_ids.add(current_season.id)
     seasons = db.scalars(select(Season).where(Season.id.in_(season_ids)).order_by(Season.start_date.desc())).all()
     return {
         "athlete": AthleteOut.model_validate(a).model_dump(),
-        "seasons": [{"id": s.id, "name": s.name, "start_date": s.start_date, "end_date": s.end_date}
-                    for s in seasons],
+        "seasons": [_season(s) for s in seasons],
         "current_season_id": current_season.id,
     }
 
@@ -144,7 +154,7 @@ def get_history(athlete_id: int, season_id: int | None = None, ctx: Ctx = Depend
                 db: Session = Depends(get_db)):
     """One season: marks, workouts, mileage, season bests, prediction-before-each-race and snapshots."""
     a = get_athlete(db, ctx.team_id, athlete_id)
-    season = db.get(Season, season_id) if season_id else season_for(db, ctx.team_id, date.today())
+    season = db.get(Season, season_id) if season_id else _default_season(db, ctx.team_id, a.id)
     if season is None or season.team_id != ctx.team_id:
         raise HTTPException(404, "Season not found.")
     db.commit()
@@ -160,15 +170,14 @@ def get_history(athlete_id: int, season_id: int | None = None, ctx: Ctx = Depend
                                                         PredictionSnapshot.season_id == season.id)
                        .order_by(PredictionSnapshot.id)).all()
     all_marks, all_workouts = engine_inputs(db, a.id)
-    season_marks = [m for m in all_marks if season.start_date <= m.date <= season.end_date]
+    season_marks = [m for m in all_marks if m.season_id == season.id]
     return {
-        "season": {"id": season.id, "name": season.name, "start_date": season.start_date,
-                   "end_date": season.end_date},
+        "season": _season(season),
         "marks": [MarkOut.model_validate(m).model_dump(mode="json") for m in marks],
         "workouts": [WorkoutOut.model_validate(w).model_dump(mode="json") for w in workouts],
         "mileage": [MileageOut.model_validate(m).model_dump(mode="json") for m in miles],
         "season_bests": P.season_bests(season_marks),
-        "timeline": P.timeline(all_marks, all_workouts, a.sex, season.start_date, season.end_date),
+        "timeline": P.timeline(all_marks, all_workouts, a.sex, season.id),
         "snapshots": [{"created_at": s.created_at.isoformat(), "as_of": s.as_of.isoformat(),
                        "trigger": s.trigger, "model_version": s.model_version, **s.payload} for s in snaps],
     }
@@ -189,12 +198,12 @@ def _validate_mark(body: MarkIn) -> None:
 def add_mark(athlete_id: int, body: MarkIn, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
     a = get_athlete(db, ctx.team_id, athlete_id)
     _validate_mark(body)
-    season = season_for(db, ctx.team_id, body.date)
+    season = season_for(db, ctx.team_id, body.date, body.venue)
     m = Mark(athlete_id=a.id, season_id=season.id, entered_by=ctx.coach.id, source="manual",
              **body.model_dump())
     db.add(m)
     db.flush()
-    result = refresh(db, a, f"mark:{m.id}")
+    result = refresh(db, a, f"mark:{m.id}", m.season_id)
     db.commit()
     return {"mark": MarkOut.model_validate(m).model_dump(mode="json"), "predictions": result}
 
@@ -212,8 +221,8 @@ def update_mark(mark_id: int, body: MarkIn, ctx: Ctx = Depends(current), db: Ses
     _validate_mark(body)
     for k, v in body.model_dump().items():
         setattr(m, k, v)
-    m.season_id = season_for(db, ctx.team_id, body.date).id
-    result = refresh(db, a, f"mark-edit:{m.id}")
+    m.season_id = season_for(db, ctx.team_id, body.date, body.venue).id
+    result = refresh(db, a, f"mark-edit:{m.id}", m.season_id)
     db.commit()
     return {"mark": MarkOut.model_validate(m).model_dump(mode="json"), "predictions": result}
 
@@ -221,9 +230,10 @@ def update_mark(mark_id: int, body: MarkIn, ctx: Ctx = Depends(current), db: Ses
 @router.delete("/marks/{mark_id}")
 def delete_mark(mark_id: int, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
     m, a = _own_mark(db, ctx, mark_id)
+    season_id = m.season_id
     db.delete(m)
     db.flush()
-    result = refresh(db, a, f"mark-delete:{mark_id}")
+    result = refresh(db, a, f"mark-delete:{mark_id}", season_id)
     db.commit()
     return {"ok": True, "predictions": result}
 
@@ -237,7 +247,7 @@ def add_workout(athlete_id: int, body: WorkoutIn, ctx: Ctx = Depends(current), d
     w = Workout(athlete_id=a.id, season_id=season.id, entered_by=ctx.coach.id, **body.model_dump())
     db.add(w)
     db.flush()
-    result = refresh(db, a, f"workout:{w.id}")
+    result = refresh(db, a, f"workout:{w.id}", w.season_id)
     db.commit()
     return {"workout": WorkoutOut.model_validate(w).model_dump(mode="json"), "predictions": result}
 
@@ -248,9 +258,10 @@ def delete_workout(workout_id: int, ctx: Ctx = Depends(current), db: Session = D
     if w is None:
         raise HTTPException(404, "Workout not found.")
     a = get_athlete(db, ctx.team_id, w.athlete_id)
+    season_id = w.season_id
     db.delete(w)
     db.flush()
-    result = refresh(db, a, f"workout-delete:{workout_id}")
+    result = refresh(db, a, f"workout-delete:{workout_id}", season_id)
     db.commit()
     return {"ok": True, "predictions": result}
 
@@ -274,4 +285,4 @@ def list_seasons(ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
     season_for(db, ctx.team_id, date.today())
     db.commit()
     rows = db.scalars(select(Season).where(Season.team_id == ctx.team_id).order_by(Season.start_date.desc())).all()
-    return [{"id": s.id, "name": s.name, "start_date": s.start_date, "end_date": s.end_date} for s in rows]
+    return [_season(s) for s in rows]

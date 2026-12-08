@@ -24,7 +24,7 @@ def engine_inputs(db: Session, athlete_id: int):
     marks = db.scalars(select(Mark).where(Mark.athlete_id == athlete_id)).all()
     workouts = db.scalars(select(Workout).where(Workout.athlete_id == athlete_id)).all()
     return (
-        [P.MarkIn(m.date, m.event, m.mark, m.kind, m.venue, m.hand_timed, m.wind) for m in marks],
+        [P.MarkIn(m.date, m.event, m.mark, m.kind, m.venue, m.hand_timed, m.wind, m.season_id) for m in marks],
         [P.WorkoutIn(w.date, w.workout_type, w.distance_m, list(w.rep_times or []), w.fatigue)
          for w in workouts],
     )
@@ -36,12 +36,15 @@ def predict_athlete(db: Session, athlete: Athlete, as_of: date | None = None,
     return P.predict_all(marks, workouts, athlete.sex, as_of or date.today(), prediction_type, fatigue)
 
 
-def refresh(db: Session, athlete: Athlete, trigger: str) -> dict:
-    """Recompute after a change and keep a snapshot in the current season's history."""
+def refresh(db: Session, athlete: Athlete, trigger: str, season_id: int | None = None) -> dict:
+    """Recompute after a change and keep a snapshot in the season's history.
+
+    season_id: the season of the mark or workout that changed (default: today's by date).
+    """
     today = date.today()
     result = predict_athlete(db, athlete, today)
-    season = season_for(db, athlete.team_id, today)
-    db.add(PredictionSnapshot(athlete_id=athlete.id, season_id=season.id, as_of=today, trigger=trigger,
+    season_id = season_id or season_for(db, athlete.team_id, today).id
+    db.add(PredictionSnapshot(athlete_id=athlete.id, season_id=season_id, as_of=today, trigger=trigger,
                               model_version=P.MODEL_VERSION, payload=_slim(result)))
     return result
 

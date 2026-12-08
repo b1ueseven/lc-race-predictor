@@ -6,7 +6,7 @@ Biggest Improvement Opportunity that update on every new mark, with
 history kept per season.
 
 ```
-api/coach_api/       FastAPI server (Python), uses racepred/ for every number
+server/coach_api/       FastAPI server (Python), uses racepred/ for every number
   models.py          Tables: teams, coaches, seasons, athletes, marks, workouts, mileage, prediction snapshots
   predictions.py     How logged marks become model inputs (read this first)
   importer.py        CSV/Excel import: roster, past results, workout log, mileage
@@ -20,13 +20,13 @@ tests/coach_api/     API tests
 
 ```
 pip install -r requirements-dev.txt
-cd api && PYTHONPATH=..:. uvicorn coach_api.main:app --reload --port 8000
+cd server && PYTHONPATH=..:. uvicorn coach_api.main:app --reload --port 8000
 # second terminal
 cd web && npm install && npm run dev
 ```
 
 Open http://localhost:3000, choose "Set up a team". Data goes to
-`api/data/coach.db` (SQLite, git-ignored).
+`server/data/coach.db` (SQLite, git-ignored).
 
 ## How predictions are made from logged marks
 
@@ -54,11 +54,21 @@ shows "Prediction vs result": what the app would have predicted before
 each race this season, replaying today's models on the marks logged
 before that race.
 
-Seasons run Aug 1 - Jul 31 (fall XC, winter indoor, spring track).
+Seasons are cross country, indoor and outdoor for each school year
+(e.g. "2026 Cross Country", "2026-27 Indoor", "2027 Outdoor"). A race goes
+in the season of its venue, so an indoor meet in March is still indoor.
+Workouts and mileage have no venue, so they go by date: Aug-Nov cross
+country, Dec-Feb indoor, Mar-Jul outdoor. Predictions still look back a
+full year across seasons.
 
 ## Student privacy
 
-* Coaches only; athletes have no logins. Every query is filtered by team.
+* Coaches only; athletes have no logins. Every query is filtered by team,
+  so a coach sees only the rosters of teams they belong to.
+* Model training pools every team's data, de-identified
+  (`server/coach_api/training.py`): no names, athlete IDs, notes, meet
+  names or team; each athlete is a keyed hash. A head coach can switch
+  their team out on the Coaches page (on by default).
 * Stored per athlete: name, Boys/Girls, grad year, event group, optional
   team athlete ID and notes, and what coaches log. No birthdates, contact
   details or school IDs.
@@ -66,11 +76,19 @@ Seasons run Aug 1 - Jul 31 (fall XC, winter indoor, spring track).
   on each athlete page.
 * Login is an httpOnly, SameSite cookie; API responses are `no-store`.
 
-## Production (not set up yet)
+## Production
 
-* Database: set `DATABASE_URL` to the Supabase Postgres connection string
-  (`postgresql+psycopg://...`). Tables are created on start; add Alembic
-  migrations before the first schema change after launch.
+Step-by-step account setup: docs/DEPLOY.md. In short:
+
+* Database: `DATABASE_URL` = Supabase's transaction pooler string (port
+  6543; `postgres://` is accepted). The API uses no client-side pool and no
+  prepared statements, as the pooler needs. Tables are created on start;
+  add Alembic migrations before the first schema change after launch.
+  The API tests also pass on Postgres 16 (`TEST_DATABASE_URL=...`).
+* API on Vercel: a project rooted at the repo root. `pyproject.toml`
+  lists its dependencies and points `[tool.vercel] entrypoint` at
+  `server.coach_api.main:app`.
+* Web on Vercel: a second project with Root Directory `web`.
 * Auth: `AUTH_MODE=local` keeps accounts in the database (needs
   `SECRET_KEY` and `COOKIE_SECURE=1`). `AUTH_MODE=supabase` accepts
   Supabase Auth tokens (`SUPABASE_JWT_SECRET`); the sign-in screens would
