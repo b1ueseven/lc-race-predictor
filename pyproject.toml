@@ -2,7 +2,18 @@
 name = "racepred"
 version = "0.1.0"
 description = "Race prediction engine for the Lewis & Clark predictor"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
+# Runtime dependencies of the coach API (server/coach_api). Vercel installs these
+# for the API deployment; keep them in step with server/requirements.txt.
+dependencies = [
+    "fastapi==0.165.2",
+    "SQLAlchemy==2.1.10",
+    "python-multipart==0.0.32",
+    "PyJWT==2.15.0",
+    "openpyxl==3.1.5",
+    "numpy==2.5.5",
+    "psycopg[binary]==3.2.13",
+]
 
 [tool.setuptools.packages.find]
 include = ["racepred*"]
@@ -12,4 +23,8 @@ include = ["racepred*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+pythonpath = [".", "server"]
+
+[tool.vercel]
+# The coach API is what Vercel runs from the repo root (not the Streamlit app.py).
+entrypoint = "server.coach_api.main:app"

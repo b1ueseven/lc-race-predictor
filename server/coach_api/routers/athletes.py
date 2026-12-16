@@ -1,0 +1,288 @@
+"""Roster, athlete profiles, race and workout logging, predictions and season history."""
+
+from __future__ import annotations
+
+from datetime import date
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from racepred.models.baseline_400 import InputError
+
+from .. import predictions as P
+from ..db import get_db
+from ..events import EVENTS, KINDS, RELAY_LEGS, VENUES, XC_EVENTS
+from ..models import Athlete, Mark, Mileage, PredictionSnapshot, Season, Workout
+from ..schemas import (
+    AthleteIn, AthleteOut, AthletePatch, MarkIn, MarkOut, MileageIn, MileageOut, WorkoutIn, WorkoutOut,
+)
+from ..seasons import season_for
+from ..security import Ctx, current
+from ..services import engine_inputs, get_athlete, predict_athlete, refresh
+
+router = APIRouter(tags=["athletes"])
+
+WORKOUT_TYPES = [
+    "Special endurance", "Speed endurance", "Acceleration / speed", "Tempo", "Distance intervals",
+    "Flying 30 test", "150 time trial", "300 time trial", "Other time trial", "Relay split (practice)",
+    "Goal-pace reps (300/400/600)", "1000m rep or time trial", "Repeat 800s", "Other",
+]
+
+
+@router.get("/meta")
+def meta():
+    return {
+        "events": [{"code": c, "name": n, "group": g} for c, (n, _d, g) in EVENTS.items()],
+        "venues": VENUES, "kinds": KINDS, "relay_legs": RELAY_LEGS, "xc_events": XC_EVENTS,
+        "workout_types": WORKOUT_TYPES, "prediction_types": P.PREDICTION_TYPES,
+        "predicted_events": P.PREDICTED_EVENTS, "model_version": P.MODEL_VERSION,
+    }
+
+
+def _default_season(db: Session, team_id: int, athlete_id: int) -> Season:
+    """The season to open on: that of the athlete's latest race, else today's."""
+    latest = db.scalars(select(Mark).where(Mark.athlete_id == athlete_id)
+                        .order_by(Mark.date.desc(), Mark.id.desc()).limit(1)).first()
+    return db.get(Season, latest.season_id) if latest else season_for(db, team_id, date.today())
+
+
+def _season(s: Season) -> dict:
+    return {"id": s.id, "name": s.name, "kind": s.kind, "start_date": s.start_date, "end_date": s.end_date}
+
+
+# ---- roster ---------------------------------------------------------------
+
+def _latest_snapshots(db: Session, athlete_ids: list[int]) -> dict[int, dict]:
+    if not athlete_ids:
+        return {}
+    rows = db.scalars(select(PredictionSnapshot).where(PredictionSnapshot.athlete_id.in_(athlete_ids))
+                      .order_by(PredictionSnapshot.id)).all()
+    return {r.athlete_id: r.payload for r in rows}  # later rows win
+
+
+@router.get("/athletes")
+def list_athletes(include_inactive: bool = False, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    q = select(Athlete).where(Athlete.team_id == ctx.team_id)
+    if not include_inactive:
+        q = q.where(Athlete.active.is_(True))
+    athletes = db.scalars(q.order_by(Athlete.last_name, Athlete.first_name)).all()
+    snaps = _latest_snapshots(db, [a.id for a in athletes])
+    return [{**AthleteOut.model_validate(a).model_dump(), "summary": snaps.get(a.id)} for a in athletes]
+
+
+@router.post("/athletes", response_model=AthleteOut)
+def create_athlete(body: AthleteIn, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    a = Athlete(team_id=ctx.team_id, **body.model_dump())
+    db.add(a)
+    db.commit()
+    return a
+
+
+@router.get("/athletes/{athlete_id}")
+def get_profile(athlete_id: int, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    a = get_athlete(db, ctx.team_id, athlete_id)
+    season_ids = set(db.scalars(select(Mark.season_id).where(Mark.athlete_id == a.id)).all())
+    season_ids |= set(db.scalars(select(Workout.season_id).where(Workout.athlete_id == a.id)).all())
+    current_season = _default_season(db, ctx.team_id, a.id)
+    db.commit()
+    season_ids.add(current_season.id)
+    seasons = db.scalars(select(Season).where(Season.id.in_(season_ids)).order_by(Season.start_date.desc())).all()
+    return {
+        "athlete": AthleteOut.model_validate(a).model_dump(),
+        "seasons": [_season(s) for s in seasons],
+        "current_season_id": current_season.id,
+    }
+
+
+@router.patch("/athletes/{athlete_id}", response_model=AthleteOut)
+def update_athlete(athlete_id: int, body: AthletePatch, ctx: Ctx = Depends(current),
+                   db: Session = Depends(get_db)):
+    a = get_athlete(db, ctx.team_id, athlete_id)
+    changes = body.model_dump(exclude_unset=True)
+    for k, v in changes.items():
+        setattr(a, k, v)
+    if "sex" in changes:
+        refresh(db, a, "athlete:sex")
+    db.commit()
+    return a
+
+
+@router.delete("/athletes/{athlete_id}")
+def delete_athlete(athlete_id: int, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    """Permanently delete an athlete and everything logged for them."""
+    a = get_athlete(db, ctx.team_id, athlete_id)
+    db.delete(a)
+    db.commit()
+    return {"ok": True}
+
+
+@router.get("/athletes/{athlete_id}/export")
+def export_athlete(athlete_id: int, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    """Everything stored about one athlete (for a family's records request)."""
+    a = get_athlete(db, ctx.team_id, athlete_id)
+    marks = db.scalars(select(Mark).where(Mark.athlete_id == a.id).order_by(Mark.date)).all()
+    workouts = db.scalars(select(Workout).where(Workout.athlete_id == a.id).order_by(Workout.date)).all()
+    miles = db.scalars(select(Mileage).where(Mileage.athlete_id == a.id).order_by(Mileage.week_start)).all()
+    snaps = db.scalars(select(PredictionSnapshot).where(PredictionSnapshot.athlete_id == a.id)).all()
+    return {
+        "athlete": AthleteOut.model_validate(a).model_dump(),
+        "marks": [MarkOut.model_validate(m).model_dump(mode="json") for m in marks],
+        "workouts": [WorkoutOut.model_validate(w).model_dump(mode="json") for w in workouts],
+        "mileage": [MileageOut.model_validate(m).model_dump(mode="json") for m in miles],
+        "prediction_snapshots": [{"as_of": s.as_of.isoformat(), "trigger": s.trigger,
+                                  "model_version": s.model_version, "payload": s.payload} for s in snaps],
+    }
+
+
+# ---- predictions and history ----------------------------------------------
+
+@router.get("/athletes/{athlete_id}/predictions")
+def get_predictions(athlete_id: int, as_of: date | None = None, prediction_type: str = "Current Fitness",
+                    fatigue: int = 3, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    a = get_athlete(db, ctx.team_id, athlete_id)
+    if not 1 <= fatigue <= 5:
+        raise HTTPException(422, "Fatigue must be between 1 and 5.")
+    try:
+        return predict_athlete(db, a, as_of, prediction_type, fatigue)
+    except InputError as err:
+        raise HTTPException(422, str(err)) from err
+
+
+@router.get("/athletes/{athlete_id}/history")
+def get_history(athlete_id: int, season_id: int | None = None, ctx: Ctx = Depends(current),
+                db: Session = Depends(get_db)):
+    """One season: marks, workouts, mileage, season bests, prediction-before-each-race and snapshots."""
+    a = get_athlete(db, ctx.team_id, athlete_id)
+    season = db.get(Season, season_id) if season_id else _default_season(db, ctx.team_id, a.id)
+    if season is None or season.team_id != ctx.team_id:
+        raise HTTPException(404, "Season not found.")
+    db.commit()
+    marks = db.scalars(select(Mark).where(Mark.athlete_id == a.id, Mark.season_id == season.id)
+                       .order_by(Mark.date.desc(), Mark.id.desc())).all()
+    workouts = db.scalars(select(Workout).where(Workout.athlete_id == a.id, Workout.season_id == season.id)
+                          .order_by(Workout.date.desc(), Workout.id.desc())).all()
+    miles = db.scalars(select(Mileage).where(Mileage.athlete_id == a.id,
+                                             Mileage.week_start >= season.start_date,
+                                             Mileage.week_start <= season.end_date)
+                       .order_by(Mileage.week_start.desc())).all()
+    snaps = db.scalars(select(PredictionSnapshot).where(PredictionSnapshot.athlete_id == a.id,
+                                                        PredictionSnapshot.season_id == season.id)
+                       .order_by(PredictionSnapshot.id)).all()
+    all_marks, all_workouts = engine_inputs(db, a.id)
+    season_marks = [m for m in all_marks if m.season_id == season.id]
+    return {
+        "season": _season(season),
+        "marks": [MarkOut.model_validate(m).model_dump(mode="json") for m in marks],
+        "workouts": [WorkoutOut.model_validate(w).model_dump(mode="json") for w in workouts],
+        "mileage": [MileageOut.model_validate(m).model_dump(mode="json") for m in miles],
+        "season_bests": P.season_bests(season_marks),
+        "timeline": P.timeline(all_marks, all_workouts, a.sex, season.id),
+        "snapshots": [{"created_at": s.created_at.isoformat(), "as_of": s.as_of.isoformat(),
+                       "trigger": s.trigger, "model_version": s.model_version, **s.payload} for s in snaps],
+    }
+
+
+# ---- marks ------------------------------------------------------------------
+
+def _validate_mark(body: MarkIn) -> None:
+    try:
+        body.check()
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from err
+    if body.venue == "xc" and body.event not in XC_EVENTS:
+        raise HTTPException(422, f"Cross country races must be one of {', '.join(XC_EVENTS)}.")
+
+
+@router.post("/athletes/{athlete_id}/marks")
+def add_mark(athlete_id: int, body: MarkIn, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    a = get_athlete(db, ctx.team_id, athlete_id)
+    _validate_mark(body)
+    season = season_for(db, ctx.team_id, body.date, body.venue)
+    m = Mark(athlete_id=a.id, season_id=season.id, entered_by=ctx.coach.id, source="manual",
+             **body.model_dump())
+    db.add(m)
+    db.flush()
+    result = refresh(db, a, f"mark:{m.id}", m.season_id)
+    db.commit()
+    return {"mark": MarkOut.model_validate(m).model_dump(mode="json"), "predictions": result}
+
+
+def _own_mark(db: Session, ctx: Ctx, mark_id: int) -> tuple[Mark, Athlete]:
+    m = db.get(Mark, mark_id)
+    if m is None:
+        raise HTTPException(404, "Mark not found.")
+    return m, get_athlete(db, ctx.team_id, m.athlete_id)
+
+
+@router.put("/marks/{mark_id}")
+def update_mark(mark_id: int, body: MarkIn, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    m, a = _own_mark(db, ctx, mark_id)
+    _validate_mark(body)
+    for k, v in body.model_dump().items():
+        setattr(m, k, v)
+    m.season_id = season_for(db, ctx.team_id, body.date, body.venue).id
+    result = refresh(db, a, f"mark-edit:{m.id}", m.season_id)
+    db.commit()
+    return {"mark": MarkOut.model_validate(m).model_dump(mode="json"), "predictions": result}
+
+
+@router.delete("/marks/{mark_id}")
+def delete_mark(mark_id: int, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    m, a = _own_mark(db, ctx, mark_id)
+    season_id = m.season_id
+    db.delete(m)
+    db.flush()
+    result = refresh(db, a, f"mark-delete:{mark_id}", season_id)
+    db.commit()
+    return {"ok": True, "predictions": result}
+
+
+# ---- workouts and mileage (optional) ---------------------------------------
+
+@router.post("/athletes/{athlete_id}/workouts")
+def add_workout(athlete_id: int, body: WorkoutIn, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    a = get_athlete(db, ctx.team_id, athlete_id)
+    season = season_for(db, ctx.team_id, body.date)
+    w = Workout(athlete_id=a.id, season_id=season.id, entered_by=ctx.coach.id, **body.model_dump())
+    db.add(w)
+    db.flush()
+    result = refresh(db, a, f"workout:{w.id}", w.season_id)
+    db.commit()
+    return {"workout": WorkoutOut.model_validate(w).model_dump(mode="json"), "predictions": result}
+
+
+@router.delete("/workouts/{workout_id}")
+def delete_workout(workout_id: int, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    w = db.get(Workout, workout_id)
+    if w is None:
+        raise HTTPException(404, "Workout not found.")
+    a = get_athlete(db, ctx.team_id, w.athlete_id)
+    season_id = w.season_id
+    db.delete(w)
+    db.flush()
+    result = refresh(db, a, f"workout-delete:{workout_id}", season_id)
+    db.commit()
+    return {"ok": True, "predictions": result}
+
+
+@router.put("/athletes/{athlete_id}/mileage", response_model=MileageOut)
+def set_mileage(athlete_id: int, body: MileageIn, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    a = get_athlete(db, ctx.team_id, athlete_id)
+    row = db.scalar(select(Mileage).where(Mileage.athlete_id == a.id, Mileage.week_start == body.week_start))
+    if row is None:
+        row = Mileage(athlete_id=a.id, **body.model_dump())
+        db.add(row)
+    else:
+        for k, v in body.model_dump().items():
+            setattr(row, k, v)
+    db.commit()
+    return row
+
+
+@router.get("/seasons")
+def list_seasons(ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    season_for(db, ctx.team_id, date.today())
+    db.commit()
+    rows = db.scalars(select(Season).where(Season.team_id == ctx.team_id).order_by(Season.start_date.desc())).all()
+    return [_season(s) for s in rows]

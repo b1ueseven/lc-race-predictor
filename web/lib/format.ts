@@ -1,0 +1,40 @@
+export function fmtTime(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined || Number.isNaN(seconds)) return "";
+  if (seconds < 60) return seconds.toFixed(2);
+  const m = Math.floor(seconds / 60);
+  const s = seconds - m * 60;
+  if (m < 60) return `${m}:${s.toFixed(2).padStart(5, "0")}`;
+  const h = Math.floor(m / 60);
+  return `${h}:${String(m % 60).padStart(2, "0")}:${s.toFixed(2).padStart(5, "0")}`;
+}
+
+// "52.31", "1:04.18", "4:32.1" -> seconds. Returns null if it doesn't parse.
+export function parseTime(text: string): number | null {
+  const t = text.trim();
+  const m = t.match(/^(?:(\d+):)?(?:(\d+):)?(\d+(?:\.\d+)?)$/);
+  if (!m) return null;
+  const [, a, b, c] = m;
+  let h = 0, min = 0;
+  if (b !== undefined) { h = Number(a); min = Number(b); }
+  else if (a !== undefined) { min = Number(a); }
+  const v = h * 3600 + min * 60 + Number(c);
+  return v > 0 ? v : null;
+}
+
+export const EVENT_NAMES: Record<string, string> = {
+  "100m": "100m", "200m": "200m", "400m": "400m", "800m": "800m", "1600m": "1600m",
+  "mile": "Mile", "2mile": "2 Mile",
+};
+
+export function eventName(code: string): string {
+  if (code.startsWith("xc:")) return `${code.slice(3).replace("000m", "K")} XC`;
+  return EVENT_NAMES[code] ?? code.replace(/mH$/, "m Hurdles").replace(/mSC$/, "m Steeple");
+}
+
+export const sexLabel = (s: string) => (s === "F" ? "Girls" : "Boys");
+
+export function today(): string {
+  const d = new Date();
+  const off = d.getTimezoneOffset();
+  return new Date(d.getTime() - off * 60000).toISOString().slice(0, 10);
+}

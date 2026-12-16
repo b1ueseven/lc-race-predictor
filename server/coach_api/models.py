@@ -1,0 +1,171 @@
+"""Database tables.
+
+Everything an athlete owns (marks, workouts, mileage, prediction snapshots)
+belongs to one team and is deleted with the athlete. Coaches only ever see
+their own team's rows: every query in the routers filters by team_id.
+Model training uses every contributing team's rows, de-identified
+(training.py); that never goes back to another team's screens.
+
+Results feed readiness: a mark records where it came from (`source`:
+"manual", "import", or "feed:<provider>") and the provider's own id for
+it (`source_ref`), unique per source, so a licensed results feed can be
+re-run without creating duplicates. Athletes carry `external_ids`
+({provider: athlete id}) for matching feed results to the roster.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+
+from sqlalchemy import (
+    JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Team(Base):
+    __tablename__ = "teams"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    # Contribute this team's marks and workouts, without names, to model training (training.py).
+    share_for_models: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Coach(Base):
+    __tablename__ = "coaches"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    password_hash: Mapped[str | None] = mapped_column(String(300))  # None in Supabase auth mode
+    auth_subject: Mapped[str | None] = mapped_column(String(200), unique=True)  # Supabase user id
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Membership(Base):
+    """A coach's access to a team. role: "head" (can manage coaches) or "assistant"."""
+    __tablename__ = "memberships"
+    __table_args__ = (UniqueConstraint("team_id", "coach_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
+    coach_id: Mapped[int] = mapped_column(ForeignKey("coaches.id", ondelete="CASCADE"), index=True)
+    role: Mapped[str] = mapped_column(String(20), default="assistant")
+    team: Mapped[Team] = relationship()
+    coach: Mapped[Coach] = relationship()
+
+
+class Season(Base):
+    """A cross country, indoor or outdoor season in one school year (see seasons.py)."""
+    __tablename__ = "seasons"
+    __table_args__ = (UniqueConstraint("team_id", "name"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(50))
+    kind: Mapped[str] = mapped_column(String(10), default="outdoor")  # xc, indoor, outdoor
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)
+
+
+class Athlete(Base):
+    __tablename__ = "athletes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
+    code: Mapped[str | None] = mapped_column(String(50))  # team's own athlete ID, e.g. from the workout log
+    first_name: Mapped[str] = mapped_column(String(100))
+    last_name: Mapped[str] = mapped_column(String(100), default="")
+    sex: Mapped[str] = mapped_column(String(1))  # "M" (boys) or "F" (girls): the models are fitted by sex
+    grad_year: Mapped[int | None] = mapped_column(Integer)
+    event_group: Mapped[str | None] = mapped_column(String(50))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    notes: Mapped[str | None] = mapped_column(Text)
+    external_ids: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    @property
+    def name(self) -> str:
+        return f"{self.first_name} {self.last_name}".strip()
+
+
+class Mark(Base):
+    """A race result (or a relay split). Times in seconds."""
+    __tablename__ = "marks"
+    __table_args__ = (UniqueConstraint("source", "source_ref"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    athlete_id: Mapped[int] = mapped_column(ForeignKey("athletes.id", ondelete="CASCADE"), index=True)
+    season_id: Mapped[int] = mapped_column(ForeignKey("seasons.id", ondelete="RESTRICT"), index=True)
+    date: Mapped[date] = mapped_column(Date, index=True)
+    event: Mapped[str] = mapped_column(String(20))  # event code, e.g. "400m", "1600m", "mile"
+    mark: Mapped[float] = mapped_column(Float)
+    kind: Mapped[str] = mapped_column(String(20), default="race")  # "race" or "relay_split"
+    venue: Mapped[str] = mapped_column(String(10), default="outdoor")  # outdoor, indoor, xc
+    hand_timed: Mapped[bool] = mapped_column(Boolean, default=False)
+    wind: Mapped[float | None] = mapped_column(Float)
+    meet: Mapped[str | None] = mapped_column(String(200))
+    round: Mapped[str | None] = mapped_column(String(30))  # prelim, final, ...
+    notes: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(String(50), default="manual")
+    source_ref: Mapped[str | None] = mapped_column(String(200))
+    entered_by: Mapped[int | None] = mapped_column(ForeignKey("coaches.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Workout(Base):
+    """One set of a logged workout (same shape as the 2027 workout log sheet).
+
+    Optional: coaches log only what they choose. Only a few types feed the
+    models today (flying 30s, 150/200/300 special endurance reps); the rest
+    are kept so they can be tested against race results later.
+    """
+    __tablename__ = "workouts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    athlete_id: Mapped[int] = mapped_column(ForeignKey("athletes.id", ondelete="CASCADE"), index=True)
+    season_id: Mapped[int] = mapped_column(ForeignKey("seasons.id", ondelete="RESTRICT"), index=True)
+    date: Mapped[date] = mapped_column(Date, index=True)
+    workout_type: Mapped[str] = mapped_column(String(60))
+    description: Mapped[str | None] = mapped_column(Text)
+    distance_m: Mapped[float | None] = mapped_column(Float)
+    rep_times: Mapped[list] = mapped_column(JSON, default=list)  # seconds, in order
+    target_time: Mapped[float | None] = mapped_column(Float)
+    rest_min: Mapped[float | None] = mapped_column(Float)
+    timing: Mapped[str | None] = mapped_column(String(20))  # Hand, FAT, GPS watch
+    start: Mapped[str | None] = mapped_column(String(40))  # Flying, Standing, Blocks, ...
+    fatigue: Mapped[int | None] = mapped_column(Integer)  # 1 fresh - 5 exhausted
+    conditions: Mapped[str | None] = mapped_column(String(200))
+    notes: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(String(50), default="manual")
+    entered_by: Mapped[int | None] = mapped_column(ForeignKey("coaches.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Mileage(Base):
+    __tablename__ = "mileage"
+    __table_args__ = (UniqueConstraint("athlete_id", "week_start"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    athlete_id: Mapped[int] = mapped_column(ForeignKey("athletes.id", ondelete="CASCADE"), index=True)
+    week_start: Mapped[date] = mapped_column(Date)
+    miles: Mapped[float] = mapped_column(Float)
+    how_measured: Mapped[str | None] = mapped_column(String(60))
+    notes: Mapped[str | None] = mapped_column(Text)
+
+
+class PredictionSnapshot(Base):
+    """What the app showed after each change to an athlete's marks.
+
+    Kept per season so coaches can review how predictions moved, and so a
+    later model version can be compared with what earlier ones said.
+    """
+    __tablename__ = "prediction_snapshots"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    athlete_id: Mapped[int] = mapped_column(ForeignKey("athletes.id", ondelete="CASCADE"), index=True)
+    season_id: Mapped[int] = mapped_column(ForeignKey("seasons.id", ondelete="RESTRICT"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    as_of: Mapped[date] = mapped_column(Date)
+    trigger: Mapped[str] = mapped_column(String(100))
+    model_version: Mapped[str] = mapped_column(String(50))
+    payload: Mapped[dict] = mapped_column(JSON)

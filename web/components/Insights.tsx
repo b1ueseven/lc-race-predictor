@@ -1,0 +1,128 @@
+"use client";
+
+import { Prediction, Predictions, Profile } from "@/lib/api";
+import { eventName, fmtTime } from "@/lib/format";
+
+const ORDER = ["100m", "200m", "400m", "800m", "1600m"];
+
+export function PredictionsPanel({ data, seasonBests, type, setType, types }: {
+  data: Predictions; seasonBests: Record<string, number>; type: string; setType: (t: string) => void; types: string[];
+}) {
+  const preds = [...data.predictions].sort((a, b) => ORDER.indexOf(a.event) - ORDER.indexOf(b.event));
+  const own = preds.filter((p) => p.has_own_mark);
+  const other = preds.filter((p) => !p.has_own_mark);
+  return (
+    <div className="panel">
+      <div className="row between">
+        <h2 style={{ margin: 0 }}>Predictions</h2>
+        <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Prediction type">
+          {types.map((t) => <option key={t}>{t}</option>)}
+        </select>
+      </div>
+      {type !== "Current Fitness" && (
+        <p className="muted small">800m and 1600m predictions are Current Fitness only for now.</p>
+      )}
+      {preds.length === 0 ? (
+        <p className="muted">Log a race to see predictions. Each new mark updates them.</p>
+      ) : (
+        <table style={{ marginTop: 10 }}>
+          <thead>
+            <tr><th>Event</th><th className="num">Most likely</th><th className="num">Likely range</th><th className="num">Season best</th><th></th></tr>
+          </thead>
+          <tbody>
+            {own.map((p) => <PredRow key={p.event} p={p} sb={seasonBests[p.event]} />)}
+            {other.length > 0 && (
+              <tr><td colSpan={5} className="muted small" style={{ paddingTop: 14 }}>Events not raced in the past year (estimated from the other events; wider ranges)</td></tr>
+            )}
+            {other.map((p) => <PredRow key={p.event} p={p} sb={seasonBests[p.event]} />)}
+          </tbody>
+        </table>
+      )}
+      {preds.length > 0 && (
+        <p className="muted small" style={{ marginBottom: 0 }}>
+          About 80% of real races landed inside the likely range when these models were tested. Estimates, not guarantees.
+        </p>
+      )}
+      {data.errors.map((e) => <div key={e.event} className="warnbox" style={{ marginTop: 8 }}>{eventName(e.event)}: {e.message}</div>)}
+    </div>
+  );
+}
+
+function PredRow({ p, sb }: { p: Prediction; sb?: number }) {
+  return (
+    <>
+      <tr>
+        <td><b>{eventName(p.event)}</b></td>
+        <td className="num"><b>{fmtTime(p.prediction)}</b></td>
+        <td className="num">{fmtTime(p.range_low)} – {fmtTime(p.range_high)}</td>
+        <td className="num">{sb ? fmtTime(sb) : ""}</td>
+        <td>
+          <details>
+            <summary>Inputs</summary>
+            <ul className="small" style={{ margin: "6px 0", paddingLeft: 18 }}>
+              {p.inputs_used.map((x) => <li key={x}>{x}</li>)}
+            </ul>
+            {Object.keys(p.equivalents).length > 0 && (
+              <div className="small muted">Equivalent: {Object.entries(p.equivalents).map(([k, v]) => `${k} ${fmtTime(v)}`).join(", ")}</div>
+            )}
+          </details>
+        </td>
+      </tr>
+      {p.warnings.length > 0 && (
+        <tr><td colSpan={5} style={{ borderBottom: "none", paddingTop: 0 }}>
+          {p.warnings.map((w) => <div key={w} className="warnbox" style={{ marginTop: 4 }}>{w}</div>)}
+        </td></tr>
+      )}
+    </>
+  );
+}
+
+export function OpportunityPanel({ profile }: { profile: Profile }) {
+  if (!profile || !profile.limiter) {
+    return (
+      <div className="panel opportunity">
+        <h2>Biggest Improvement Opportunity</h2>
+        <p className="muted" style={{ margin: 0 }}>{profile?.notes?.[0] ?? "Log marks in at least two events to compare them."}</p>
+      </div>
+    );
+  }
+  const max = Math.max(1.5, ...profile.events.map((r) => Math.abs(r.spreads)));
+  return (
+    <div className="panel opportunity">
+      <h2 style={{ marginBottom: 0 }}>Biggest Improvement Opportunity</h2>
+      <div className="label">{profile.limiter}</div>
+      {profile.biggest_gap ? (
+        <p className="small" style={{ marginTop: 0 }}>
+          The <b>{eventName(`${profile.biggest_gap}m`)}</b> is the furthest behind what the athlete&apos;s{" "}
+          {profile.behind === "longer" ? "longer" : profile.behind === "shorter" ? "shorter" : "other"} events suggest.
+        </p>
+      ) : null}
+      <table>
+        <thead><tr><th>Event</th><th className="num">Best</th><th className="num">Others suggest</th><th className="num">Gap</th><th style={{ width: "30%" }}></th></tr></thead>
+        <tbody>
+          {profile.events.map((r) => {
+            const pct = (Math.min(Math.abs(r.spreads), max) / max) * 50;
+            const behind = r.spreads > 0;
+            return (
+              <tr key={r.event}>
+                <td>{r.label.replace(/ \(.*\)/, "")}{profile.biggest_gap === r.event && <span className="badge" style={{ marginLeft: 6 }}>biggest gap</span>}</td>
+                <td className="num">{fmtTime(r.mark)}</td>
+                <td className="num">{fmtTime(r.expected)}</td>
+                <td className="num" style={{ color: behind ? "var(--bad)" : "var(--good)" }}>{r.gap > 0 ? "+" : ""}{r.gap.toFixed(2)}</td>
+                <td>
+                  <div className="gapbar" title={`${r.spreads.toFixed(1)} typical spreads ${behind ? "behind" : "ahead"}`}>
+                    <span style={{ left: behind ? "50%" : `${50 - pct}%`, width: `${pct}%`, background: behind ? "var(--bad)" : "var(--good)" }} />
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="muted small" style={{ marginBottom: 0 }}>
+        Positive gap: slower than the athlete&apos;s other events suggest. An event is flagged only when it is at least one typical spread behind.
+      </p>
+      {profile.notes.map((n) => <p key={n} className="muted small" style={{ marginBottom: 0 }}>{n}</p>)}
+    </div>
+  );
+}
