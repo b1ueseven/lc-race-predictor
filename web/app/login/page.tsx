@@ -1,11 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
 export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "signup">("login");
-  const [form, setForm] = useState({ email: "", password: "", name: "", team_name: "" });
+  const [form, setForm] = useState({ email: "", password: "", name: "", team_name: "", invite_code: "" });
+  const [inviteRequired, setInviteRequired] = useState(false);
+  useEffect(() => {
+    api<{ invite_required: boolean }>("/auth/signup-info").then((r) => setInviteRequired(r.invite_required)).catch(() => {});
+  }, []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -42,6 +46,9 @@ export default function LoginPage() {
           <>
             <label>Team or school name<input value={form.team_name} onChange={set("team_name")} required /></label>
             <label>Your name<input value={form.name} onChange={set("name")} required /></label>
+            {inviteRequired && (
+              <label>Invite code<input value={form.invite_code} onChange={set("invite_code")} required autoComplete="off" /></label>
+            )}
           </>
         )}
         <label>Email<input type="email" value={form.email} onChange={set("email")} required autoComplete="email" /></label>

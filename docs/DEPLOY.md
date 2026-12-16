@@ -36,6 +36,8 @@ your own team's trial; switch the team to Pro before selling the app.
    - `SECRET_KEY`: a long random string (at least 40 characters, for
      example a generated password from your password manager)
    - `TRAINING_KEY`: another long random string
+   - `SIGNUP_CODE` (optional): an invite code needed to set up a new team.
+     Leave it out to let anyone with the address set up a team.
 5. **Deploy**. When it finishes, open the URL it shows and add `/health`
    to the end: you should see `{"ok":true}`. If it shows `"ok":false`, the
    `problem` line says which setting to fix (Settings > Environment
