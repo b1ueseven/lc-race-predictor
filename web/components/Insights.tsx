@@ -25,9 +25,9 @@ export function PredictionsPanel({ data, seasonBests, type, setType, types }: {
       {preds.length === 0 ? (
         <p className="muted">Log a race to see predictions. Each new mark updates them.</p>
       ) : (
-        <table style={{ marginTop: 10 }}>
+        <div className="table-scroll"><table style={{ marginTop: 10 }}>
           <thead>
-            <tr><th>Event</th><th className="num">Most likely</th><th className="num">Likely range</th><th className="num">Season best</th><th></th></tr>
+            <tr><th>Event</th><th className="num">Most likely</th><th className="num">Likely range</th><th className="num">Season best</th><th className="hide-mobile"></th></tr>
           </thead>
           <tbody>
             {own.map((p) => <PredRow key={p.event} p={p} sb={seasonBests[p.event]} />)}
@@ -36,7 +36,7 @@ export function PredictionsPanel({ data, seasonBests, type, setType, types }: {
             )}
             {other.map((p) => <PredRow key={p.event} p={p} sb={seasonBests[p.event]} />)}
           </tbody>
-        </table>
+        </table></div>
       )}
       {preds.length > 0 && (
         <p className="muted small" style={{ marginBottom: 0 }}>
@@ -48,25 +48,34 @@ export function PredictionsPanel({ data, seasonBests, type, setType, types }: {
   );
 }
 
+function Inputs({ p }: { p: Prediction }) {
+  return (
+    <details>
+      <summary>Inputs</summary>
+      <ul className="small" style={{ margin: "6px 0", paddingLeft: 18 }}>
+        {p.inputs_used.map((x) => <li key={x}>{x}</li>)}
+      </ul>
+      {Object.keys(p.equivalents).length > 0 && (
+        <div className="small muted">Equivalent: {Object.entries(p.equivalents).map(([k, v]) => `${k} ${fmtTime(v)}`).join(", ")}</div>
+      )}
+    </details>
+  );
+}
+
 function PredRow({ p, sb }: { p: Prediction; sb?: number }) {
   return (
     <>
       <tr>
         <td><b>{eventName(p.event)}</b></td>
         <td className="num"><b>{fmtTime(p.prediction)}</b></td>
-        <td className="num">{fmtTime(p.range_low)} – {fmtTime(p.range_high)}</td>
+        <td className="num range">{fmtTime(p.range_low)}–{fmtTime(p.range_high)}</td>
         <td className="num">{sb ? fmtTime(sb) : ""}</td>
-        <td>
-          <details>
-            <summary>Inputs</summary>
-            <ul className="small" style={{ margin: "6px 0", paddingLeft: 18 }}>
-              {p.inputs_used.map((x) => <li key={x}>{x}</li>)}
-            </ul>
-            {Object.keys(p.equivalents).length > 0 && (
-              <div className="small muted">Equivalent: {Object.entries(p.equivalents).map(([k, v]) => `${k} ${fmtTime(v)}`).join(", ")}</div>
-            )}
-          </details>
+        <td className="hide-mobile">
+          <Inputs p={p} />
         </td>
+      </tr>
+      <tr className="show-mobile-row">
+        <td colSpan={4} className="inputs-row"><Inputs p={p} /></td>
       </tr>
       {p.warnings.length > 0 && (
         <tr><td colSpan={5} style={{ borderBottom: "none", paddingTop: 0 }}>
@@ -97,8 +106,8 @@ export function OpportunityPanel({ profile }: { profile: Profile }) {
           {profile.behind === "longer" ? "longer" : profile.behind === "shorter" ? "shorter" : "other"} events suggest.
         </p>
       ) : null}
-      <table>
-        <thead><tr><th>Event</th><th className="num">Best</th><th className="num">Others suggest</th><th className="num">Gap</th><th style={{ width: "30%" }}></th></tr></thead>
+      <div className="table-scroll"><table>
+        <thead><tr><th>Event</th><th className="num">Best</th><th className="num">Others<br className="show-mobile-inline" /> suggest</th><th className="num">Gap</th><th className="hide-mobile" style={{ width: "30%" }}></th></tr></thead>
         <tbody>
           {profile.events.map((r) => {
             const pct = (Math.min(Math.abs(r.spreads), max) / max) * 50;
@@ -108,8 +117,8 @@ export function OpportunityPanel({ profile }: { profile: Profile }) {
                 <td>{r.label.replace(/ \(.*\)/, "")}{profile.biggest_gap === r.event && <span className="badge" style={{ marginLeft: 6 }}>biggest gap</span>}</td>
                 <td className="num">{fmtTime(r.mark)}</td>
                 <td className="num">{fmtTime(r.expected)}</td>
-                <td className="num" style={{ color: behind ? "var(--bad)" : "var(--good)" }}>{r.gap > 0 ? "+" : ""}{r.gap.toFixed(2)}</td>
-                <td>
+                <td className="num" style={{ color: behind ? "var(--bad)" : "var(--good)" }}>{Math.abs(r.gap) < 0.005 ? "0.00" : `${r.gap > 0 ? "+" : ""}${r.gap.toFixed(2)}`}</td>
+                <td className="hide-mobile">
                   <div className="gapbar" title={`${r.spreads.toFixed(1)} typical spreads ${behind ? "behind" : "ahead"}`}>
                     <span style={{ left: behind ? "50%" : `${50 - pct}%`, width: `${pct}%`, background: behind ? "var(--bad)" : "var(--good)" }} />
                   </div>
@@ -118,7 +127,7 @@ export function OpportunityPanel({ profile }: { profile: Profile }) {
             );
           })}
         </tbody>
-      </table>
+      </table></div>
       <p className="muted small" style={{ marginBottom: 0 }}>
         Positive gap: slower than the athlete&apos;s other events suggest. An event is flagged only when it is at least one typical spread behind.
       </p>

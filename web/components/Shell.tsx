@@ -25,13 +25,17 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   return (
     <MeContext.Provider value={me}>
       <nav className="nav">
-        <Link href="/roster" className="brand">{me.team_name}</Link>
-        <Link href="/roster">Roster</Link>
-        <Link href="/import">Import</Link>
-        <Link href="/team">Coaches</Link>
-        <span className="spacer" />
-        <span className="muted small">{me.name}</span>
-        <button className="link" onClick={logout}>Log out</button>
+        <div className="nav-top">
+          <Link href="/roster" className="brand">{me.team_name}</Link>
+          <span className="spacer" />
+          <span className="muted small hide-mobile">{me.name}</span>
+          <button className="link nowrap" onClick={logout}>Log out</button>
+        </div>
+        <div className="nav-links">
+          <Link href="/roster">Roster</Link>
+          <Link href="/import">Import</Link>
+          <Link href="/team">Coaches</Link>
+        </div>
       </nav>
       <main className="page">{children}</main>
     </MeContext.Provider>
