@@ -17,6 +17,7 @@ class Base(DeclarativeBase):
 
 def normalize_url(url: str) -> str:
     """Accept the plain postgres:// string Supabase shows and use the psycopg 3 driver."""
+    url = url.strip().strip('"').strip("'")
     for prefix in ("postgres://", "postgresql://"):
         if url.startswith(prefix):
             return "postgresql+psycopg://" + url[len(prefix):]
@@ -35,7 +36,10 @@ def make_engine(url: str):
         kwargs["connect_args"] = {"check_same_thread": False}
         path = url.removeprefix("sqlite:///")
         if path and path != ":memory:" and not url.startswith("sqlite://:"):
-            Path(path).parent.mkdir(parents=True, exist_ok=True)
+            try:
+                Path(path).parent.mkdir(parents=True, exist_ok=True)
+            except OSError:  # read-only file system (e.g. a serverless host without DATABASE_URL)
+                pass
     engine = create_engine(url, **kwargs)
     if url.startswith("sqlite"):
         sqlite_setup(engine)

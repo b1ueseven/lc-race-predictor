@@ -1,3 +1,11 @@
-# Runtime dependencies for the Streamlit app. Pinned so deploys are repeatable.
+# Runtime dependencies, pinned so deploys are repeatable.
+# Vercel installs this file for the coach API (server/coach_api), so the API's
+# packages are listed here as well as the Streamlit app's.
 streamlit==1.68.0
 numpy==2.5.5
+fastapi==0.165.2
+SQLAlchemy==2.1.10
+python-multipart==0.0.32
+PyJWT==2.15.0
+openpyxl==3.1.5
+psycopg[binary]==3.2.13
