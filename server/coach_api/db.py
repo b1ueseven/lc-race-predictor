@@ -70,6 +70,18 @@ def get_db():
         db.close()
 
 
+INIT_LOCK_ID = 7_314_001  # any constant: serialises table creation across server instances
+
+
 def init_db(bind=None) -> None:
+    """Create missing tables. Safe when several server instances start at once."""
     from . import models  # noqa: F401  (register tables)
-    Base.metadata.create_all(bind=bind or engine)
+    bind = bind or engine
+    if bind.dialect.name != "postgresql":
+        Base.metadata.create_all(bind=bind)
+        return
+    with bind.begin() as conn:
+        # Held until this transaction ends, so a second instance waits here and
+        # then finds the tables already made instead of racing to create them.
+        conn.exec_driver_sql(f"SELECT pg_advisory_xact_lock({INIT_LOCK_ID})")
+        Base.metadata.create_all(bind=conn)

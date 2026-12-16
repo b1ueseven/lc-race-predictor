@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -50,8 +51,9 @@ def check_setup() -> str | None:
 
 @asynccontextmanager
 async def lifespan(_app):
-    global startup_problem
+    global startup_problem, _last_check
     startup_problem = check_setup()
+    _last_check = time.monotonic()
     if startup_problem:
         log.error("Setup problem: %s", startup_problem)
     yield
@@ -63,8 +65,23 @@ app.include_router(athletes.router)
 app.include_router(imports.router)
 
 
+RETRY_SECONDS = 15
+_last_check = 0.0
+
+
+def _recheck() -> None:
+    """After a startup problem, try again (at most every RETRY_SECONDS) so a fixed or
+    passing problem clears without waiting for the instance to be replaced."""
+    global startup_problem, _last_check
+    now = time.monotonic()
+    if startup_problem and now - _last_check >= RETRY_SECONDS:
+        _last_check = now
+        startup_problem = check_setup()
+
+
 @app.middleware("http")
 async def no_store(request, call_next):
+    _recheck()
     if startup_problem and request.url.path != "/health":
         response = JSONResponse({"detail": "The server isn't set up yet: " + startup_problem}, status_code=503)
     else:
