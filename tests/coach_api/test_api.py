@@ -334,3 +334,39 @@ def test_health_reports_setup_problem_without_secrets(monkeypatch):
     r = c.get("/health")
     assert r.status_code == 503 and "hunter2secret" not in r.text
     assert c.get("/athletes").status_code == 503
+
+
+def test_init_db_is_safe_when_instances_start_together(engine):
+    """Several server instances creating tables at the same moment must not fail (Postgres only)."""
+    import threading
+
+    import pytest
+
+    from coach_api import db as dbmod
+    if engine.dialect.name != "postgresql":
+        pytest.skip("needs TEST_DATABASE_URL pointing at Postgres")
+    dbmod.Base.metadata.drop_all(engine)
+    engines = [dbmod.make_engine(engine.url.render_as_string(hide_password=False)) for _ in range(6)]
+    errors = []
+
+    def go(e):
+        try:
+            dbmod.init_db(e)
+        except Exception as err:  # noqa: BLE001
+            errors.append(err)
+
+    threads = [threading.Thread(target=go, args=(e,)) for e in engines]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+
+
+def test_startup_problem_clears_on_retry(monkeypatch):
+    from coach_api import main
+    monkeypatch.setattr(main, "startup_problem", "Could not connect to the database. boom")
+    monkeypatch.setattr(main, "_last_check", 0.0)
+    monkeypatch.setattr(main, "check_setup", lambda: None)
+    c = TestClient(main.app)
+    assert c.get("/health").json() == {"ok": True}
