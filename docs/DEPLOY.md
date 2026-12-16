@@ -30,13 +30,16 @@ your own team's trial; switch the team to Pro before selling the app.
    - Project name: `coach-api`
    - Root Directory: leave as the repository root
    - Framework Preset: FastAPI (should be detected; pick it if not)
+   - Install Command: leave the default (`pip install -r requirements.txt`)
 4. Open **Environment Variables** and add:
    - `DATABASE_URL`: the Supabase string from step 1.3
    - `SECRET_KEY`: a long random string (at least 40 characters, for
      example a generated password from your password manager)
    - `TRAINING_KEY`: another long random string
 5. **Deploy**. When it finishes, open the URL it shows and add `/health`
-   to the end: you should see `{"ok":true}`. Copy the base URL (like
+   to the end: you should see `{"ok":true}`. If it shows `"ok":false`, the
+   `problem` line says which setting to fix (Settings > Environment
+   Variables, then Deployments > ... > Redeploy). Copy the base URL (like
    `https://coach-api-xyz.vercel.app`).
 6. **Add New > Project** again, import the same repository. This one is
    the website:

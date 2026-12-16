@@ -319,3 +319,18 @@ def test_training_export_is_deidentified_and_pooled(engine, client):
     assert other.patch("/auth/team", json={"share_for_models": False}).json()["share_for_models"] is False
     with Session(engine) as s:
         assert len(list(mark_rows(s, "k" * 32))) == 1
+
+
+def test_health_reports_setup_problem_without_secrets(monkeypatch):
+    from coach_api import main
+    monkeypatch.setattr(main, "init_db", lambda: (_ for _ in ()).throw(
+        RuntimeError("connection to postgres://u:hunter2secret@host failed")))
+    from dataclasses import replace
+    monkeypatch.setattr(main, "settings", replace(main.settings, database_url="postgres://u:hunter2secret@host:6543/db"))
+    problem = main.check_setup()
+    assert problem and "database" in problem and "hunter2secret" not in problem
+    monkeypatch.setattr(main, "startup_problem", problem)
+    c = TestClient(main.app)
+    r = c.get("/health")
+    assert r.status_code == 503 and "hunter2secret" not in r.text
+    assert c.get("/athletes").status_code == 503

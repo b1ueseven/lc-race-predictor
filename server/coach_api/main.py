@@ -1,24 +1,59 @@
-"""FastAPI app. Run: uvicorn coach_api.main:app --reload (from the api/ folder)."""
+"""FastAPI app. Run: uvicorn coach_api.main:app --reload (from the server/ folder)."""
 
 from __future__ import annotations
 
+import logging
 import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 
 from .config import settings
 from .db import init_db
 from .routers import athletes, auth, imports
 
+log = logging.getLogger("coach_api")
+# A setup problem found at startup. The server keeps running so /health can
+# say what is wrong (with no secrets) instead of every request failing blank.
+startup_problem: str | None = None
+
+
+def _safe(err: Exception) -> str:
+    """The error's type and message, with the database URL and its password removed."""
+    text = f"{type(err).__name__}: {err}"
+    url = settings.database_url
+    secrets_ = [url]
+    if "@" in url and ":" in url.split("@")[0]:
+        secrets_.append(url.split("@")[0].rsplit(":", 1)[1])
+    for secret in secrets_:
+        if secret:
+            text = text.replace(secret, "***")
+    return text[:500]
+
+
+def check_setup() -> str | None:
+    """Return a plain description of the first setup problem, or None."""
+    on_vercel = bool(os.environ.get("VERCEL"))
+    if settings.cookie_secure and settings.secret_key.startswith("dev-only"):
+        return "SECRET_KEY is not set in the project's environment variables."
+    if on_vercel and settings.database_url.startswith("sqlite"):
+        return "DATABASE_URL is not set in the project's environment variables."
+    if on_vercel and "[YOUR-PASSWORD]" in settings.database_url:
+        return "DATABASE_URL still contains [YOUR-PASSWORD]: replace it with the database password."
+    try:
+        init_db()
+    except Exception as err:  # noqa: BLE001  (report any database failure)
+        return "Could not connect to the database. " + _safe(err)
+    return None
+
 
 @asynccontextmanager
 async def lifespan(_app):
-    if settings.cookie_secure and settings.secret_key.startswith("dev-only"):
-        raise RuntimeError("Set SECRET_KEY before running in production.")
-    if os.environ.get("VERCEL") and settings.database_url.startswith("sqlite"):
-        raise RuntimeError("Set DATABASE_URL to the Supabase connection string.")
-    init_db()
+    global startup_problem
+    startup_problem = check_setup()
+    if startup_problem:
+        log.error("Setup problem: %s", startup_problem)
     yield
 
 
@@ -30,8 +65,11 @@ app.include_router(imports.router)
 
 @app.middleware("http")
 async def no_store(request, call_next):
+    if startup_problem and request.url.path != "/health":
+        response = JSONResponse({"detail": "The server isn't set up yet: " + startup_problem}, status_code=503)
+    else:
+        response = await call_next(request)
     # Athlete data must not sit in shared or browser caches.
-    response = await call_next(request)
     response.headers.setdefault("Cache-Control", "no-store")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     return response
@@ -39,4 +77,6 @@ async def no_store(request, call_next):
 
 @app.get("/health")
 def health():
+    if startup_problem:
+        return JSONResponse({"ok": False, "problem": startup_problem}, status_code=503)
     return {"ok": True}
