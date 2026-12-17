@@ -56,7 +56,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from racepred.db import connect, delete_source, ensure_event, init_db
-from racepred.ingest.athletic_xc import GridPage, is_grid, parse_grid_file
+from racepred.ingest.athletic_xc import GridPage, is_bests, is_grid, parse_bests_file, parse_grid_file
 from racepred.marks import parse_time
 
 SOURCE_ID = "athletic.net_manual"
@@ -430,7 +430,15 @@ def read_raw(raw_dir: Path) -> tuple[list[Page], list[str]]:
     for path in sorted(raw_dir.glob("*.txt")):
         text = path.read_text(encoding="utf-8", errors="replace")
         try:
-            if is_grid(text):
+            if is_bests(text):
+                # "Sehome XC": the Season Bests page holds boys and girls together.
+                team = re.sub(r"\b(?:boys?|girls?|mens?|womens?)\b", " ", _XC_WORDS.sub("", path.stem),
+                              flags=re.IGNORECASE)
+                team = re.sub(r"[_\s]+", " ", team).strip()
+                if not team:
+                    raise LabelError("Name the file after the team, like 'Sehome XC'.")
+                found = parse_bests_file(text, team)
+            elif is_grid(text):
                 # "Boys Lewis and Clark XC": the same team and sex label as the track file.
                 team, _, sex = parse_label("", _XC_WORDS.sub("", path.stem))
                 found = parse_grid_file(text, team, sex)

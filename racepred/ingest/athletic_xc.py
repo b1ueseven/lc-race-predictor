@@ -162,3 +162,63 @@ def parse_grid_file(text: str, team: str, sex: str) -> list[GridPage]:
         else:
             body.append(line)
     return pages
+
+
+# ---- "Season Bests" page ------------------------------------------------------------
+#
+# The team's cross country Season Bests page lists boys and girls together: for each
+# season ("2026 Season Bests"), each distance ("5,000 Meters  | "), then " Mens" and
+# " Womens", one row per runner with their best mark, its date and meet:
+#
+#     1.<TAB>12<TAB>18<TAB>             rank, grade, age
+#     JB                                 avatar initials
+#     Name<TAB><TAB>9:50.4 PB<TAB>Sep 12<TAB>Meet name...
+#
+# One mark per runner per distance per season, which is what the model uses (the best
+# cross country race of the most recent fall).
+
+_BESTS_HEADER = re.compile(r"^\s*(20\d\d)\s+season bests\s*$", re.IGNORECASE)
+_BESTS_DISTANCE = re.compile(r"^\s*([\d.,]+)\s*(miles?|meters?|k|km)\s*\|?\s*$", re.IGNORECASE)
+_BESTS_SEX = re.compile(r"^\s*(mens|womens|boys|girls)\s*$", re.IGNORECASE)
+_BESTS_RANK = re.compile(r"^\s*\d+\.\t(\d{1,2})?\t")
+_BESTS_ROW = re.compile(r"^([^\t]*[A-Za-z][^\t]*)\t+(\d{1,2}:\d{2}(?:\.\d{1,2})?)(?:\s*[A-Z]{1,3})?\t"
+                        r"([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})\t(.*)$")
+
+
+def is_bests(text: str) -> bool:
+    return any(_BESTS_HEADER.match(l) for l in text.splitlines())
+
+
+def parse_bests_file(text: str, team: str) -> list[GridPage]:
+    """Both sexes, every season, from a Season Bests page."""
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    pages: dict[tuple[int, str], GridPage] = {}
+    runners: dict[tuple[int, str, str], GridRunner] = {}
+    year = event = sex = None
+    grade = None
+    for line in lines:
+        if m := _BESTS_HEADER.match(line):
+            year, event, sex = int(m.group(1)), None, None
+        elif year and (m := _BESTS_DISTANCE.match(line)):
+            event, sex = distance_code(m.group(1).replace(",", ""), m.group(2)), None
+        elif year and event and (m := _BESTS_SEX.match(line)):
+            sex = "F" if m.group(1).lower().startswith(("w", "g")) else "M"
+        elif year and event and sex and (m := _BESTS_RANK.match(line)):
+            grade = int(m.group(1)) if m.group(1) else None
+        elif year and event and sex and (m := _BESTS_ROW.match(line)):
+            mon = m.group(3).lower()
+            if mon not in _MONTHS:
+                continue
+            page = pages.setdefault((year, sex), GridPage(team, year, sex, [], [], []))
+            meet = (dt.date(year, _MONTHS[mon], int(m.group(4))), m.group(5).strip())
+            if meet not in page.meets:
+                page.meets.append(meet)
+            name = m.group(1).strip()
+            r = runners.get((year, sex, name))
+            if r is None:
+                r = runners[(year, sex, name)] = GridRunner(name, grade if grade and 6 <= grade <= 12 else None)
+                page.runners.append(r)
+            sec = int(m.group(2).split(":")[0]) * 60 + float(m.group(2).split(":")[1])
+            r.cells.append((page.meets.index(meet), sec, event))
+            grade = None
+    return list(pages.values())

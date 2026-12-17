@@ -1,0 +1,18 @@
+Example Valley
+2025 Season Bests
+5,000 Meters  | 
+ Mens
+Gr	Age		Athlete		Mark	Date	Meet
+1.	12	18	
+AT
+Alex Testrunner		15:30.1 PB	Oct 15	2025 Lake ...
+ Womens
+Gr	Age		Athlete		Mark	Date	Meet
+1.	10		
+CS
+Cara Sampleton		19:02.4	Sep 12	GearUp Nor...
+2 Miles  | 
+ Mens
+1.	12		
+AT
+Alex Testrunner		9:58.0 PB	Sep 12	GearUp Nor...

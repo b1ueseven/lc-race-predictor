@@ -146,3 +146,16 @@ def test_xc_results_grid(tmp_path):
     xc = [r for r in res["rows"] if r.venue == "xc"]
     assert len(xc) == 4 and xc[0].date == dt.date(2025, 9, 6) and xc[0].event == "xc:5000m"
     assert not any("Testrunner" in r.athlete for r in xc)
+
+
+def test_xc_season_bests_both_sexes():
+    from racepred.ingest.athletic_xc import parse_bests_file
+
+    src = Path(__file__).parent / "fixtures" / "athletic_xc" / "Example Valley XC.txt"
+    pages = {(p.year, p.sex): p for p in parse_bests_file(src.read_text(), "Example Valley")}
+    assert set(pages) == {(2025, "M"), (2025, "F")}
+    (boy,) = pages[(2025, "M")].runners
+    assert boy.grade == 12 and sorted(e for *_, e in boy.cells) == ["2mile", "5000m"]
+    (girl,) = pages[(2025, "F")].runners
+    assert girl.grade == 10 and girl.cells[0][1:] == (1142.4, "5000m")
+    assert pages[(2025, "F")].meets[0][0].isoformat() == "2025-09-12"
