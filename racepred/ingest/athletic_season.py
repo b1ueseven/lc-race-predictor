@@ -21,7 +21,8 @@ What this loader does with it:
   raw files, outside the repo), so the same kid links across seasons and
   the code can't be reversed by hashing a list of names.
 * Marks get estimated dates: an athlete's marks in one event are spread
-  evenly across the outdoor meet weeks (Mar 15 - May 31) in page order.
+  evenly, in page order, from the first to the last meet on the page's
+  "Meets" list when it was copied, else across Mar 15 - May 31.
   Order inside an event is right; order between events is approximate.
   Marks from earlier seasons are always earlier.
 * Rows are tagged source 'athletic.net_manual' with
@@ -78,7 +79,7 @@ SEASON_WINDOW = ((3, 15), (5, 31))  # outdoor meet weeks (month, day)
 _EVENT_WORDS = {
     "100": "100m", "200": "200m", "300": "300m", "400": "400m", "800": "800m",
     "1500": "1500m", "1600": "1600m", "3000": "3000m", "3200": "3200m", "mile": "mile",
-    "1 mile": "mile", "2 mile": "2mile", "two mile": "2mile", "5000": "5000m",
+    "1 mile": "mile", "2 mile": "2mile", "2 miles": "2mile", "two mile": "2mile", "5000": "5000m",
 }
 _SKIP_DIVISIONS = ("unified", "ambulatory", "wheelchair", "seated", "para", "adaptive")
 _FIELD_WORDS = ("shot", "discus", "javelin", "hammer", "jump", "vault", "throw", "weight",
@@ -97,6 +98,7 @@ _FILE_NAMES = (
     re.compile(r"^(?P<team>.+?)(?:[_ ]+(?P<year>20\d\d))?[_ ]+(?P<sex>boys?|girls?)(?:[_ ]+event[_ ]+progress)?$",
                re.IGNORECASE),
 )
+_MEET_ROW = re.compile(r"^(\d{1,2})/(\d{1,2})\t")
 _SEASON_HEADER = re.compile(r"^\s*(20\d\d)\s+event progress\s*$", re.IGNORECASE)
 _MARK = re.compile(r"^\d{1,2}(?::\d{2}){0,2}(?:\.\d{1,3})?\s*[hHcC]?$")
 _FIELDISH = re.compile(r"^\d[\d:.\-'\"\s]*m?$")
@@ -132,6 +134,17 @@ class Page:
     sections: list[Section]
     warnings: list[str]
     page_year: int | None = None  # year printed on the page ("2025 Event Progress"), if any
+    meet_days: list[dt.date] = field(default_factory=list)  # from the page's "Meets" list, if copied
+
+    @property
+    def window(self) -> tuple[dt.date, dt.date]:
+        """Season span for estimated dates: first to last meet on the page's meet list,
+        else the usual outdoor meet weeks."""
+        days = [d for d in self.meet_days if d.month in (2, 3, 4, 5, 6)]
+        if len(days) >= 2 and min(days) < max(days):
+            return min(days), max(days)
+        (m0, d0), (m1, d1) = SEASON_WINDOW
+        return dt.date(self.year, m0, d0), dt.date(self.year, m1, d1)
 
     @property
     def used(self) -> list[Section]:
@@ -222,6 +235,8 @@ def parse_file(text: str, file_stem: str | None = None) -> list[Page]:
     pages = []
     for page_year, body in chunks:
         season = page_year or year
+        if season is None and not _parse_season(body, team, 2000, sex).used:
+            continue  # page noise (site menus) above the first season
         if season is None:
             raise LabelError("No season found: add 'Season: <year>' to the label or keep the "
                              "'20XX Event Progress' line from the page.")
@@ -246,9 +261,17 @@ def _parse_season(lines: list[str], team: str, year: int, sex: str) -> Page:
     warnings: list[str] = []
     current: Section | None = None
     athlete: PageAthlete | None = None
+    meet_days: list[dt.date] = []
     for raw in lines:
         line = raw.strip()
         if not line:
+            continue
+        meet = _MEET_ROW.match(raw.lstrip())
+        if meet and current is not None and current.header.strip().lower() == "meets":
+            try:
+                meet_days.append(dt.date(year, int(meet.group(1)), int(meet.group(2))))
+            except ValueError:
+                pass
             continue
         low = line.lower()
         if low in ("mens", "womens", "men", "women", "boys", "girls"):
@@ -286,7 +309,7 @@ def _parse_season(lines: list[str], team: str, year: int, sex: str) -> Page:
         sections.append(current)
     if not any(s.event and not s.skip_reason for s in sections):
         warnings.append("No running events found on this page.")
-    return Page(team, year, sex, sections, warnings)
+    return Page(team, year, sex, sections, warnings, meet_days=meet_days)
 
 
 # ---- identity ------------------------------------------------------------------
@@ -329,10 +352,10 @@ def load_salt(path: Path) -> bytes:
 
 # ---- dates ---------------------------------------------------------------------
 
-def estimated_dates(year: int, n: int) -> list[dt.date]:
-    """n dates spread evenly through the outdoor meet weeks of `year`, in order."""
+def estimated_dates(year: int, n: int, window: tuple[dt.date, dt.date] | None = None) -> list[dt.date]:
+    """n dates spread evenly through the season window (default: outdoor meet weeks of `year`)."""
     (m0, d0), (m1, d1) = SEASON_WINDOW
-    start, end = dt.date(year, m0, d0), dt.date(year, m1, d1)
+    start, end = window or (dt.date(year, m0, d0), dt.date(year, m1, d1))
     span = (end - start).days
     return [start + dt.timedelta(days=round(span * (i + 0.5) / n)) for i in range(n)]
 
@@ -365,7 +388,7 @@ def page_rows(page: Page, salt: bytes) -> list[Row]:
             if not a.marks:
                 continue
             key = athlete_key(salt, page.team, a.name)
-            for i, (day, (mark, flag)) in enumerate(zip(estimated_dates(page.year, len(a.marks)), a.marks)):
+            for i, (day, (mark, flag)) in enumerate(zip(estimated_dates(page.year, len(a.marks), page.window), a.marks)):
                 rows.append(Row(key, tkey, page.sex, page.year, a.grade, day, sec.event, mark, flag,
                                 f"est {i + 1}/{len(a.marks)}"))
     return rows
@@ -393,7 +416,7 @@ def read_raw(raw_dir: Path) -> tuple[list[Page], list[str]]:
                 same = _size(other) == _size(page)
                 problems.append(f"{path.name}: {page.year} appears twice ({where}); "
                                 + ("identical copies, kept one" if same else "kept the copy with more marks"))
-                if _size(page) <= _size(other):
+                if (_size(page), len(page.meet_days)) <= (_size(other), len(other.meet_days)):
                     continue
             kept[ident] = (page, path.name)
             problems += [f"{path.name} {page.year}: {w}" for w in page.warnings]

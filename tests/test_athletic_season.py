@@ -1,3 +1,4 @@
+import datetime as dt
 import shutil
 import sqlite3
 from pathlib import Path
@@ -100,3 +101,15 @@ def test_duplicate_season_and_page_noise(tmp_path):
     assert len(pages) == 1 and pages[0].year == 2024
     assert pages[0].used[0].athletes[0].marks == [(11.60, ""), (11.50, "")]
     assert any("appears twice" in p for p in problems)
+
+
+def test_meet_list_sets_the_season_window():
+    text = ("Athletic.net\nSearch\n2025 Event Progress\n100 Meters\nAge\tGr\tAthlete\tPB\tSB\n"
+            "10\tAlex Sample\t11.50\t11.50\n11.60\n11.50\n2 Miles\nAge\tGr\tAthlete\tPB\tSB\n"
+            "10\tAlex Sample\t10:01.00\t10:01.00\n10:01.00\n"
+            "Meets\n3/19\tExample @ Somewhere\n4/4\tSome Invite\n5/30\tState\nKey\nSB Season Best\n")
+    page = at.parse_page(text, "Boys Example Valley event progress")
+    assert page.window == (dt.date(2025, 3, 19), dt.date(2025, 5, 30))
+    assert {s.event for s in page.used} == {"100m", "2mile"}
+    days = at.estimated_dates(2025, 2, page.window)
+    assert days[0] > dt.date(2025, 3, 19) and days[-1] < dt.date(2025, 5, 30)
