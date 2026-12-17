@@ -86,7 +86,7 @@ def test_paste_preview_and_import(coach):
     pv = coach.post("/imports/athletic/preview", json={"text": PAGE, **SEASON})
     assert pv.status_code == 200, pv.text
     pv = pv.json()
-    assert pv["season"] == "2025 Outdoor" and pv["mark_count"] == 15
+    assert pv["season"] == "2025 Outdoor Track" and pv["mark_count"] == 15
     status = {p["name"]: p["status"] for p in pv["athletes"]}
     assert status.pop("Casey Newname") == "new"
     assert set(status.values()) == {"matched"}

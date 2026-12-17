@@ -49,7 +49,7 @@ from racepred.marks import parse_time
 
 from .events import parse_event
 from .models import Athlete, Mark, Season
-from .seasons import KIND_NAMES, season_bounds, school_year
+from .seasons import KIND_NAMES, label, season_bounds, school_year
 
 SOURCE = "athletic_season"
 MAX_CHARS = 1_000_000
@@ -315,7 +315,7 @@ def meet_window(year: int, kind: str, today: date) -> tuple[date, date]:
     end = date(year if em >= 8 else year + 1, em, ed) if kind != "indoor" else _feb_end(year + 1, ed)
     end = min(end, today)
     if end < start:
-        raise ValueError(f"The {season_bounds(year, kind)[0]} season hasn't started yet.")
+        raise ValueError(f"The {label(season_bounds(year, kind)[0])} season hasn't started yet.")
     return start, end
 
 
@@ -385,14 +385,14 @@ def plan(db: Session, team_id: int, text: str, kind: str, year: int, sex: str, t
     warnings = list(page.warnings)
     page_season = detect_season(text)
     if page_season and page_season != (kind, year):
-        warnings.insert(0, f"The page says {season_bounds(page_season[1], page_season[0])[0]}, "
-                           f"but {season_bounds(year, kind)[0]} is chosen.")
+        warnings.insert(0, f"The page says {label(season_bounds(page_season[1], page_season[0])[0])}, "
+                           f"but {label(season_bounds(year, kind)[0])} is chosen.")
     for p in people.values():
         p["graduated"] = graduated(p["grad_year"], today)
     counts = {k: sum(1 for p in people.values() if p["status"] == k) for k in ("matched", "likely", "ambiguous", "new")}
     counts["graduated_new"] = sum(1 for p in people.values() if p["status"] == "new" and p["graduated"])
     return {
-        "season": season_bounds(year, kind)[0],
+        "season": label(season_bounds(year, kind)[0]),
         "page_season": ({"kind": page_season[0], "year": page_season[1],
                          "name": season_bounds(page_season[1], page_season[0])[0]} if page_season else None),
         "counts": counts,
@@ -490,6 +490,6 @@ def save(db: Session, team_id: int, coach_id: int, text: str, kind: str, year: i
                             entered_by=coach_id))
                 created += 1
             touched.add(a.id)
-    return {"season": name, "created": created, "replaced": replaced, "already_entered": already,
+    return {"season": label(name), "created": created, "replaced": replaced, "already_entered": already,
             "athletes_added": added, "skipped_names": sorted(n for n, a in resolved.items() if a is None),
             "athletes_changed": sorted(touched)}

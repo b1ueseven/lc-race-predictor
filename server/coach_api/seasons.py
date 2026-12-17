@@ -44,10 +44,17 @@ def season_bounds(year: int, kind: str) -> tuple[str, date, date]:
     return f"{year + 1} {KIND_NAMES[kind]}", date(year + 1, 3, 1), date(year + 1, 7, 31)
 
 
+DISPLAY_KIND = {"Outdoor": "Outdoor Track", "Indoor": "Indoor Track"}
+
+
 def label(season_or_name) -> str:
-    """Display name with "Season" on the end: "2026-27 Indoor Season"."""
+    """Display name: "2026 Cross Country", "2026-27 Indoor Track", "2027 Outdoor Track".
+
+    Stored names ("2027 Outdoor") stay as they are; only the display changes.
+    """
     name = season_or_name if isinstance(season_or_name, str) else season_or_name.name
-    return f"{name} Season"
+    year, _, kind = name.partition(" ")
+    return f"{year} {DISPLAY_KIND.get(kind, kind)}" if kind else name
 
 
 def get_or_create(db: Session, team_id: int, kind: str, year: int) -> Season:

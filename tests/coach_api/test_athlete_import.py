@@ -51,7 +51,7 @@ def test_preview_then_commit_and_no_double_count(coach):
     assert pv.status_code == 200, pv.text
     pv = pv.json()
     assert (pv["new"], pv["already"], pv["adds_date"]) == (10, 1, 0)
-    assert pv["races"][0]["status"] == "already" and pv["races"][0]["season"] == "2025 Outdoor Season"
+    assert pv["races"][0]["status"] == "already" and pv["races"][0]["season"] == "2025 Outdoor Track"
     assert len(coach.get(f"/athletes/{a['id']}/history").json()["marks"]) == 1  # preview saves nothing
 
     skip = [r["line"] for r in pv["races"] if r["event"] == "800m"]
@@ -97,10 +97,11 @@ def test_other_teams_athletes_are_off_limits(client):
 def test_add_season_and_pick_current(coach):
     s = coach.get("/seasons").json()
     assert s["automatic"] is True and s["current_season_id"] == s["automatic_season_id"]
-    assert all(x["label"].endswith(" Season") for x in s["seasons"] + s["can_add"])
+    assert not any(x["label"].endswith(" Season") for x in s["seasons"] + s["can_add"])
+    assert all(x["label"].endswith(("Cross Country", "Indoor Track", "Outdoor Track")) for x in s["seasons"] + s["can_add"])
     nxt = next(c for c in s["can_add"] if c["kind"] == "outdoor" and c["name"] == "2027 Outdoor")
     made = coach.post("/seasons", json={"kind": "outdoor", "year": nxt["year"], "make_current": True}).json()
-    assert made["label"] == "2027 Outdoor Season"
+    assert made["label"] == "2027 Outdoor Track"
     s = coach.get("/seasons").json()
     assert s["automatic"] is False and s["current_season_id"] == made["id"]
     assert "2027 Outdoor" not in [c["name"] for c in s["can_add"]]
@@ -110,7 +111,7 @@ def test_add_season_and_pick_current(coach):
     coach.post(f"/athletes/{a['id']}/marks", json={"date": "2025-04-05", "event": "400m", "mark": 52.0,
                                                    "venue": "outdoor"})
     assert coach.get(f"/athletes/{a['id']}").json()["current_season_id"] == made["id"]
-    assert coach.get(f"/athletes/{a['id']}/coach").json()["season"] == "2027 Outdoor Season"
+    assert coach.get(f"/athletes/{a['id']}/coach").json()["season"] == "2027 Outdoor Track"
     past = next(x for x in coach.get("/seasons").json()["seasons"] if x["name"] == "2025 Outdoor")
     roster = coach.get(f"/athletes?season_id={past['id']}").json()
     assert roster[0]["season_bests"] == {"400m": 52.0}

@@ -134,7 +134,7 @@ function AthleticImport() {
 
       {preview && (
         <div className="panel stack" style={{ gap: 12 }}>
-          <h2 style={{ margin: 0 }}>{preview.season} Season: {preview.mark_count} races found</h2>
+          <h2 style={{ margin: 0 }}>{preview.season}: {preview.mark_count} races found</h2>
           <p style={{ margin: 0 }}>
             {preview.athletes.length} athletes: {preview.counts.matched} matched to your roster
             {preview.counts.likely > 0 && `, ${preview.counts.likely} likely ${preview.counts.likely === 1 ? "match" : "matches"} to confirm`}
@@ -193,7 +193,7 @@ function AthleticImport() {
 
       {result && (
         <div className="panel">
-          <h2>Import Finished: {result.season} Season</h2>
+          <h2>Import Finished: {result.season}</h2>
           <p className="ok">
             {result.created} races saved
             {result.replaced > 0 && `, replacing ${result.replaced} from an earlier paste`}
