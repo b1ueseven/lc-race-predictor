@@ -221,3 +221,77 @@ class MileageOut(MileageIn):
     model_config = ConfigDict(from_attributes=True)
     id: int
     athlete_id: int
+
+
+def _signed_time(v):
+    """Seconds, accepting '4.5', '-0.3' or '+1:02.0'."""
+    if v is None or isinstance(v, (int, float)):
+        return v
+    s = str(v).strip().replace("−", "-")
+    sign = -1 if s.startswith("-") else 1
+    return sign * parse_time(s.lstrip("+-").strip())
+
+
+class FormulaIn(BaseModel):
+    name: str = Field(default="", max_length=100)
+    target_event: str
+    source_event: str
+    source_mark: str = "season_best"
+    multiplier: float = Field(default=1.0, gt=0, le=20)
+    offset: float = Field(default=0.0, ge=-3600, le=3600)
+    sex: str | None = None  # None/"both": boys and girls
+    active: bool = True
+    notes: str | None = Field(default=None, max_length=1000)
+
+    _v_offset = field_validator("offset", mode="before")(classmethod(lambda cls, v: _signed_time(v) if v != "" else 0.0))
+
+    @field_validator("target_event", "source_event")
+    @classmethod
+    def _event(cls, v):
+        if v not in EVENTS:
+            raise ValueError(f"Unknown event {v!r}.")
+        return v
+
+    @field_validator("source_mark")
+    @classmethod
+    def _which(cls, v):
+        if v not in ("season_best", "pr", "recent"):
+            raise ValueError("Choose season best, PR or most recent.")
+        return v
+
+    @field_validator("sex", mode="before")
+    @classmethod
+    def _v_sex(cls, v):
+        if v is None or str(v).strip().lower() in ("", "both", "all", "any"):
+            return None
+        return _sex(v)
+
+
+class FormulaOut(FormulaIn):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    formula: str = ""
+
+
+class PickIn(BaseModel):
+    event: str
+    race_date: Date
+    mark: float  # seconds; "1:04.18" text is accepted too
+    meet: str | None = Field(default=None, max_length=200)
+    notes: str | None = Field(default=None, max_length=1000)
+
+    _v_mark = field_validator("mark", mode="before")(classmethod(lambda cls, v: _time(v)))
+
+    @field_validator("mark")
+    @classmethod
+    def _positive(cls, v):
+        if v is None or v <= 0:
+            raise ValueError("Enter a time, e.g. 52.31 or 2:05.4.")
+        return v
+
+    @field_validator("event")
+    @classmethod
+    def _event(cls, v):
+        if v not in EVENTS:
+            raise ValueError(f"Unknown event {v!r}.")
+        return v

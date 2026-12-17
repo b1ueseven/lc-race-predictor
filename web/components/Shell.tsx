@@ -33,6 +33,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="nav-links">
           <Link href="/roster">Roster</Link>
+          <Link href="/formulas">Formulas</Link>
           <Link href="/import">Import</Link>
           <Link href="/team">Coaches</Link>
         </div>

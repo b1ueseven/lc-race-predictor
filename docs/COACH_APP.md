@@ -9,6 +9,7 @@ history kept per season.
 server/coach_api/       FastAPI server (Python), uses racepred/ for every number
   models.py          Tables: teams, coaches, seasons, athletes, marks, workouts, mileage, prediction snapshots
   predictions.py     How logged marks become model inputs (read this first)
+  coach_inputs.py    Coach formulas, locked coach picks, and scoring every source against results
   importer.py        CSV/Excel import: roster, past results, workout log, mileage
   feeds.py           Hook for a licensed results feed (interface only)
   routers/           HTTP endpoints
@@ -60,6 +61,27 @@ in the season of its venue, so an indoor meet in March is still indoor.
 Workouts and mileage have no venue, so they go by date: Aug-Nov cross
 country, Dec-Feb indoor, Mar-Jul outdoor. Predictions still look back a
 full year across seasons.
+
+## Coach formulas and coach picks
+
+Decision support next to the app's model; neither ever changes the model.
+
+* **Formulas** (Formulas page, shared by the team's coaches): a coach's own
+  conversion, `target = multiplier x source mark + offset`, e.g.
+  400 = 200 season best x 2 + 4.5. The source mark is the season best
+  (races in the current XC/indoor/outdoor season), the PR (best race ever
+  logged) or the most recent race, after the usual sprint hand-time
+  conversion. A formula can apply to boys, girls or both, and be turned off.
+* **Picks** (athlete page): a coach's own predicted mark for one event on
+  one race day, saved with who entered it and when. It can be changed until
+  it locks: when the race day has passed (in `TEAM_TIMEZONE`, default
+  America/Los_Angeles) or a result in that event on that day is logged.
+  Locked picks can't be changed or deleted (except by deleting the athlete).
+  Picks are in the athlete's data download.
+* **Prediction vs result** replays the model and each formula on the marks
+  logged before each race, puts the locked pick beside them, and sums up
+  per event: average miss, which way it leans, and how often each was the
+  closest.
 
 ## Student privacy
 

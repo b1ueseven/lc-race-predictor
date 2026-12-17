@@ -130,12 +130,58 @@ export type TimelineRow = {
   date: string;
   event: string;
   actual: number;
-  predicted: number;
-  range_low: number;
-  range_high: number;
-  error: number;
-  in_range: boolean;
+  // App model (null when the model had no prediction for that race)
+  predicted: number | null;
+  range_low: number | null;
+  range_high: number | null;
+  error: number | null;
+  in_range: boolean | null;
+  formulas: { formula_id: number; name: string; predicted: number; error: number }[];
+  pick: { pick_id: number; predicted: number; error: number; created_at: string | null } | null;
 };
+
+export type AccuracyRow = { event: string; source: string; label: string; races: number; avg_miss: number; bias: number; closest: number };
+
+export type Formula = {
+  id: number;
+  name: string;
+  target_event: string;
+  source_event: string;
+  source_mark: "season_best" | "pr" | "recent";
+  multiplier: number;
+  offset: number;
+  sex: "M" | "F" | null;
+  active: boolean;
+  notes: string | null;
+  formula: string;
+};
+
+export type FormulaResult = {
+  formula_id: number;
+  name: string;
+  target_event: string;
+  formula: string;
+  predicted: number | null;
+  source: { event: string; mark: number; date: string; which: string } | null;
+  missing: string | null;
+};
+
+export type Pick = {
+  id: number;
+  event: string;
+  race_date: string;
+  mark: number;
+  meet: string | null;
+  notes: string | null;
+  entered_by: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  locked: boolean;
+  result: number | null;
+  error: number | null;
+};
+
+export type CoachView = { today: string; season: string; formulas: FormulaResult[]; picks: Pick[] };
 
 export type Season = { id: number; name: string; kind: string; start_date: string; end_date: string };
 
@@ -146,6 +192,7 @@ export type History = {
   mileage: { id: number; week_start: string; miles: number }[];
   season_bests: Record<string, number>;
   timeline: TimelineRow[];
+  accuracy: AccuracyRow[];
   snapshots: { created_at: string; trigger: string; predictions: Record<string, [number, number, number]>; limiter: string | null }[];
 };
 
