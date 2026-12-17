@@ -113,3 +113,14 @@ def test_meet_list_sets_the_season_window():
     assert {s.event for s in page.used} == {"100m", "2mile"}
     days = at.estimated_dates(2025, 2, page.window)
     assert days[0] > dt.date(2025, 3, 19) and days[-1] < dt.date(2025, 5, 30)
+
+
+def test_outdoor_headers_indoor_dropped_and_short_file_names():
+    assert at.parse_label("x", "girls kamiakin progress") == ("kamiakin", None, "F")
+    text = (" 2026 Outdoor Event Progress\n100 Meters\nAge\tGr\tAthlete\tPB\tSB\n"
+            "5\t10\tAlex Sample\t12.50\t12.50\n12.50\n"
+            " 2026 Indoor Event Progress\n60 Meters\nAge\tGr\tAthlete\tPB\tSB\n"
+            "10\tAlex Sample\t8.00\t8.00\n8.00\n")
+    pages = at.parse_file(text, "girls example progress")
+    assert [(p.year, p.team) for p in pages] == [(2026, "example")]
+    assert pages[0].used[0].athletes[0].grade == 10

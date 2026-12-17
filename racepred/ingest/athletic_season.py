@@ -93,13 +93,13 @@ _LABEL = re.compile(
 # File names: "Mead_2025_Boys", "Boys Lake Stevens Event Progress", "Lake Stevens Girls".
 _FILE_NAMES = (
     re.compile(r"^(?P<team>.+?)[_ ]+(?P<year>20\d\d)[_ ]+(?P<sex>boys?|girls?)$", re.IGNORECASE),
-    re.compile(r"^(?P<sex>boys?|girls?)[_ ]+(?P<team>.+?)(?:[_ ]+(?P<year>20\d\d))?(?:[_ ]+event[_ ]+progress)?$",
+    re.compile(r"^(?P<sex>boys?|girls?)[_ ]+(?P<team>.+?)(?:[_ ]+(?P<year>20\d\d))?(?:[_ ]+(?:outdoor[_ ]+)?(?:event[_ ]+)?progress)?$",
                re.IGNORECASE),
-    re.compile(r"^(?P<team>.+?)(?:[_ ]+(?P<year>20\d\d))?[_ ]+(?P<sex>boys?|girls?)(?:[_ ]+event[_ ]+progress)?$",
+    re.compile(r"^(?P<team>.+?)(?:[_ ]+(?P<year>20\d\d))?[_ ]+(?P<sex>boys?|girls?)(?:[_ ]+(?:outdoor[_ ]+)?(?:event[_ ]+)?progress)?$",
                re.IGNORECASE),
 )
 _MEET_ROW = re.compile(r"^(\d{1,2})/(\d{1,2})\t")
-_SEASON_HEADER = re.compile(r"^\s*(20\d\d)\s+event progress\s*$", re.IGNORECASE)
+_SEASON_HEADER = re.compile(r"^\s*(20\d\d)\s+(?:(outdoor|indoor)\s+)?event progress\s*$", re.IGNORECASE)
 _MARK = re.compile(r"^\d{1,2}(?::\d{2}){0,2}(?:\.\d{1,3})?\s*[hHcC]?$")
 _FIELDISH = re.compile(r"^\d[\d:.\-'\"\s]*m?$")
 _TOKEN = re.compile(r"^(?:\d[\d:.\-'\"]*[hHcCwWm]?|NT|NH|ND|NM|--|—)$")
@@ -228,12 +228,15 @@ def parse_file(text: str, file_stem: str | None = None) -> list[Page]:
     for line in lines:
         m = _SEASON_HEADER.match(line)
         if m:
-            chunks.append((int(m.group(1)), []))
+            # Indoor seasons are not outdoor track: keep them out (year 0 marks a dropped chunk).
+            chunks.append((0 if (m.group(2) or "").lower() == "indoor" else int(m.group(1)), []))
         else:
             chunks[-1][1].append(line)
     chunks = [c for c in chunks if any(l.strip() for l in c[1])]
     pages = []
     for page_year, body in chunks:
+        if page_year == 0:
+            continue
         season = page_year or year
         if season is None and not _parse_season(body, team, 2000, sex).used:
             continue  # page noise (site menus) above the first season
