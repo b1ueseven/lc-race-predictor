@@ -87,3 +87,16 @@ def test_multi_season_file_splits_on_headers():
     assert [(p.team, p.year, p.sex) for p in pages] == [("Example Valley", 2025, "M"), ("Example Valley", 2024, "M")]
     a = pages[0].used[0].athletes[0]
     assert a.grade == 12 and a.marks == [(11.40, ""), (12.04, "c")]
+
+
+def test_duplicate_season_and_page_noise(tmp_path):
+    season = ("2024 Event Progress\n Mens\n Womens\n100 Meters\nAge\tGr\tAthlete\tPB\tSB\n"
+              "10\tAlex Sample\t11.50\t11.50\n11.60\n11.50\n")
+    noise = ("Athletic.net\n-\nSearch\n+Post\nTrack & Field\n4A\nDistrict 1\nExample Valley\n"
+             "938 Followers\nHome\nTraining Log\nHeptathlon\nMeets\nKey\nSB Season Best\n"
+             "Live Webcast - Example Invite 2026\n")
+    (tmp_path / "Boys Example Valley event progress.txt").write_text(season + noise + season + noise)
+    pages, problems = at.read_raw(tmp_path)
+    assert len(pages) == 1 and pages[0].year == 2024
+    assert pages[0].used[0].athletes[0].marks == [(11.60, ""), (11.50, "")]
+    assert any("appears twice" in p for p in problems)

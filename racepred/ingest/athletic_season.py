@@ -371,9 +371,15 @@ def page_rows(page: Page, salt: bytes) -> list[Row]:
     return rows
 
 
+def _size(page: Page) -> int:
+    return sum(len(a.marks) for sec in page.used for a in sec.athletes)
+
+
 def read_raw(raw_dir: Path) -> tuple[list[Page], list[str]]:
-    pages, problems = [], []
-    seen = {}
+    """Every season page in the folder. A season found twice (pasted twice, or in two
+    files) is kept once: the copy with more marks, which is the more complete one."""
+    kept: dict[tuple, tuple[Page, str]] = {}
+    problems = []
     for path in sorted(raw_dir.glob("*.txt")):
         try:
             found = parse_file(path.read_text(encoding="utf-8", errors="replace"), path.stem)
@@ -382,13 +388,16 @@ def read_raw(raw_dir: Path) -> tuple[list[Page], list[str]]:
             continue
         for page in found:
             ident = (normalise_team(page.team), page.year, page.sex)
-            if ident in seen:
-                problems.append(f"{path.name}: {page.year} is already in {seen[ident]}; skipped here")
-                continue
-            seen[ident] = path.name
+            if ident in kept:
+                other, where = kept[ident]
+                same = _size(other) == _size(page)
+                problems.append(f"{path.name}: {page.year} appears twice ({where}); "
+                                + ("identical copies, kept one" if same else "kept the copy with more marks"))
+                if _size(page) <= _size(other):
+                    continue
+            kept[ident] = (page, path.name)
             problems += [f"{path.name} {page.year}: {w}" for w in page.warnings]
-            pages.append(page)
-    return pages, problems
+    return [p for p, _ in kept.values()], problems
 
 
 def grade_conflicts(rows: list[Row]) -> int:
