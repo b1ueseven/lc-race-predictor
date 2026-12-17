@@ -1,0 +1,131 @@
+"""Pasting an Athletic.net season page. All names in the fixture are made up."""
+
+from datetime import date
+from pathlib import Path
+
+from coach_api.athletic import NameMatcher, parse_page, spread_dates
+from coach_api.models import Athlete
+
+from .test_api import add_athlete
+
+PAGE = (Path(__file__).parent.parent / "fixtures" / "athletic_season_synthetic.txt").read_text()
+SEASON = {"kind": "outdoor", "year": 2024, "sex": "M"}  # "2025 Outdoor": always in the past
+
+
+def test_parse_page_keeps_running_events_in_order():
+    page = parse_page(PAGE)
+    used = {(s.event, s.relay): s for s in page.used}
+    assert set(used) == {("100m", False), ("200m", False), ("400m", True), ("1600m", False), ("110mH", False)}
+    hundred = used[("100m", False)]
+    assert [a.name for a in hundred.athletes] == ["Alex Sample", "Jordan DK Testcase", "Riley Placeholder III",
+                                                  "Casey Newname"]
+    assert hundred.athletes[0].marks == [(11.90, False), (11.71, False), (11.52, False)]
+    assert hundred.athletes[0].grade == 11 and hundred.athletes[1].grade == 10
+    assert hundred.athletes[3].marks == [(13.10, False)]  # DNF dropped
+    assert used[("400m", True)].athletes[0].marks == [(51.3, True)]  # "h" = hand timed
+    assert used[("1600m", False)].athletes[0].marks == [(292.0, False), (280.1, False)]
+    reasons = {s.header: s.skip_reason for s in page.sections if s.skip_reason}
+    assert reasons["100 Meters Unified"] == "adaptive division"
+    assert reasons["4x100 Relay"] == "relay team"
+    assert reasons["Shot Put - 12lb"] == "field event"
+    assert not page.warnings
+
+
+def _athlete(first, last, sex="M"):
+    return Athlete(id=hash((first, last)) % 10000, team_id=1, first_name=first, last_name=last, sex=sex)
+
+
+def test_name_matching_rules():
+    roster = [_athlete("Alex", "Sample"), _athlete("Jordan", "Testcase"), _athlete("Riley", "Placeholder"),
+              _athlete("Matthew", "Exampleton"), _athlete("Sam", "DeMock"), _athlete("Pat", "Twin"),
+              _athlete("Pat", "Twin")]
+    m = NameMatcher(roster)
+    assert m.match("alex  SAMPLE")[0].last_name == "Sample"
+    assert m.match("Jordan DK Testcase")[0].last_name == "Testcase"  # nickname in the middle
+    assert m.match("Riley Placeholder III")[0].last_name == "Placeholder"  # suffix
+    assert m.match("Matt Exampleton")[0].first_name == "Matthew"  # common nickname
+    assert m.match("Sam De Mock")[0].last_name == "DeMock"  # spacing
+    a, cands = m.match("Pat Twin")
+    assert a is None and len(cands) == 2
+    assert m.match("Nobody Atall") == (None, [])
+
+
+def test_spread_dates_keeps_order_inside_window():
+    ds = spread_dates(3, date(2025, 3, 15), date(2025, 5, 31))
+    assert ds == sorted(ds) and len(set(ds)) == 3
+    assert date(2025, 3, 15) < ds[0] and ds[-1] < date(2025, 5, 31)
+
+
+def test_paste_preview_and_import(coach):
+    add_athlete(coach, first_name="Alex", last_name="Sample")
+    add_athlete(coach, first_name="Jordan", last_name="Testcase")
+    add_athlete(coach, first_name="Riley", last_name="Placeholder")
+    add_athlete(coach, first_name="Matthew", last_name="Exampleton")
+    add_athlete(coach, first_name="Sam", last_name="DeMock", event_group="1600")
+    add_athlete(coach, first_name="Alex", last_name="Sample", sex="Girls")  # other sex: never matched
+
+    seasons = coach.get("/imports/athletic/seasons").json()
+    assert seasons[0]["default"] is True
+
+    pv = coach.post("/imports/athletic/preview", json={"text": PAGE, **SEASON})
+    assert pv.status_code == 200, pv.text
+    pv = pv.json()
+    assert pv["season"] == "2025 Outdoor" and pv["mark_count"] == 15
+    status = {p["name"]: p["status"] for p in pv["athletes"]}
+    assert status.pop("Casey Newname") == "new"
+    assert set(status.values()) == {"matched"}
+    assert [s["header"] for s in pv["skipped"]] == ["100 Meters Unified", "4x100 Relay", "Shot Put - 12lb"]
+    assert coach.get("/athletes").json().__len__() == 6  # preview saves nothing
+
+    res = coach.post("/imports/athletic/commit", json={"text": PAGE, **SEASON}).json()
+    assert res["created"] == 15 and res["athletes_added"] == 1 and res["replaced"] == 0
+    roster = {(a["name"], a["sex"]): a for a in coach.get("/athletes").json()}
+    casey = roster[("Casey Newname", "M")]
+    assert casey["grad_year"] == 2025
+    alex = roster[("Alex Sample", "M")]
+    hist = coach.get(f"/athletes/{alex['id']}/history").json()
+    hundreds = sorted((m for m in hist["marks"] if m["event"] == "100m"), key=lambda m: m["date"])
+    assert [m["mark"] for m in hundreds] == [11.90, 11.71, 11.52]  # order kept
+    split = next(m for m in hist["marks"] if m["kind"] == "relay_split")
+    assert split["hand_timed"] is True and split["mark"] == 51.3
+
+    # Pasting again later in the season (one more 100) replaces instead of doubling.
+    again = coach.post("/imports/athletic/commit", json={"text": PAGE.replace(
+        "\n11.52\n", "\n11.52\n11.48\n"), **SEASON}).json()
+    assert again["created"] == 16 and again["replaced"] == 15 and again["athletes_added"] == 0
+    hist = coach.get(f"/athletes/{alex['id']}/history").json()
+    assert sorted(m["mark"] for m in hist["marks"] if m["event"] == "100m") == [11.48, 11.52, 11.71, 11.90]
+
+
+def test_paste_skips_results_entered_another_way(coach):
+    a = add_athlete(coach, first_name="Alex", last_name="Sample")
+    r = coach.post(f"/athletes/{a['id']}/marks", json={"date": "2025-04-12", "event": "200m", "mark": 23.10,
+                                                       "venue": "outdoor"})
+    assert r.status_code == 200, r.text
+    res = coach.post("/imports/athletic/commit", json={"text": PAGE, **SEASON,
+                                                      "choices": {"Casey Newname": "skip"}}).json()
+    assert res["already_entered"] == 1 and "Casey Newname" in res["skipped_names"]
+
+
+def test_ambiguous_names_need_a_choice(coach):
+    one = add_athlete(coach, first_name="Jordan", last_name="Testcase")
+    add_athlete(coach, first_name="Jordan", last_name="Lee Testcase")
+    pv = coach.post("/imports/athletic/preview", json={"text": PAGE, **SEASON}).json()
+    jordan = next(p for p in pv["athletes"] if p["name"] == "Jordan DK Testcase")
+    assert jordan["status"] == "ambiguous" and len(jordan["candidates"]) == 2
+    r = coach.post("/imports/athletic/commit", json={"text": PAGE, **SEASON})
+    assert r.status_code == 422 and "Jordan DK Testcase" in r.json()["detail"]
+    r = coach.post("/imports/athletic/commit", json={"text": PAGE, **SEASON,
+                                                    "choices": {"Jordan DK Testcase": one["id"]}})
+    assert r.status_code == 200, r.text
+
+
+def test_other_teams_athletes_cannot_be_chosen(client):
+    from .conftest import signup
+    signup(client, email="other@example.com", team="Other HS")
+    theirs = add_athlete(client, first_name="Jordan", last_name="Testcase")
+    client.post("/auth/logout")
+    signup(client, email="me@example.com", team="My HS")
+    r = client.post("/imports/athletic/commit", json={"text": PAGE, **SEASON,
+                                                     "choices": {"Jordan DK Testcase": theirs["id"]}})
+    assert r.status_code == 422
