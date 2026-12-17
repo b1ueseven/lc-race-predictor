@@ -12,7 +12,7 @@ type Row = Athlete & { summary: Summary; season_bests: Record<string, number> };
 
 function topBests(b: Record<string, number>) {
   return Object.entries(b ?? {}).slice(0, 3).map(([k, v]) => ({
-    key: k, label: k.startsWith("xc:") ? `${eventName(k.slice(3))} XC` : eventName(k), value: v,
+    key: k, label: eventName(k), value: v,
   }));
 }
 
@@ -76,9 +76,9 @@ function Roster() {
           <div className="muted small">{rows ? `${rows.length} athletes${seasonLabel ? ` · ${seasonLabel}` : ""}` : "Loading…"}</div>
         </div>
         <div className="row">
-          <Link href="/import"><button className="secondary">Import spreadsheet</button></Link>
+          <Link href="/import"><button className="secondary">Import Spreadsheet</button></Link>
           <Link href="/import/athletic"><button className="secondary">Import from Athletic.net</button></Link>
-          <button onClick={() => setAdding(!adding)}>Add athlete</button>
+          <button onClick={() => setAdding(!adding)}>Add Athlete</button>
         </div>
       </div>
 
@@ -94,15 +94,15 @@ function Roster() {
 
       {adding && (
         <form className="panel form" onSubmit={add}>
-          <label>First name<input value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} required /></label>
-          <label>Last name<input value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} /></label>
+          <label>First Name<input value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} required /></label>
+          <label>Last Name<input value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} /></label>
           <label>Boys / Girls
             <select value={form.sex} onChange={(e) => setForm({ ...form, sex: e.target.value })}>
               <option value="M">Boys</option><option value="F">Girls</option>
             </select>
           </label>
-          <label>Grad year<input inputMode="numeric" value={form.grad_year} onChange={(e) => setForm({ ...form, grad_year: e.target.value })} /></label>
-          <label>Event group<input value={form.event_group} onChange={(e) => setForm({ ...form, event_group: e.target.value })} placeholder="Sprints, 400, Distance…" /></label>
+          <label>Grad Year<input inputMode="numeric" value={form.grad_year} onChange={(e) => setForm({ ...form, grad_year: e.target.value })} /></label>
+          <label>Event Group<input value={form.event_group} onChange={(e) => setForm({ ...form, event_group: e.target.value })} placeholder="Sprints, 400, Distance…" /></label>
           <button>Save</button>
         </form>
       )}
@@ -112,13 +112,13 @@ function Roster() {
         <div className="row" style={{ marginBottom: 12 }}>
           <input placeholder="Search name" value={q} onChange={(e) => setQ(e.target.value)} />
           <select value={sex} onChange={(e) => setSex(e.target.value)}>
-            <option value="">Boys and girls</option><option value="M">Boys</option><option value="F">Girls</option>
+            <option value="">Boys and Girls</option><option value="M">Boys</option><option value="F">Girls</option>
           </select>
           <select value={group} onChange={(e) => setGroup(e.target.value)}>
-            <option value="">All event groups</option>
+            <option value="">All Event Groups</option>
             {groups.map((g) => <option key={g}>{g}</option>)}
           </select>
-          <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Show inactive</label>
+          <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Show Inactive</label>
         </div>
         {rows && rows.length === 0 ? (
           <p className="muted">No athletes yet. Add one, or import your roster from a spreadsheet.</p>
@@ -154,14 +154,14 @@ function Roster() {
             <thead>
               <tr>
                 <th>Name</th><th></th><th>Grad</th><th>Group</th>
-                <th>Biggest Improvement Opportunity</th><th>Predictions (most likely)</th>
+                <th>Biggest Improvement Opportunity</th><th>Predictions (Most Likely)</th>
                 <th title={seasonLabel}>Season Bests</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r.id} className="clickable" onClick={() => router.push(`/athletes/${r.id}`)}>
-                  <td><Link href={`/athletes/${r.id}`}>{r.name}</Link>{!r.active && <span className="badge grey" style={{ marginLeft: 6 }}>inactive</span>}</td>
+                  <td><Link href={`/athletes/${r.id}`}>{r.name}</Link>{!r.active && <span className="badge grey" style={{ marginLeft: 6 }}>Inactive</span>}</td>
                   <td className="muted">{sexLabel(r.sex)}</td>
                   <td>{r.grad_year ?? ""}</td>
                   <td>{r.event_group ?? ""}</td>

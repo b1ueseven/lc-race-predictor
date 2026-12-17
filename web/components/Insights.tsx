@@ -19,15 +19,16 @@ export function PredictionsPanel({ data, seasonBests, type, setType, types }: {
           {types.map((t) => <option key={t}>{t}</option>)}
         </select>
       </div>
-      {type !== "Current Fitness" && (
-        <p className="muted small">800m and 1600m predictions are Current Fitness only for now.</p>
+      {type === "Next Season Potential" && (
+        <p className="muted small">Next spring&apos;s likely season best. For the 800m and 1600m it comes from last spring and this fall&apos;s cross country.</p>
       )}
+      {(data.notes ?? []).map((n) => <p key={n} className="muted small">{n}</p>)}
       {preds.length === 0 ? (
         <p className="muted">Log a race to see predictions. Each new mark updates them.</p>
       ) : (
         <div className="table-scroll"><table style={{ marginTop: 10 }}>
           <thead>
-            <tr><th>Event</th><th className="num">Most likely</th><th className="num">Likely range</th><th className="num">Season best</th><th className="hide-mobile"></th></tr>
+            <tr><th>Event</th><th className="num">Most Likely</th><th className="num">Likely Range</th><th className="num">Season Best</th><th className="hide-mobile"></th></tr>
           </thead>
           <tbody>
             {own.map((p) => <PredRow key={p.event} p={p} sb={seasonBests[p.event]} />)}
@@ -114,7 +115,7 @@ export function OpportunityPanel({ profile }: { profile: Profile }) {
             const behind = r.spreads > 0;
             return (
               <tr key={r.event}>
-                <td>{r.label.replace(/ \(.*\)/, "")}{profile.biggest_gap === r.event && <span className="badge" style={{ marginLeft: 6 }}>biggest gap</span>}</td>
+                <td>{r.label.replace(/ \(.*\)/, "")}{profile.biggest_gap === r.event && <span className="badge" style={{ marginLeft: 6 }}>Biggest Gap</span>}</td>
                 <td className="num">{fmtTime(r.mark)}</td>
                 <td className="num">{fmtTime(r.expected)}</td>
                 <td className="num" style={{ color: behind ? "var(--bad)" : "var(--good)" }}>{Math.abs(r.gap) < 0.005 ? "0.00" : `${r.gap > 0 ? "+" : ""}${r.gap.toFixed(2)}`}</td>

@@ -28,6 +28,14 @@ EVENT_NAMES = {"400m": "400m", "800m": "800m", "1500m": "1500m", "1600m": "1600m
 RANGE_COVERAGE = 0.80
 
 
+def fmt_time(seconds: float) -> str:
+    """52.31, 2:05.40, 15:29.70 (as coaches write times)."""
+    if seconds < 60:
+        return f"{seconds:.2f}"
+    m, s = divmod(seconds, 60)
+    return f"{int(m)}:{s:05.2f}"
+
+
 @dataclass
 class Race:
     event: str  # event code, e.g. "800m", "mile", "3200m"
@@ -74,7 +82,7 @@ def predict_middle(target_event: str, races: list[Race], sex: str = "M",
         fam, eq = to_family(r.event, r.mark)
         lo, hi = SANE[fam]
         if not lo <= eq <= hi:
-            warnings.append(f"{r.mark:.2f} is an unusual {EVENT_NAMES[r.event]} time; check it.")
+            warnings.append(f"{fmt_time(r.mark)} is an unusual {EVENT_NAMES[r.event]} time; check it.")
         converted.append((r, fam, eq))
 
     same = sorted((x for x in converted if x[1] == family), key=lambda x: x[0].days_ago)
@@ -91,7 +99,7 @@ def predict_middle(target_event: str, races: list[Race], sex: str = "M",
 
     pred = result["prediction"]
     to_target = (lambda t: from_family(family, t, target_event)) if family == "1600" else (lambda t: t)
-    used = [f"{EVENT_NAMES[r.event]} {r.mark:.2f}" for r, _, _ in converted
+    used = [f"{EVENT_NAMES[r.event]} {fmt_time(r.mark)}" for r, _, _ in converted
             if r.event in FAMILIES[family] or FAMILY_OF[r.event] in others]
     equivalents = {}
     if family == "1600":

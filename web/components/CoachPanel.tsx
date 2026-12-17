@@ -22,7 +22,7 @@ export function CoachPanel({ athleteId, preds, view, meta, onChange }: {
 
   return (
     <div className="panel">
-      <h2>App, your formulas and your pick</h2>
+      <h2>App, Your Formulas and Your Pick</h2>
       {events.length === 0 ? (
         <p className="muted small">
           Add your own conversions on the <a href="/formulas">Formulas</a> page, or lock in your own prediction for an upcoming race
@@ -30,7 +30,7 @@ export function CoachPanel({ athleteId, preds, view, meta, onChange }: {
         </p>
       ) : (
         <div className="table-scroll"><table>
-          <thead><tr><th>Event</th><th className="num">App model</th><th>Your formulas</th><th className="num">Your pick</th></tr></thead>
+          <thead><tr><th>Event</th><th className="num">App Model</th><th>Your Formulas</th><th className="num">Your Pick</th></tr></thead>
           <tbody>
             {events.map((ev) => {
               const m = model.get(ev);
@@ -85,7 +85,7 @@ function PickForm({ athleteId, meta, onSaved, picks }: { athleteId: number; meta
 
   return (
     <>
-      <h3>{f.id ? "Change your pick" : "Lock in your own prediction"}</h3>
+      <h3>{f.id ? "Change Your Pick" : "Lock In Your Own Prediction"}</h3>
       <form onSubmit={submit}>
         <div className="form">
           <label>Event
@@ -93,10 +93,10 @@ function PickForm({ athleteId, meta, onSaved, picks }: { athleteId: number; meta
               {meta.events.map((ev) => <option key={ev.code} value={ev.code}>{ev.name}</option>)}
             </select>
           </label>
-          <label>Race day<input type="date" value={f.race_date} min={today()} onChange={(e) => setF({ ...f, race_date: e.target.value })} required /></label>
-          <label>Your pick<input value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} placeholder="51.80" required /></label>
-          <label>Meet (optional)<input value={f.meet} onChange={(e) => setF({ ...f, meet: e.target.value })} /></label>
-          <button disabled={busy}>{f.id ? "Save" : "Lock in"}</button>
+          <label>Race Day<input type="date" value={f.race_date} min={today()} onChange={(e) => setF({ ...f, race_date: e.target.value })} required /></label>
+          <label>Your Pick<input value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} placeholder="51.80" required /></label>
+          <label>Meet (Optional)<input value={f.meet} onChange={(e) => setF({ ...f, meet: e.target.value })} /></label>
+          <button disabled={busy}>{f.id ? "Save" : "Lock In"}</button>
           {f.id ? <button type="button" className="secondary" onClick={() => setF(blank)}>Cancel</button> : null}
         </div>
       </form>
@@ -107,7 +107,7 @@ function PickForm({ athleteId, meta, onSaved, picks }: { athleteId: number; meta
       </p>
       {picks.length > 0 && (
         <div className="table-scroll"><table>
-          <thead><tr><th>Race day</th><th>Event</th><th className="num">Your pick</th><th className="num">Result</th><th className="num">Difference</th><th></th></tr></thead>
+          <thead><tr><th>Race Day</th><th>Event</th><th className="num">Your Pick</th><th className="num">Result</th><th className="num">Difference</th><th></th></tr></thead>
           <tbody>
             {picks.map((p) => (
               <tr key={p.id}>
@@ -150,9 +150,9 @@ export function AccuracyTab({ rows, accuracy }: { rows: TimelineRow[]; accuracy:
   );
   return (
     <>
-      <h3 style={{ marginTop: 0 }}>How close each one has been this season</h3>
+      <h3 style={{ marginTop: 0 }}>How Close Each One Has Been This Season</h3>
       <div className="table-scroll"><table>
-        <thead><tr><th>Event</th><th>Source</th><th className="num">Races</th><th className="num">Average miss</th><th className="num">On average the athlete ran</th><th className="num">Closest</th></tr></thead>
+        <thead><tr><th>Event</th><th>Source</th><th className="num">Races</th><th className="num">Average Miss</th><th className="num">On Average the Athlete Ran</th><th className="num">Closest</th></tr></thead>
         <tbody>
           {accuracy.map((a, i) => (
             <tr key={`${a.event}-${a.source}`}>
@@ -167,11 +167,11 @@ export function AccuracyTab({ rows, accuracy }: { rows: TimelineRow[]; accuracy:
         </tbody>
       </table></div>
       <p className="muted small">Average miss: seconds away from the actual result, either way. Closest: races where it came nearest (ties count for each).</p>
-      <h3>Race by race</h3>
+      <h3>Race by Race</h3>
       <div className="table-scroll"><table>
-        <thead><tr><th>Date</th><th>Event</th><th className="num">Result</th><th className="num">App model</th>
+        <thead><tr><th>Date</th><th>Event</th><th className="num">Result</th><th className="num">App Model</th>
           {formulaCols.map(([id, name]) => <th key={id} className="num">{name}</th>)}
-          {hasPick && <th className="num">Your pick</th>}</tr></thead>
+          {hasPick && <th className="num">Your Pick</th>}</tr></thead>
         <tbody>
           {rows.map((t, i) => (
             <tr key={i}>

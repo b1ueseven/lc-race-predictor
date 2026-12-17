@@ -42,7 +42,7 @@ export default function LoginPage() {
         <span>Race Predictor</span>
       </div>
       <div className="center-card panel">
-      <h1>{mode === "login" ? "Coach log in" : "Set up your team"}</h1>
+      <h1>{mode === "login" ? "Coach Log In" : "Set Up Your Team"}</h1>
       <p className="muted small">
         {mode === "login"
           ? "Predictions and improvement opportunities for your athletes."
@@ -51,10 +51,10 @@ export default function LoginPage() {
       <form onSubmit={submit} className="stack" style={{ gap: 14, marginTop: 18 }}>
         {mode === "signup" && (
           <>
-            <label>Team or school name<input value={form.team_name} onChange={set("team_name")} required /></label>
-            <label>Your name<input value={form.name} onChange={set("name")} required /></label>
+            <label>Team or School Name<input value={form.team_name} onChange={set("team_name")} required /></label>
+            <label>Your Name<input value={form.name} onChange={set("name")} required /></label>
             {inviteRequired && (
-              <label>Invite code<input value={form.invite_code} onChange={set("invite_code")} required autoComplete="off" /></label>
+              <label>Invite Code<input value={form.invite_code} onChange={set("invite_code")} required autoComplete="off" /></label>
             )}
           </>
         )}
@@ -66,13 +66,13 @@ export default function LoginPage() {
             autoComplete={mode === "login" ? "current-password" : "new-password"} />
         </label>
         {error && <div className="err">{error}</div>}
-        <button type="submit" disabled={busy} style={{ marginTop: 4 }}>{mode === "login" ? "Log in" : "Create team"}</button>
+        <button type="submit" disabled={busy} style={{ marginTop: 4 }}>{mode === "login" ? "Log In" : "Create Team"}</button>
       </form>
       <p className="small" style={{ marginTop: 16 }}>
         {mode === "login" ? (
-          <>New here? <button className="link" onClick={() => setMode("signup")}>Set up a team</button></>
+          <>New here? <button className="link" onClick={() => setMode("signup")}>Set Up a Team</button></>
         ) : (
-          <>Have an account? <button className="link" onClick={() => setMode("login")}>Log in</button></>
+          <>Have an account? <button className="link" onClick={() => setMode("login")}>Log In</button></>
         )}
       </p>
       </div>

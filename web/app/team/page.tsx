@@ -44,7 +44,7 @@ function TeamPage() {
           <thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
           <tbody>
             {coaches.map((c) => (
-              <tr key={c.id}><td>{c.name}</td><td>{c.email}</td><td>{c.role === "head" ? "Head coach" : "Assistant"}</td>
+              <tr key={c.id}><td>{c.name}</td><td>{c.email}</td><td>{c.role === "head" ? "Head Coach" : "Assistant"}</td>
                 <td>{isHead && c.id !== me?.coach_id && <button className="link small" onClick={() => remove(c)}>Remove</button>}</td></tr>
             ))}
           </tbody>
@@ -52,13 +52,13 @@ function TeamPage() {
       </div>
       {isHead && (
         <form className="panel" onSubmit={add}>
-          <h2>Add a coach</h2>
+          <h2>Add a Coach</h2>
           <div className="form">
             <label>Name<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></label>
             <label>Email<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></label>
-            <label>Temporary password<input value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} minLength={10} required /></label>
-            <label>Role<select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="assistant">Assistant</option><option value="head">Head coach</option></select></label>
-            <button>Add coach</button>
+            <label>Temporary Password<input value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} minLength={10} required /></label>
+            <label>Role<select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="assistant">Assistant</option><option value="head">Head Coach</option></select></label>
+            <button>Add Coach</button>
           </div>
           {msg && <p className="ok">{msg}</p>}
           {error && <p className="err">{error}</p>}

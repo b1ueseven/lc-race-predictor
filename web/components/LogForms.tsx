@@ -47,13 +47,13 @@ export function RaceForm({ athleteId, meta, onSaved }: { athleteId: number; meta
         <label>Date<input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} required /></label>
         <label>Where
           <select value={f.venue} onChange={(e) => setVenue(e.target.value)}>
-            <option value="outdoor">Outdoor track</option><option value="indoor">Indoor track</option><option value="xc">Cross country</option>
+            <option value="outdoor">Outdoor Track</option><option value="indoor">Indoor Track</option><option value="xc">Cross Country</option>
           </select>
         </label>
         {!isXc && (
           <label>Type
             <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value, event: e.target.value === "relay_split" ? "400m" : f.event })}>
-              <option value="race">Race</option><option value="relay_split">Relay split</option>
+              <option value="race">Race</option><option value="relay_split">Relay Split</option>
             </select>
           </label>
         )}
@@ -65,8 +65,8 @@ export function RaceForm({ athleteId, meta, onSaved }: { athleteId: number; meta
         <label>Time<input value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} placeholder="52.31 or 2:05.4" required /></label>
         {showWind && <label>Wind (m/s)<input inputMode="decimal" value={f.wind} onChange={(e) => setF({ ...f, wind: e.target.value })} placeholder="+1.2" /></label>}
         <label className="wide">Meet<input value={f.meet} onChange={(e) => setF({ ...f, meet: e.target.value })} /></label>
-        {!isXc && <label className="check"><input type="checkbox" checked={f.hand_timed} onChange={(e) => setF({ ...f, hand_timed: e.target.checked })} />Hand timed</label>}
-        <button disabled={busy}>Save race</button>
+        {!isXc && <label className="check"><input type="checkbox" checked={f.hand_timed} onChange={(e) => setF({ ...f, hand_timed: e.target.checked })} />Hand Timed</label>}
+        <button disabled={busy}>Save Race</button>
       </div>
       {error && <div className="err" style={{ marginTop: 8 }}>{error}</div>}
     </form>
@@ -103,22 +103,22 @@ export function WorkoutForm({ athleteId, meta, onSaved }: { athleteId: number; m
     <form onSubmit={submit}>
       <div className="form">
         <label>Date<input type="date" value={f.date} onChange={set("date")} required /></label>
-        <label className="wide">Workout type
+        <label className="wide">Workout Type
           <select value={f.workout_type} onChange={set("workout_type")}>
             {meta.workout_types.map((t) => <option key={t}>{t}</option>)}
           </select>
         </label>
-        <label>Rep distance (m)<input inputMode="numeric" value={f.distance_m} onChange={set("distance_m")} /></label>
-        <label className="wide">Rep times<input value={f.rep_times} onChange={set("rep_times")} placeholder="38.2, 38.9, 39.5" /></label>
+        <label>Rep Distance (m)<input inputMode="numeric" value={f.distance_m} onChange={set("distance_m")} /></label>
+        <label className="wide">Rep Times<input value={f.rep_times} onChange={set("rep_times")} placeholder="38.2, 38.9, 39.5" /></label>
         <label>Rest (min)<input inputMode="decimal" value={f.rest_min} onChange={set("rest_min")} /></label>
         <label>Timing
-          <select value={f.timing} onChange={set("timing")}><option>Hand</option><option>FAT</option><option>GPS watch</option></select>
+          <select value={f.timing} onChange={set("timing")}><option>Hand</option><option>FAT</option><option>GPS Watch</option></select>
         </label>
-        <label>Fatigue (1 fresh – 5 exhausted)
+        <label>Fatigue (1 Fresh – 5 Exhausted)
           <select value={f.fatigue} onChange={set("fatigue")}><option value="">—</option>{[1, 2, 3, 4, 5].map((n) => <option key={n}>{n}</option>)}</select>
         </label>
-        <label className="wide">Description / notes<input value={f.description} onChange={set("description")} placeholder="e.g. 3x300 at goal pace" /></label>
-        <button disabled={busy}>Save workout</button>
+        <label className="wide">Description / Notes<input value={f.description} onChange={set("description")} placeholder="e.g. 3x300 at goal pace" /></label>
+        <button disabled={busy}>Save Workout</button>
       </div>
       <p className="muted small" style={{ marginBottom: 0 }}>
         Optional. Flying 30s and 150/200/300 special endurance reps refine sprint predictions now; everything else is kept so it can be tested against race results later.

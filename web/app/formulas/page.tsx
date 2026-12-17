@@ -5,7 +5,7 @@ import Shell from "@/components/Shell";
 import { api, Formula, Meta } from "@/lib/api";
 import { eventName, fmtTime, parseTime } from "@/lib/format";
 
-const WHICH: Record<string, string> = { season_best: "Season best", pr: "PR (best logged)", recent: "Most recent race" };
+const WHICH: Record<string, string> = { season_best: "Season Best", pr: "PR (Best Logged)", recent: "Most Recent Race" };
 const blank = { id: 0, name: "", target_event: "400m", source_event: "200m", source_mark: "season_best", multiplier: "1",
   offset: "0", sex: "", active: true, notes: "" };
 type FormState = typeof blank;
@@ -61,41 +61,41 @@ function FormulasPage() {
   return (
     <div className="stack">
       <div>
-        <h1>Coach formulas</h1>
+        <h1>Coach Formulas</h1>
         <p className="muted small" style={{ margin: 0 }}>
           Your own conversions between events, e.g. <b>400 = 200 season best × 2 + 4.5</b>. Each athlete page shows them next to
-          the app&apos;s prediction, and the &ldquo;Prediction vs result&rdquo; tab tracks how close each one comes. They are shared
+          the app&apos;s prediction, and the &ldquo;Prediction vs Result&rdquo; tab tracks how close each one comes. They are shared
           by every coach on your team and never change the app&apos;s model.
         </p>
       </div>
 
       <form className="panel" onSubmit={save}>
-        <h2>{f.id ? "Change formula" : "Add a formula"}</h2>
+        <h2>{f.id ? "Change Formula" : "Add a Formula"}</h2>
         <div className="form">
           <label>Predicts
             <select value={f.target_event} onChange={(e) => setF({ ...f, target_event: e.target.value })}>
               {events.map((ev) => <option key={ev.code} value={ev.code}>{ev.name}</option>)}
             </select>
           </label>
-          <label>From the athlete&apos;s
+          <label>From the Athlete&apos;s
             <select value={f.source_event} onChange={(e) => setF({ ...f, source_event: e.target.value })}>
               {events.map((ev) => <option key={ev.code} value={ev.code}>{ev.name}</option>)}
             </select>
           </label>
-          <label>Which mark
+          <label>Which Mark
             <select value={f.source_mark} onChange={(e) => setF({ ...f, source_mark: e.target.value })}>
               {Object.entries(WHICH).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
-          <label>Multiply by<input inputMode="decimal" value={f.multiplier} onChange={(e) => setF({ ...f, multiplier: e.target.value })} /></label>
-          <label>Then add (seconds)<input value={f.offset} onChange={(e) => setF({ ...f, offset: e.target.value })} placeholder="4.5 or -0.3" /></label>
-          <label>Applies to
+          <label>Multiply By<input inputMode="decimal" value={f.multiplier} onChange={(e) => setF({ ...f, multiplier: e.target.value })} /></label>
+          <label>Then Add (Seconds)<input value={f.offset} onChange={(e) => setF({ ...f, offset: e.target.value })} placeholder="4.5 or -0.3" /></label>
+          <label>Applies To
             <select value={f.sex} onChange={(e) => setF({ ...f, sex: e.target.value })}>
-              <option value="">Boys and girls</option><option value="M">Boys</option><option value="F">Girls</option>
+              <option value="">Boys and Girls</option><option value="M">Boys</option><option value="F">Girls</option>
             </select>
           </label>
-          <label className="wide">Name (optional)<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder={`${eventName(f.target_event)} from ${eventName(f.source_event)}`} /></label>
-          <label className="wide">Notes (optional)<input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
+          <label className="wide">Name (Optional)<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder={`${eventName(f.target_event)} from ${eventName(f.source_event)}`} /></label>
+          <label className="wide">Notes (Optional)<input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
         </div>
         <div className="row" style={{ marginTop: 12 }}>
           <span className="small muted">Check it: a {eventName(f.source_event)} of</span>
@@ -103,7 +103,7 @@ function FormulasPage() {
           <span className="small">→ {eventName(f.target_event)} <b>{preview !== null && preview > 0 ? fmtTime(preview) : "–"}</b></span>
         </div>
         <div className="row" style={{ marginTop: 12 }}>
-          <button>{f.id ? "Save changes" : "Add formula"}</button>
+          <button>{f.id ? "Save Changes" : "Add Formula"}</button>
           {f.id ? <button type="button" className="secondary" onClick={() => setF(blank)}>Cancel</button> : null}
         </div>
         {error && <p className="err">{error}</p>}
@@ -114,19 +114,19 @@ function FormulasPage() {
       </form>
 
       <div className="panel">
-        <h2>Your team&apos;s formulas</h2>
+        <h2>Your Team&apos;s Formulas</h2>
         {rows.length === 0 ? <p className="muted">No formulas yet.</p> : (
           <div className="table-scroll"><table>
-            <thead><tr><th>Name</th><th>Formula</th><th className="hide-mobile">Applies to</th><th></th></tr></thead>
+            <thead><tr><th>Name</th><th>Formula</th><th className="hide-mobile">Applies To</th><th></th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} style={{ opacity: r.active ? 1 : 0.55 }}>
-                  <td><b>{r.name}</b>{!r.active && <span className="badge grey" style={{ marginLeft: 6 }}>off</span>}{r.notes && <div className="small muted">{r.notes}</div>}</td>
+                  <td><b>{r.name}</b>{!r.active && <span className="badge grey" style={{ marginLeft: 6 }}>Off</span>}{r.notes && <div className="small muted">{r.notes}</div>}</td>
                   <td className="small">{eventName(r.target_event)} = {r.formula}</td>
-                  <td className="small hide-mobile">{r.sex === "M" ? "Boys" : r.sex === "F" ? "Girls" : "Boys and girls"}</td>
+                  <td className="small hide-mobile">{r.sex === "M" ? "Boys" : r.sex === "F" ? "Girls" : "Boys and Girls"}</td>
                   <td className="nowrap small">
                     <button className="link" onClick={() => edit(r)}>Edit</button>{" · "}
-                    <button className="link" onClick={() => toggle(r)}>{r.active ? "Turn off" : "Turn on"}</button>{" · "}
+                    <button className="link" onClick={() => toggle(r)}>{r.active ? "Turn Off" : "Turn On"}</button>{" · "}
                     <button className="link" onClick={() => remove(r)}>Delete</button>
                   </td>
                 </tr>

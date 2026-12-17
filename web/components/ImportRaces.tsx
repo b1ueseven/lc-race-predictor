@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api, ImportPreview, Predictions } from "@/lib/api";
 import { eventName, fmtTime, shortDate } from "@/lib/format";
 
-const STATUS: Record<string, string> = { new: "New", already: "Already logged", adds_date: "Adds real date" };
+const STATUS: Record<string, string> = { new: "New", already: "Already Logged", adds_date: "Adds Real Date" };
 
 // Paste (or load a .txt/.csv of) one athlete's race history, check it, then import it.
 export function ImportRaces({ athleteId, name, onSaved }: { athleteId: number; name: string; onSaved: (p: Predictions) => void }) {
@@ -56,7 +56,7 @@ export function ImportRaces({ athleteId, name, onSaved }: { athleteId: number; n
       <textarea rows={8} value={text} onChange={(e) => { setText(e.target.value); reset(); }}
         placeholder={"2025 Outdoor\n400 Meters\n52.31  Apr 12  League Meet\n53.04  Mar 29  Season Opener"} />
       <div className="row">
-        <button type="button" onClick={check} disabled={!text.trim() || busy}>Check races</button>
+        <button type="button" onClick={check} disabled={!text.trim() || busy}>Check Races</button>
         <label className="small" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>or load a file
           <input type="file" accept=".txt,.csv,.tsv,text/plain,text/csv" onChange={(e) => loadFile(e.target.files?.[0])} />
         </label>
@@ -85,7 +85,7 @@ export function ImportRaces({ athleteId, name, onSaved }: { athleteId: number; n
                       <td><input type="checkbox" disabled={already} checked={!off} aria-label="Import this race"
                         onChange={() => { const s = new Set(skip); if (s.has(r.line)) s.delete(r.line); else s.add(r.line); setSkip(s); }} /></td>
                       <td className="nowrap">{shortDate(r.date)}{r.estimated && <span className="muted small" title="No date given: estimated from race order"> est.</span>}</td>
-                      <td>{r.venue === "xc" ? `${eventName(r.event)} XC` : eventName(r.event)}{r.relay && " split"}{r.venue === "indoor" && " (indoor)"}</td>
+                      <td>{eventName(r.venue === "xc" ? `xc:${r.event}` : r.event)}{r.relay && " Split"}{r.venue === "indoor" && " (Indoor)"}</td>
                       <td className="num nowrap">{fmtTime(r.mark)}{r.hand_timed && " h"}</td>
                       <td className="small hide-mobile">{r.meet}</td>
                       <td className="small muted hide-mobile nowrap">{r.season}</td>

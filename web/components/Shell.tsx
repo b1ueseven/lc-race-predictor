@@ -48,7 +48,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <span className="spacer" />
           <span className="muted small hide-mobile">{me.name}</span>
           <ThemePicker />
-          <button className="secondary nowrap" style={{ padding: "6px 12px" }} onClick={logout}>Log out</button>
+          <button className="secondary nowrap" style={{ padding: "6px 12px" }} onClick={logout}>Log Out</button>
         </div>
         <div className="nav-links">
           {LINKS.map((l) => {
