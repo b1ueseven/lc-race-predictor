@@ -183,7 +183,23 @@ export type Pick = {
 
 export type CoachView = { today: string; season: string; formulas: FormulaResult[]; picks: Pick[] };
 
-export type Season = { id: number; name: string; kind: string; start_date: string; end_date: string };
+export type Season = { id: number; name: string; label: string; kind: string; start_date: string; end_date: string; races?: number };
+
+export type SeasonAddable = { kind: string; year: number; name: string; label: string; start_date: string; end_date: string };
+
+export type TeamSeasons = {
+  seasons: Season[];
+  current_season_id: number;
+  automatic: boolean;
+  automatic_season_id: number;
+  can_add: SeasonAddable[];
+};
+
+export type ImportRow = {
+  line: number; text: string; date: string; estimated: boolean; event: string; relay: boolean; mark: number;
+  hand_timed: boolean; venue: string; meet: string | null; season: string; status: "new" | "already" | "adds_date";
+};
+export type ImportPreview = { races: ImportRow[]; new: number; adds_date: number; already: number; warnings: string[] };
 
 export type History = {
   season: Season;

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import { api } from "@/lib/api";
 
-type SeasonChoice = { kind: string; year: number; name: string; default?: boolean };
+type SeasonChoice = { kind: string; year: number; name: string; label: string; default?: boolean };
 type Person = {
   name: string; grade: number | null; grad_year: number | null; status: "matched" | "ambiguous" | "new";
   athlete_id: number | null; athlete_name: string | null; candidates: { id: number; name: string }[];
@@ -83,7 +83,7 @@ function AthleticImport() {
         <div className="row">
           <label>Season
             <select value={season} onChange={(e) => { setSeason(e.target.value); reset(); }}>
-              {seasons.map((s) => <option key={`${s.kind}:${s.year}`} value={`${s.kind}:${s.year}`}>{s.name}</option>)}
+              {seasons.map((s) => <option key={`${s.kind}:${s.year}`} value={`${s.kind}:${s.year}`}>{s.label}</option>)}
             </select>
           </label>
           <label className="check"><input type="radio" name="sex" checked={sex === "M"} onChange={() => { setSex("M"); reset(); }} />Boys</label>
@@ -99,7 +99,7 @@ function AthleticImport() {
 
       {preview && (
         <div className="panel stack" style={{ gap: 12 }}>
-          <h2 style={{ margin: 0 }}>{preview.season}: {preview.mark_count} races found</h2>
+          <h2 style={{ margin: 0 }}>{preview.season} Season: {preview.mark_count} races found</h2>
           <p className="muted small" style={{ margin: 0 }}>
             Dates will be estimated between {preview.date_range[0]} and {preview.date_range[1]}.
             Events: {preview.events.map((e) => `${e.event} (${e.marks})`).join(", ") || "none"}.
@@ -148,7 +148,7 @@ function AthleticImport() {
 
       {result && (
         <div className="panel">
-          <h2>Import finished: {result.season}</h2>
+          <h2>Import finished: {result.season} Season</h2>
           <p className="ok">
             {result.created} races saved
             {result.replaced > 0 && `, replacing ${result.replaced} from an earlier paste`}

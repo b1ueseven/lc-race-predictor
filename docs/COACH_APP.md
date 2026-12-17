@@ -63,6 +63,15 @@ Workouts and mileage have no venue, so they go by date: Aug-Nov cross
 country, Dec-Feb indoor, Mar-Jul outdoor. Predictions still look back a
 full year across seasons.
 
+The team has a current season (Roster > Season). Automatic follows the
+calendar; a coach can pick any season instead (say, stay on cross country
+into December), and that choice is what the roster's season bests,
+athlete pages and coach formulas use. Seasons can be added ahead of time
+(Add season), and an empty one can be removed. Screens show names with
+"Season" on the end ("2026-27 Indoor Season"); the stored name has no
+suffix. The choice is kept in its own table, `team_season_choice`, so
+the start-up table creation adds it without changing existing tables.
+
 ## Coach formulas and coach picks
 
 Decision support next to the app's model; neither ever changes the model.
@@ -140,6 +149,26 @@ Athletic.net, whose terms forbid automated collection.
 - Skipped: field events, relay teams (relay splits are kept), Unified,
   Ambulatory and other adaptive divisions. Times ending in "h" are hand
   times.
+
+## Importing one athlete's races
+
+Athlete page > Import races takes one athlete's history pasted (or a
+.txt/.csv file): their Athletic.net or MileSplit page copied by hand, a
+results sheet or plain notes (server/coach_api/athlete_import.py).
+
+- Season headings ("2025 Outdoor", "2024-25 Indoor Season", "2024 Cross
+  Country") set the venue and the year of dates written without one.
+  Event headings ("400 Meters", "4x400 Relay Split") set the event; a
+  line can also name its own ("4/12/2025, 400m, 52.31, League Meet").
+- Dates: 2025-04-12, 4/12/2025, 4/12, Apr 12, Apr 12 2025, 12 Apr. A race
+  with no date gets one spread through its season (marked estimated).
+- Preview first; the coach can untick races. Nothing is added twice: a
+  race with the same event and time on the same date is already logged.
+  A race that a team season paste saved with an estimated date gets the
+  real date instead (and a later re-paste of the team page counts it as
+  already entered).
+- Skipped: field events, relay team times, converted marks ("c"),
+  DNF/DNS/DQ.
 
 ## Results feed
 
