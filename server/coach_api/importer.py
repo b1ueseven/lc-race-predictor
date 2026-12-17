@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from racepred.marks import parse_time
 
+from .athletic import looks_like_season_page
 from .events import XC_EVENTS, parse_event
 from .models import Athlete, Mark, Mileage, Workout
 from .schemas import _sex
@@ -111,6 +112,9 @@ def read_table(filename: str, content: bytes, sheet: str | None = None, kind: st
         rows = [list(r) for r in wb[sheet].iter_rows(values_only=True)]
     elif name.endswith((".csv", ".txt")):
         text = content.decode("utf-8-sig", errors="replace")
+        if looks_like_season_page(text):
+            raise ImportError_("This looks like an Athletic.net season page. Use Import > Athletic.net season page "
+                               "instead; it reads that layout directly.")
         rows = list(csv.reader(io.StringIO(text)))
         names, sheet = [], None
     else:

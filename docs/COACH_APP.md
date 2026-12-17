@@ -129,7 +129,7 @@ Step-by-step account setup: docs/DEPLOY.md. In short:
 
 ## Pasting a season from Athletic.net
 
-Import > "Paste a season page" takes a team's season results page copied
+Import > "Import an Athletic.net season" (also linked from the roster) takes a team's season results page copied
 by hand from Athletic.net (one sex, one season). Nothing is fetched from
 Athletic.net, whose terms forbid automated collection.
 
@@ -140,14 +140,20 @@ Athletic.net, whose terms forbid automated collection.
   within an event is right; order across events is not known.
 - Names are matched to the roster of the chosen sex: same words, then
   ignoring spaces and hyphens, then same first and last word (middle
-  nicknames, Jr/III), then common nicknames. Unmatched names are added to
+  nicknames, Jr/III), then common nicknames. Close spellings (a letter
+  off, first initial and last name) are offered as likely matches for the
+  coach to confirm, and a name on the roster under the other sex still
+  matches. Unmatched names are added to
   the roster by default (grad year from grade); the coach picks for
   ambiguous ones.
 - Re-pasting a season replaces the marks the previous paste saved for
   each athlete and event (source `athletic_season`). A pasted mark equal
   to one already entered another way is not added again.
+- The season comes from the page title ("2026 Outdoor Event Progress" is
+  spring 2026) until the coach picks one. A season page uploaded to the
+  spreadsheet import (.txt/.csv) is sent to this screen automatically.
 - Skipped: field events, relay teams (relay splits are kept), Unified,
-  Ambulatory and other adaptive divisions. Times ending in "h" are hand
+  Ambulatory, Wheelchair and other adaptive divisions. Times ending in "h" are hand
   times.
 
 ## Importing one athlete's races

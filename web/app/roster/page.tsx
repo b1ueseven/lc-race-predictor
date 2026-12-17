@@ -77,6 +77,7 @@ function Roster() {
         </div>
         <div className="row">
           <Link href="/import"><button className="secondary">Import spreadsheet</button></Link>
+          <Link href="/import/athletic"><button className="secondary">Import from Athletic.net</button></Link>
           <button onClick={() => setAdding(!adding)}>Add athlete</button>
         </div>
       </div>
