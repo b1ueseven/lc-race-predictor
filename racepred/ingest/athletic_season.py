@@ -238,7 +238,7 @@ def parse_file(text: str, file_stem: str | None = None) -> list[Page]:
         if page_year == 0:
             continue
         season = page_year or year
-        if season is None and not _parse_season(body, team, 2000, sex).used:
+        if page_year is None and len(chunks) > 1 and not _parse_season(body, team, 2000, sex).used:
             continue  # page noise (site menus) above the first season
         if season is None:
             raise LabelError("No season found: add 'Season: <year>' to the label or keep the "
