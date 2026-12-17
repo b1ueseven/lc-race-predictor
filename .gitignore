@@ -6,3 +6,4 @@ venv/
 # Local results databases and raw data downloads never go in the repo.
 data/
 *.db
+*.egg-info/
