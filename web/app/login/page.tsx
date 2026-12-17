@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { ThemePicker } from "@/components/Theme";
 
 export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -34,14 +35,20 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="center-card panel">
+    <div className="auth">
+      <div className="theme-auth"><ThemePicker /></div>
+      <div className="auth-brand">
+        <span className="brand-mark" aria-hidden>RP</span>
+        <span>Race Predictor</span>
+      </div>
+      <div className="center-card panel">
       <h1>{mode === "login" ? "Coach log in" : "Set up your team"}</h1>
       <p className="muted small">
         {mode === "login"
           ? "Predictions and improvement opportunities for your athletes."
           : "Creates your team with you as head coach. You can add assistant coaches after."}
       </p>
-      <form onSubmit={submit} className="stack" style={{ gap: 12 }}>
+      <form onSubmit={submit} className="stack" style={{ gap: 14, marginTop: 18 }}>
         {mode === "signup" && (
           <>
             <label>Team or school name<input value={form.team_name} onChange={set("team_name")} required /></label>
@@ -59,7 +66,7 @@ export default function LoginPage() {
             autoComplete={mode === "login" ? "current-password" : "new-password"} />
         </label>
         {error && <div className="err">{error}</div>}
-        <button disabled={busy}>{mode === "login" ? "Log in" : "Create team"}</button>
+        <button type="submit" disabled={busy} style={{ marginTop: 4 }}>{mode === "login" ? "Log in" : "Create team"}</button>
       </form>
       <p className="small" style={{ marginTop: 16 }}>
         {mode === "login" ? (
@@ -68,6 +75,7 @@ export default function LoginPage() {
           <>Have an account? <button className="link" onClick={() => setMode("login")}>Log in</button></>
         )}
       </p>
+      </div>
     </div>
   );
 }

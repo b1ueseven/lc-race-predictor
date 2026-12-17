@@ -1,14 +1,29 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, Me } from "@/lib/api";
+import { ThemePicker } from "@/components/Theme";
 
 const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext);
 
+const LINKS = [
+  { href: "/roster", label: "Roster", match: ["/roster", "/athletes"] },
+  { href: "/formulas", label: "Formulas" },
+  { href: "/import", label: "Import" },
+  { href: "/team", label: "Coaches" },
+];
+
+export function initials(name: string) {
+  const words = name.trim().split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w[0]));
+  return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? "?").slice(0, 2)).toUpperCase();
+}
+
 export default function Shell({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
+  const path = usePathname() ?? "";
 
   useEffect(() => {
     api<Me>("/auth/me")
@@ -26,16 +41,24 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     <MeContext.Provider value={me}>
       <nav className="nav">
         <div className="nav-top">
-          <Link href="/roster" className="brand">{me.team_name}</Link>
+          <Link href="/roster" className="brand">
+            <span className="brand-mark" aria-hidden>{initials(me.team_name)}</span>
+            <span className="brand-name">{me.team_name}</span>
+          </Link>
           <span className="spacer" />
           <span className="muted small hide-mobile">{me.name}</span>
-          <button className="link nowrap" onClick={logout}>Log out</button>
+          <ThemePicker />
+          <button className="secondary nowrap" style={{ padding: "6px 12px" }} onClick={logout}>Log out</button>
         </div>
         <div className="nav-links">
-          <Link href="/roster">Roster</Link>
-          <Link href="/formulas">Formulas</Link>
-          <Link href="/import">Import</Link>
-          <Link href="/team">Coaches</Link>
+          {LINKS.map((l) => {
+            const on = (l.match ?? [l.href]).some((m) => path === m || path.startsWith(m + "/"));
+            return (
+              <Link key={l.href} href={l.href} className={on ? "active" : undefined} aria-current={on ? "page" : undefined}>
+                {l.label}
+              </Link>
+            );
+          })}
         </div>
       </nav>
       <main className="page">{children}</main>
