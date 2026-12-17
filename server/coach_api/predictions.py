@@ -270,32 +270,3 @@ def season_bests(marks: list[MarkIn]) -> dict[str, float]:
         best[key] = min(best.get(key, m.mark), m.mark)
     return best
 
-
-def timeline(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, season_id: int) -> list[dict]:
-    """For each race in the season: what the app would have predicted the day before, vs the result.
-
-    Only races in an event the app predicts are included. This is the
-    athlete's own record of how close the predictions have been.
-    """
-    rows = []
-    for m in sorted(marks, key=lambda m: m.date):
-        if m.season_id != season_id or m.kind != "race" or m.venue == "xc":
-            continue
-        target = m.event  # like-for-like only (a mile isn't scored against the 1600 prediction)
-        if target not in PREDICTED_EVENTS:
-            continue
-        prior = [x for x in marks if x.date < m.date]
-        prior_w = [w for w in workouts if w.date < m.date]
-        if not prior:
-            continue
-        before = predict_all(prior, prior_w, sex, m.date)
-        pred = next((p for p in before["predictions"] if p["event"] == target), None)
-        if pred is None:
-            continue
-        actual = _fat(m)
-        rows.append({"date": m.date.isoformat(), "event": m.event, "actual": round(actual, 2),
-                     "predicted": pred["prediction"], "range_low": pred["range_low"],
-                     "range_high": pred["range_high"],
-                     "error": round(actual - pred["prediction"], 2),
-                     "in_range": pred["range_low"] <= actual <= pred["range_high"]})
-    return rows

@@ -10,15 +10,17 @@ from sqlalchemy.orm import Session
 
 from racepred.models.baseline_400 import InputError
 
+from .. import coach_inputs as C
 from .. import predictions as P
 from ..db import get_db
 from ..events import EVENTS, KINDS, RELAY_LEGS, VENUES, XC_EVENTS
-from ..models import Athlete, Mark, Mileage, PredictionSnapshot, Season, Workout
+from ..models import Athlete, CoachPick, Mark, Mileage, PredictionSnapshot, Season, Workout
 from ..schemas import (
     AthleteIn, AthleteOut, AthletePatch, MarkIn, MarkOut, MileageIn, MileageOut, WorkoutIn, WorkoutOut,
 )
 from ..seasons import season_for
 from ..security import Ctx, current
+from .coach import athlete_picks, team_formulas
 from ..services import engine_inputs, get_athlete, predict_athlete, refresh
 
 router = APIRouter(tags=["athletes"])
@@ -125,6 +127,7 @@ def export_athlete(athlete_id: int, ctx: Ctx = Depends(current), db: Session = D
     workouts = db.scalars(select(Workout).where(Workout.athlete_id == a.id).order_by(Workout.date)).all()
     miles = db.scalars(select(Mileage).where(Mileage.athlete_id == a.id).order_by(Mileage.week_start)).all()
     snaps = db.scalars(select(PredictionSnapshot).where(PredictionSnapshot.athlete_id == a.id)).all()
+    picks = db.scalars(select(CoachPick).where(CoachPick.athlete_id == a.id).order_by(CoachPick.race_date)).all()
     return {
         "athlete": AthleteOut.model_validate(a).model_dump(),
         "marks": [MarkOut.model_validate(m).model_dump(mode="json") for m in marks],
@@ -132,6 +135,9 @@ def export_athlete(athlete_id: int, ctx: Ctx = Depends(current), db: Session = D
         "mileage": [MileageOut.model_validate(m).model_dump(mode="json") for m in miles],
         "prediction_snapshots": [{"as_of": s.as_of.isoformat(), "trigger": s.trigger,
                                   "model_version": s.model_version, "payload": s.payload} for s in snaps],
+        "coach_picks": [{"event": p.event, "race_date": p.race_date.isoformat(), "mark": p.mark, "meet": p.meet,
+                         "notes": p.notes, "created_at": p.created_at.isoformat() if p.created_at else None}
+                        for p in picks],
     }
 
 
@@ -171,13 +177,16 @@ def get_history(athlete_id: int, season_id: int | None = None, ctx: Ctx = Depend
                        .order_by(PredictionSnapshot.id)).all()
     all_marks, all_workouts = engine_inputs(db, a.id)
     season_marks = [m for m in all_marks if m.season_id == season.id]
+    formulas = team_formulas(db, ctx.team_id)
+    timeline = C.replay(all_marks, all_workouts, a.sex, season.id, formulas, athlete_picks(db, a.id))
     return {
         "season": _season(season),
         "marks": [MarkOut.model_validate(m).model_dump(mode="json") for m in marks],
         "workouts": [WorkoutOut.model_validate(w).model_dump(mode="json") for w in workouts],
         "mileage": [MileageOut.model_validate(m).model_dump(mode="json") for m in miles],
         "season_bests": P.season_bests(season_marks),
-        "timeline": P.timeline(all_marks, all_workouts, a.sex, season.id),
+        "timeline": timeline,
+        "accuracy": C.accuracy(timeline, formulas),
         "snapshots": [{"created_at": s.created_at.isoformat(), "as_of": s.as_of.isoformat(),
                        "trigger": s.trigger, "model_version": s.model_version, **s.payload} for s in snaps],
     }

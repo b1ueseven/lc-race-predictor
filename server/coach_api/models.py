@@ -169,3 +169,48 @@ class PredictionSnapshot(Base):
     trigger: Mapped[str] = mapped_column(String(100))
     model_version: Mapped[str] = mapped_column(String(50))
     payload: Mapped[dict] = mapped_column(JSON)
+
+
+class CoachFormula(Base):
+    """A coach's own conversion between events: target = multiplier x source mark + offset.
+
+    Team-level, shown beside the app's model and never fed into it. Example:
+    400 = 200 season best x 2 + 4.5. `source_mark` picks which of the
+    athlete's marks in the source event is used (see coach_inputs.py).
+    """
+    __tablename__ = "coach_formulas"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    target_event: Mapped[str] = mapped_column(String(20))
+    source_event: Mapped[str] = mapped_column(String(20))
+    source_mark: Mapped[str] = mapped_column(String(20), default="season_best")  # season_best, pr, recent
+    multiplier: Mapped[float] = mapped_column(Float, default=1.0)
+    offset: Mapped[float] = mapped_column(Float, default=0.0)  # seconds, may be negative
+    sex: Mapped[str | None] = mapped_column(String(1))  # None: boys and girls, else "M" or "F"
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("coaches.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CoachPick(Base):
+    """A coach's own predicted mark for one athlete, event and race day, entered before the race.
+
+    Timestamped when saved. It can be changed or removed only until it
+    locks: when the race day has passed, or a result in that event on that
+    day has been logged (coach_inputs.pick_locked).
+    """
+    __tablename__ = "coach_picks"
+    __table_args__ = (UniqueConstraint("athlete_id", "event", "race_date"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    athlete_id: Mapped[int] = mapped_column(ForeignKey("athletes.id", ondelete="CASCADE"), index=True)
+    event: Mapped[str] = mapped_column(String(20))
+    race_date: Mapped[date] = mapped_column(Date, index=True)
+    mark: Mapped[float] = mapped_column(Float)
+    meet: Mapped[str | None] = mapped_column(String(200))
+    notes: Mapped[str | None] = mapped_column(Text)
+    entered_by: Mapped[int | None] = mapped_column(ForeignKey("coaches.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

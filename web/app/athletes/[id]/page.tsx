@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import { OpportunityPanel, PredictionsPanel } from "@/components/Insights";
 import { RaceForm, WorkoutForm } from "@/components/LogForms";
-import { api, Athlete, History, Meta, Predictions, Season } from "@/lib/api";
+import { AccuracyTab, CoachPanel } from "@/components/CoachPanel";
+import { api, Athlete, CoachView, History, Meta, Predictions, Season } from "@/lib/api";
 import { eventName, fmtTime, sexLabel, shortDate } from "@/lib/format";
 
 type ProfileResp = { athlete: Athlete; seasons: Season[]; current_season_id: number };
@@ -19,6 +20,7 @@ function AthletePage() {
   const [type, setType] = useState("Current Fitness");
   const [seasonId, setSeasonId] = useState<number | null>(null);
   const [hist, setHist] = useState<History | null>(null);
+  const [coachView, setCoachView] = useState<CoachView | null>(null);
   const [logTab, setLogTab] = useState<"race" | "workout">("race");
   const [histTab, setHistTab] = useState<"races" | "workouts" | "accuracy">("races");
   const [editing, setEditing] = useState(false);
@@ -34,7 +36,10 @@ function AthletePage() {
     if (seasonId) api<History>(`/athletes/${id}/history?season_id=${seasonId}`).then(setHist).catch((e) => setError(e.message));
   }, [id, seasonId]);
 
-  useEffect(() => { loadInfo(); api<Meta>("/meta").then(setMeta); }, [loadInfo]);
+  const loadCoach = useCallback(() => api<CoachView>(`/athletes/${id}/coach`).then(setCoachView)
+    .catch((e) => setError(e.message)), [id]);
+
+  useEffect(() => { loadInfo(); loadCoach(); api<Meta>("/meta").then(setMeta); }, [loadInfo, loadCoach]);
   useEffect(() => { loadPreds(); }, [loadPreds]);
   useEffect(() => { loadHist(); }, [loadHist]);
 
@@ -42,6 +47,7 @@ function AthletePage() {
     if (type === "Current Fitness") setPreds(p); else loadPreds();
     loadInfo();
     loadHist();
+    loadCoach();
   }
 
   async function del(path: string) {
@@ -79,6 +85,7 @@ function AthletePage() {
       <div className="grid2">
         <div className="stack">
           {preds && <PredictionsPanel data={preds} seasonBests={hist?.season_bests ?? {}} type={type} setType={setType} types={meta.prediction_types} />}
+          {coachView && <CoachPanel athleteId={a.id} preds={type === "Current Fitness" ? preds : null} view={coachView} meta={meta} onChange={() => { loadCoach(); loadHist(); }} />}
           {preds && <div className="show-mobile"><OpportunityPanel profile={preds.profile} /></div>}
           <div className="panel">
             <div className="tabs">
@@ -143,28 +150,7 @@ function AthletePage() {
             </table></div>
           )
         )}
-        {hist && histTab === "accuracy" && (
-          hist.timeline.length === 0 ? <p className="muted">After two races in a predicted event, this shows what the app predicted before each race and how the athlete did.</p> : (
-            <>
-              <div className="table-scroll"><table>
-                <thead><tr><th>Date</th><th>Event</th><th className="num">Predicted before</th><th className="num">Range</th><th className="num">Result</th><th className="num">Difference</th><th></th></tr></thead>
-                <tbody>
-                  {hist.timeline.map((t, i) => (
-                    <tr key={i}>
-                      <td className="nowrap">{shortDate(t.date)}</td><td>{eventName(t.event)}</td>
-                      <td className="num">{fmtTime(t.predicted)}</td>
-                      <td className="num small">{fmtTime(t.range_low)} – {fmtTime(t.range_high)}</td>
-                      <td className="num"><b>{fmtTime(t.actual)}</b></td>
-                      <td className="num" style={{ color: t.error < 0 ? "var(--good)" : undefined }}>{t.error > 0 ? "+" : ""}{t.error.toFixed(2)}</td>
-                      <td className="small">{t.in_range ? <span className="ok">in range</span> : <span className="muted">outside</span>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table></div>
-              <p className="muted small">Negative difference: faster than predicted. Uses today&apos;s models replayed on the marks logged before each race.</p>
-            </>
-          )
-        )}
+        {hist && histTab === "accuracy" && <AccuracyTab rows={hist.timeline} accuracy={hist.accuracy} />}
       </div>
     </div>
   );
