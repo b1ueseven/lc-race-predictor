@@ -202,3 +202,11 @@ def test_graduated_athletes_are_skipped_by_default(coach, monkeypatch):
     coach.post("/imports/athletic/commit", json={"text": PAGE, **SEASON, "choices": {"Casey Newname": "new"}})
     casey = next(a for a in coach.get("/athletes?include_inactive=true").json() if a["name"] == "Casey Newname")
     assert casey["active"] is False
+
+
+def test_pb_and_sb_markers_dont_hide_marks():
+    page = parse_page("100 Meters\nAge Gr Athlete PB SB\n17 11 Alex Sample 11.52PB 11.52SB\n"
+                      "11.90\n11.71 SB\n11.52PB *\n")
+    (sec,) = page.used
+    assert sec.athletes[0].name == "Alex Sample"
+    assert sec.athletes[0].marks == [(11.90, False), (11.71, False), (11.52, False)]

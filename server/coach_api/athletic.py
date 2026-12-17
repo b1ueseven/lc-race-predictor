@@ -133,13 +133,21 @@ def _athlete_line(line: str) -> PastedAthlete | None:
     return PastedAthlete(name=" ".join(body), grade=grade)
 
 
+# Markers Athletic.net puts after a mark: "15:09.8PB", "15:59.6 SB", "11.52 PR *". The mark still counts.
+_FLAGS = re.compile(r"(?<=[\d.hH])[ ]?(?:PB|SB|PR|SR)\b\*?|(?<=[\d.hH])[ ]?\*", re.I)
+
+
+def strip_flags(line: str) -> str:
+    return _FLAGS.sub("", _FLAGS.sub("", line)).strip()
+
+
 def parse_page(text: str) -> ParsedPage:
     sections: list[Section] = []
     warnings: list[str] = []
     current: Section | None = None
     athlete: PastedAthlete | None = None
     for raw in text.replace("\r", "\n").split("\n"):
-        line = raw.strip()
+        line = strip_flags(raw.strip())
         if not line:
             continue
         low = line.lower()

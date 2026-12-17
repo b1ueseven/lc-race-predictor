@@ -33,6 +33,7 @@ marked converted ("c"), DNF/DNS/DQ, and adaptive divisions.
 from __future__ import annotations
 
 import calendar
+import html
 import re
 from dataclasses import dataclass
 from datetime import date
@@ -99,6 +100,30 @@ def _venue_word(text: str) -> str | None:
     if re.search(r"\boutdoor\b", low):
         return "outdoor"
     return None
+
+
+_YEAR_HEADING = re.compile(r"^(?P<y>(?:19|20)\d{2})\s+(?P<rest>[A-Za-z][^\t]{1,60})$")
+# Summary blocks on an athlete profile that repeat races listed further down (or aren't races).
+_SUMMARY = re.compile(r"^(?:rankings|training log|season records|personal records|prs|top marks|progression)(?![a-z])", re.I)
+
+
+def _sport(line: str) -> str | None:
+    """The page's sport, from lines like "Cross Country", "Cross Country Bio", "Track & Field Bio"."""
+    low = line.lower().strip()
+    if re.fullmatch(r"(?:cross\s*country|xc)(?:\s+bio)?", low):
+        return "xc"
+    if re.fullmatch(r"(?:track\s*(?:&|and)\s*field|track|outdoor track|indoor track)(?:\s+bio)?", low):
+        return "track"
+    return None
+
+
+def _year_heading(line: str) -> int | None:
+    """ "2026  Lewis and Clark HS" or "2026  Unattached": a season heading on an Athletic.net
+    athlete profile, giving only the year (the sport comes from the page)."""
+    m = _YEAR_HEADING.match(line.strip())
+    if not m or _TIME.search(line) or _event_heading(m.group("rest")) is not None:
+        return None
+    return int(m.group("y"))
 
 
 def _season_heading(line: str) -> tuple[int, str, bool] | None:
@@ -220,16 +245,32 @@ def parse(text: str, today: date) -> tuple[list[Race], list[str]]:
         raise ValueError("That paste is too long; paste one athlete's results at a time.")
     races: list[Race] = []
     warnings: list[str] = []
-    season: tuple[int, str] | None = None
+    # (school year, kind); kind is None when a heading gave only a year on a track page.
+    season: tuple[int, str | None] | None = None
     section = None  # athletic.Section for the current event heading
+    sport: str | None = None  # "xc" or "track", when the page says
+    in_summary = False  # inside a Rankings / Training Log / Season Records block
+    text = html.unescape(text)
     for n, raw in enumerate(text.replace("\r", "\n").split("\n"), start=1):
-        line = raw.strip()
+        line = athletic.strip_flags(raw.strip())
         if not line:
+            continue
+        sport = _sport(line) or sport
+        if _SUMMARY.match(line):
+            in_summary, section = True, None
             continue
         head = _season_heading(line)
         if head:
             y, kind, ranged = head
-            season, section = (_school_year_of(y, kind, ranged), kind), None
+            season, section, in_summary = (_school_year_of(y, kind, ranged), kind), None, False
+            continue
+        year = _year_heading(line)
+        if year is not None:
+            # Cross country: fall of that year. Track: the winter and spring that end in that year.
+            season = (year, "xc") if sport == "xc" else (year - 1, None)
+            section, in_summary = None, False
+            continue
+        if in_summary:
             continue
         sec = _event_heading(line)
         if sec is not None:
@@ -263,11 +304,14 @@ def parse(text: str, today: date) -> tuple[list[Race], list[str]]:
         if value is None:
             continue
         venue = (_venue_word(line) or (season[1] if season else None)
+                 or ("xc" if sport == "xc" and event in XC_EVENTS else None)
                  or ("xc" if event in XC_EVENTS and when and 8 <= when.month <= 11 else None)
                  or ("indoor" if when and kind_by_date(when) == "indoor" else "outdoor"))
         if venue == "xc" and event not in XC_EVENTS:
             venue = "outdoor"
-        if when is None and season is None:
+        if when is None and _meet(line, [tm.span(), ev_span]):
+            continue  # undated and wordy: page clutter (videos, links), not a race line
+        if when is None and (season is None or season[1] is None):
             warnings.append(f"Line {n}: no date and no season heading above it, skipped ({line[:60]!r}).")
             continue
         if when is not None and when > today:

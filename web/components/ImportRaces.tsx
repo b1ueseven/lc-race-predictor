@@ -48,8 +48,8 @@ export function ImportRaces({ athleteId, name, onSaved }: { athleteId: number; n
   return (
     <div className="stack" style={{ gap: 10 }}>
       <p className="small muted" style={{ margin: 0 }}>
-        Paste {name}&apos;s results from anywhere: their Athletic.net or MileSplit page (select it all and copy), a results
-        sheet, or your own notes, one race per line. Season headings such as <b>2025 Outdoor</b> and event headings such
+        Paste {name}&apos;s results from anywhere: their whole Athletic.net profile (select the page and copy; every
+        season on it is read, and PB/SB markers are fine), a MileSplit page, a results sheet, or your own notes. Season headings such as <b>2025 Outdoor</b> and event headings such
         as <b>400 Meters</b> are understood, and lines like <b>4/12/2025, 400m, 52.31, League Meet</b> work too. Races
         with no date get one spread through their season. Races already logged aren&apos;t added twice.
       </p>

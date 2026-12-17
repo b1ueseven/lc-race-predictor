@@ -122,3 +122,42 @@ def test_add_season_and_pick_current(coach):
     assert coach.get(f"/athletes/{a['id']}").json()["current_season_id"] == past["id"]  # latest race's season
     assert coach.delete(f"/seasons/{past['id']}").status_code == 409
     assert coach.delete(f"/seasons/{made['id']}").status_code == 200
+
+
+XC_PROFILE = (Path(__file__).parent.parent / "fixtures" / "athletic_athlete_xc_synthetic.txt").read_text()
+
+
+def test_athletic_profile_with_several_seasons():
+    """An Athletic.net athlete profile: "2026  Team" season headings, the sport from the page,
+    PB/SB markers on marks, and summary blocks (Rankings, Training Log, Season Records) ignored."""
+    races, warnings = parse(XC_PROFILE, TODAY)
+    got = [(r.when.isoformat(), r.mark, r.venue) for r in races]
+    assert got == [
+        ("2026-12-05", 929.7, "xc"),  # 15:29.7PB, unattached
+        ("2026-09-12", 996.4, "xc"), ("2026-09-23", 1032.5, "xc"), ("2026-10-31", 909.8, "xc"),
+        ("2026-11-07", 947.9, "xc"),
+        ("2025-09-06", 1087.7, "xc"), ("2025-11-15", 959.6, "xc"),  # 15:59.6 SB
+        ("2024-09-07", 1159.4, "xc"), ("2024-10-16", 1112.4, "xc"),
+    ]
+    assert all(r.event == "5000m" and not r.estimated for r in races)
+    assert races[2].meet == "League #1 North & South @ Example (Varsity)"  # &amp; unescaped
+    assert warnings == []
+
+
+def test_track_profile_year_headings_use_the_date_for_the_season():
+    text = ("Track & Field Bio\n2026  Example High HS\n10th Grade\n400 Meters\n"
+            "3 \t\t52.31PB\tApr 12\tLeague Meet\n1 \t\t53.80\tJan 10\tWinter Opener\n"
+            "60 Meters\n2 \t\t7.41 SB\tDec 13\tHoliday Classic\n")
+    races, _ = parse(text, TODAY)
+    assert [(r.event, r.when.isoformat(), r.venue, r.mark) for r in races] == [
+        ("400m", "2026-04-12", "outdoor", 52.31), ("400m", "2026-01-10", "indoor", 53.80),
+        ("60m", "2025-12-13", "indoor", 7.41)]
+
+
+def test_profile_import_saves_every_season(coach):
+    a = add_athlete(coach, first_name="Jamie", last_name="Placeholder", event_group="Distance")
+    res = coach.post(f"/athletes/{a['id']}/import/commit", json={"text": XC_PROFILE}).json()
+    assert res["created"] == 9
+    seasons = {s["name"]: s["races"] for s in coach.get(f"/athletes/{a['id']}").json()["seasons"]}
+    assert seasons["2026 Cross Country"] == 5 and seasons["2025 Cross Country"] == 2
+    assert seasons["2024 Cross Country"] == 2
