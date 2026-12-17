@@ -170,6 +170,12 @@ results sheet or plain notes (server/coach_api/athlete_import.py).
   Country") set the venue and the year of dates written without one.
   Event headings ("400 Meters", "4x400 Relay Split") set the event; a
   line can also name its own ("4/12/2025, 400m, 52.31, League Meet").
+- A whole Athletic.net athlete profile works: its season headings are
+  "2026  Team Name" (year only), with cross country vs track taken from
+  the page ("Cross Country Bio"). The Rankings, Training Log and Season
+  Records blocks are skipped (they repeat races), as are undated lines
+  with words on them (videos, links). PB/SB/PR and "*" after a mark are
+  dropped, here and in the team season paste.
 - Dates: 2025-04-12, 4/12/2025, 4/12, Apr 12, Apr 12 2025, 12 Apr. A race
   with no date gets one spread through its season (marked estimated).
 - Preview first; the coach can untick races. Nothing is added twice: a
