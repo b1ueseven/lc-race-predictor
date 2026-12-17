@@ -370,3 +370,15 @@ def test_startup_problem_clears_on_retry(monkeypatch):
     monkeypatch.setattr(main, "check_setup", lambda: None)
     c = TestClient(main.app)
     assert c.get("/health").json() == {"ok": True}
+
+
+def test_invite_code_gates_new_teams(client, monkeypatch):
+    from dataclasses import replace
+
+    from coach_api.routers import auth as auth_router
+    monkeypatch.setattr(auth_router, "settings", replace(auth_router.settings, signup_code="track-2027"))
+    assert client.get("/auth/signup-info").json() == {"invite_required": True}
+    body = {"team_name": "X HS", "name": "Coach", "email": "x@example.com", "password": "correct-horse-1"}
+    assert client.post("/auth/signup", json=body).status_code == 403
+    assert client.post("/auth/signup", json=body | {"invite_code": "wrong"}).status_code == 403
+    assert client.post("/auth/signup", json=body | {"invite_code": " track-2027 "}).status_code == 200

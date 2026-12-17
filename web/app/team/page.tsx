@@ -40,7 +40,7 @@ function TeamPage() {
     <div className="stack">
       <h1>Coaches</h1>
       <div className="panel">
-        <table>
+        <div className="table-scroll"><table>
           <thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
           <tbody>
             {coaches.map((c) => (
@@ -48,7 +48,7 @@ function TeamPage() {
                 <td>{isHead && c.id !== me?.coach_id && <button className="link small" onClick={() => remove(c)}>Remove</button>}</td></tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </div>
       {isHead && (
         <form className="panel" onSubmit={add}>

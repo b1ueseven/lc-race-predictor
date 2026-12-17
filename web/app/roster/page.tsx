@@ -100,7 +100,29 @@ function Roster() {
         {rows && rows.length === 0 ? (
           <p className="muted">No athletes yet. Add one, or import your roster from a spreadsheet.</p>
         ) : (
-          <table>
+          <>
+          <ul className="cards show-mobile">
+            {shown.map((r) => (
+              <li key={r.id}>
+                <Link href={`/athletes/${r.id}`} className="card">
+                  <div className="row between" style={{ flexWrap: "nowrap" }}>
+                    <b>{r.name}</b>
+                    {r.summary?.limiter && <span className="badge">{r.summary.limiter}</span>}
+                  </div>
+                  <div className="muted small">
+                    {[sexLabel(r.sex), r.grad_year, r.event_group, !r.active && "inactive"].filter(Boolean).join(" · ")}
+                  </div>
+                  <div className="small" style={{ marginTop: 4, color: "var(--text)" }}>
+                    {keyPredictions(r.summary).map((p) => (
+                      <span key={p.event} style={{ marginRight: 12, whiteSpace: "nowrap" }}>{eventName(p.event)} <b>{fmtTime(p.value)}</b></span>
+                    ))}
+                    {!r.summary && <span className="muted">No marks yet</span>}
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <table className="hide-mobile">
             <thead>
               <tr>
                 <th>Name</th><th></th><th>Grad</th><th>Group</th>
@@ -125,6 +147,7 @@ function Roster() {
               ))}
             </tbody>
           </table>
+          </>
         )}
       </div>
     </div>

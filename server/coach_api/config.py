@@ -5,6 +5,7 @@ DATABASE_URL   SQLAlchemy URL. Default: a local SQLite file. In production
 SECRET_KEY     Signs login tokens in local auth mode. Must be set in production.
 AUTH_MODE      "local" (accounts stored in this database) or "supabase"
                (Supabase Auth issues the tokens; set SUPABASE_JWT_SECRET).
+SIGNUP_CODE    Invite code needed to set up a new team (unset: open sign-up).
 COOKIE_SECURE  "1" in production so the login cookie is only sent over HTTPS
                (the default on Vercel).
 """
@@ -24,6 +25,9 @@ class Settings:
     supabase_jwt_secret: str = field(default_factory=lambda: os.environ.get("SUPABASE_JWT_SECRET", ""))
     cookie_secure: bool = field(default_factory=lambda: os.environ.get(
         "COOKIE_SECURE", "1" if os.environ.get("VERCEL") else "0") == "1")
+    # When set, creating a new team needs this code (head coaches added by a
+    # head coach don't). Unset: anyone can set up a team.
+    signup_code: str = field(default_factory=lambda: os.environ.get("SIGNUP_CODE", "").strip())
     token_hours: int = field(default_factory=lambda: int(os.environ.get("TOKEN_HOURS", "12")))
 
 

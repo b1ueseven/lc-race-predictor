@@ -38,3 +38,9 @@ export function today(): string {
   const off = d.getTimezoneOffset();
   return new Date(d.getTime() - off * 60000).toISOString().slice(0, 10);
 }
+
+// "2026-12-16" -> "12/16/26"
+export function shortDate(iso: string): string {
+  const [y, m, d] = iso.split("-");
+  return `${Number(m)}/${Number(d)}/${y.slice(2)}`;
+}

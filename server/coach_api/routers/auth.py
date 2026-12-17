@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hmac
+
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -34,6 +36,8 @@ def _local_only():
 @router.post("/signup", response_model=Me)
 def signup(body: Signup, response: Response, db: Session = Depends(get_db)):
     _local_only()
+    if settings.signup_code and not hmac.compare_digest(body.invite_code.strip(), settings.signup_code):
+        raise HTTPException(403, "That invite code isn't right. Ask the app owner for one.")
     if db.scalar(select(Coach).where(Coach.email == body.email)):
         raise HTTPException(409, "An account with that email already exists.")
     team = Team(name=body.team_name.strip())
@@ -58,6 +62,11 @@ def login(body: Login, response: Response, db: Session = Depends(get_db)):
         raise HTTPException(403, "You don't have access to a team yet.")
     _set_cookie(response, coach.id)
     return _me(Ctx(coach, m))
+
+
+@router.get("/signup-info")
+def signup_info():
+    return {"invite_required": bool(settings.signup_code)}
 
 
 @router.post("/logout")

@@ -6,7 +6,7 @@ import Shell from "@/components/Shell";
 import { OpportunityPanel, PredictionsPanel } from "@/components/Insights";
 import { RaceForm, WorkoutForm } from "@/components/LogForms";
 import { api, Athlete, History, Meta, Predictions, Season } from "@/lib/api";
-import { eventName, fmtTime, sexLabel } from "@/lib/format";
+import { eventName, fmtTime, sexLabel, shortDate } from "@/lib/format";
 
 type ProfileResp = { athlete: Athlete; seasons: Season[]; current_season_id: number };
 
@@ -79,6 +79,7 @@ function AthletePage() {
       <div className="grid2">
         <div className="stack">
           {preds && <PredictionsPanel data={preds} seasonBests={hist?.season_bests ?? {}} type={type} setType={setType} types={meta.prediction_types} />}
+          {preds && <div className="show-mobile"><OpportunityPanel profile={preds.profile} /></div>}
           <div className="panel">
             <div className="tabs">
               <button className={logTab === "race" ? "active" : ""} onClick={() => setLogTab("race")}>Log a race</button>
@@ -89,7 +90,7 @@ function AthletePage() {
               : <WorkoutForm athleteId={a.id} meta={meta} onSaved={afterChange} />}
           </div>
         </div>
-        <div className="stack">
+        <div className="stack hide-mobile">
           {preds && <OpportunityPanel profile={preds.profile} />}
         </div>
       </div>
@@ -101,56 +102,56 @@ function AthletePage() {
         <div className="tabs" style={{ marginTop: 10 }}>
           <button className={histTab === "races" ? "active" : ""} onClick={() => setHistTab("races")}>Races ({hist?.marks.length ?? 0})</button>
           <button className={histTab === "workouts" ? "active" : ""} onClick={() => setHistTab("workouts")}>Workouts ({hist?.workouts.length ?? 0})</button>
-          <button className={histTab === "accuracy" ? "active" : ""} onClick={() => setHistTab("accuracy")}>Prediction vs result</button>
+          <button className={histTab === "accuracy" ? "active" : ""} onClick={() => setHistTab("accuracy")}><span className="hide-mobile">Prediction vs result</span><span className="show-mobile-inline">Accuracy</span></button>
         </div>
         {hist && histTab === "races" && (
           hist.marks.length === 0 ? <p className="muted">No races this season.</p> : (
-            <table>
-              <thead><tr><th>Date</th><th>Event</th><th className="num">Time</th><th>Meet</th><th></th><th></th></tr></thead>
+            <div className="table-scroll"><table>
+              <thead><tr><th>Date</th><th>Event</th><th className="num">Time</th><th>Meet</th><th className="hide-mobile"></th><th></th></tr></thead>
               <tbody>
                 {hist.marks.map((m) => (
                   <tr key={m.id}>
-                    <td>{m.date}</td>
-                    <td>{m.venue === "xc" ? `${eventName(m.event)} XC` : eventName(m.event)}{m.kind === "relay_split" && " relay split"}{m.venue === "indoor" && " (indoor)"}</td>
-                    <td className="num">{fmtTime(m.mark)}{m.hand_timed && " h"}{m.wind !== null && <span className="muted small"> ({m.wind > 0 ? "+" : ""}{m.wind})</span>}</td>
+                    <td className="nowrap"><span className="hide-mobile">{m.date}</span><span className="show-mobile-inline">{shortDate(m.date)}</span></td>
+                    <td>{m.venue === "xc" ? `${eventName(m.event)} XC` : eventName(m.event)}{m.kind === "relay_split" && " split"}{m.venue === "indoor" && " (indoor)"}</td>
+                    <td className="num nowrap">{fmtTime(m.mark)}{m.hand_timed && " h"}{m.wind !== null && <span className="muted small"> ({m.wind > 0 ? "+" : ""}{m.wind})</span>}</td>
                     <td className="small">{m.meet}</td>
-                    <td className="small muted">{m.source === "manual" ? "" : m.source}</td>
-                    <td><button className="link small" onClick={() => del(`/marks/${m.id}`)}>Delete</button></td>
+                    <td className="small muted hide-mobile">{m.source === "manual" ? "" : m.source}</td>
+                    <td><button className="link small" onClick={() => del(`/marks/${m.id}`)} aria-label="Delete race"><span className="hide-mobile">Delete</span><span className="show-mobile-inline">✕</span></button></td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )
         )}
         {hist && histTab === "workouts" && (
           hist.workouts.length === 0 ? <p className="muted">No workouts logged this season. Logging workouts is optional.</p> : (
-            <table>
+            <div className="table-scroll"><table>
               <thead><tr><th>Date</th><th>Type</th><th>Reps</th><th className="num">Rest</th><th className="num">Fatigue</th><th>Notes</th><th></th></tr></thead>
               <tbody>
                 {hist.workouts.map((w) => (
                   <tr key={w.id}>
-                    <td>{w.date}</td>
+                    <td className="nowrap">{shortDate(w.date)}</td>
                     <td>{w.workout_type}{w.distance_m ? ` · ${w.distance_m}m` : ""}</td>
                     <td className="small">{w.rep_times.map((t) => fmtTime(t)).join(", ")}</td>
                     <td className="num">{w.rest_min ?? ""}</td>
                     <td className="num">{w.fatigue ?? ""}</td>
                     <td className="small">{[w.description, w.notes].filter(Boolean).join(" · ")}</td>
-                    <td><button className="link small" onClick={() => del(`/workouts/${w.id}`)}>Delete</button></td>
+                    <td><button className="link small" onClick={() => del(`/workouts/${w.id}`)} aria-label="Delete workout"><span className="hide-mobile">Delete</span><span className="show-mobile-inline">✕</span></button></td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )
         )}
         {hist && histTab === "accuracy" && (
           hist.timeline.length === 0 ? <p className="muted">After two races in a predicted event, this shows what the app predicted before each race and how the athlete did.</p> : (
             <>
-              <table>
+              <div className="table-scroll"><table>
                 <thead><tr><th>Date</th><th>Event</th><th className="num">Predicted before</th><th className="num">Range</th><th className="num">Result</th><th className="num">Difference</th><th></th></tr></thead>
                 <tbody>
                   {hist.timeline.map((t, i) => (
                     <tr key={i}>
-                      <td>{t.date}</td><td>{eventName(t.event)}</td>
+                      <td className="nowrap">{shortDate(t.date)}</td><td>{eventName(t.event)}</td>
                       <td className="num">{fmtTime(t.predicted)}</td>
                       <td className="num small">{fmtTime(t.range_low)} – {fmtTime(t.range_high)}</td>
                       <td className="num"><b>{fmtTime(t.actual)}</b></td>
@@ -159,7 +160,7 @@ function AthletePage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
               <p className="muted small">Negative difference: faster than predicted. Uses today&apos;s models replayed on the marks logged before each race.</p>
             </>
           )

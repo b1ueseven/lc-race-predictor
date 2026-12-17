@@ -109,10 +109,10 @@ function ImportPage() {
             ))}
           </div>
           <div style={{ overflowX: "auto" }}>
-            <table className="small">
+            <div className="table-scroll"><table className="small">
               <thead><tr>{preview.headers.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
               <tbody>{preview.sample.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
-            </table>
+            </table></div>
           </div>
           <div className="row">
             <button className="secondary" disabled={busy} onClick={() => run(true)}>Check rows</button>
@@ -128,10 +128,10 @@ function ImportPage() {
             {result.created} new, {result.updated} updated, {result.skipped} skipped, {result.error_count} with problems.
           </p>
           {result.errors.length > 0 && (
-            <table className="small">
+            <div className="table-scroll"><table className="small">
               <thead><tr><th>Row</th><th>Problem</th></tr></thead>
               <tbody>{result.errors.map((e) => <tr key={e.row}><td>{e.row}</td><td>{e.message}</td></tr>)}</tbody>
-            </table>
+            </table></div>
           )}
           {!result.dry_run && <p><Link href="/roster">Go to roster</Link></p>}
         </div>
