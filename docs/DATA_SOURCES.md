@@ -30,8 +30,12 @@ tagged `athletic.net_manual` and can be removed with
 `racepred.db.delete_source`. None of it goes into the coach app.
 
 * Raw pages live only in the project's private files
-  (`data/athletic-seasons/raw/`, one `.txt` per team, season and sex, first
-  line `Team: <name> | Season: <year> | Boys` or `Girls`). Never commit them.
+  (`data/athletic-seasons/raw/`), one `.txt` per team and sex, named like
+  `Boys Lake Stevens Event Progress.txt`. A file can hold several seasons,
+  each starting with its `2025 Event Progress` line (or use a first-line
+  label `Team: <name> | Season: <year> | Boys`). Marks ending in `c`
+  (converted) and `h` (hand) are used as history but not scored. Never
+  commit the raw files.
 * Names are replaced by a keyed hash of team + name; the key (`salt.txt`)
   sits beside the raw files, outside the repo. The same kid links across
   seasons; renaming a team between files splits its kids.

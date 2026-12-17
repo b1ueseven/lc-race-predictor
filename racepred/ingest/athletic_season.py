@@ -1,14 +1,18 @@
 """Load other teams' Athletic.net season pages as de-identified model data.
 
 The coach copies a team's "Event Progress" season page by hand (no
-scraping) and saves it as a text file whose first line is a label:
+scraping) and saves it as a text file. Team and sex come from a first-line
+label such as
 
     Team: Mead | Season: 2025 | Boys
 
-followed by the page as copied. Each event block on the page is a header
+or from the file name ("Boys Lake Stevens Event Progress.txt",
+"Mead_2025_Boys.txt"). One file may hold several seasons, each starting
+with its "2025 Event Progress" line. Each event block on the page is a header
 ("100 Meters"), a column line ("Age Gr Athlete PB SB"), then one line per
 athlete followed by that athlete's marks in the event, oldest first.
-Hand times end in "h". The page has no dates or meet names.
+Hand times end in "h"; marks Athletic.net converted (from another timing
+or distance) end in "c". The page has no dates or meet names.
 
 What this loader does with it:
 
@@ -81,13 +85,22 @@ _FIELD_WORDS = ("shot", "discus", "javelin", "hammer", "jump", "vault", "throw",
                 "pentathlon", "heptathlon", "decathlon", "walk")
 
 _LABEL = re.compile(
-    r"team\s*:\s*(?P<team>[^|]+?)\s*\|\s*season\s*:\s*(?P<year>\d{4})\s*\|\s*(?P<sex>boys?|girls?|men|women|mens|womens|m|f)\b",
-    re.I,
+    r"team\s*:\s*(?P<team>[^|]+?)\s*(?:\|\s*season\s*:\s*(?P<year>\d{4})\s*)?\|\s*"
+    r"(?P<sex>boys?|girls?|men|women|mens|womens)\b",
+    re.IGNORECASE,
 )
-_FILE_NAME = re.compile(r"^(?P<team>.+?)[_ ]+(?P<year>20\d\d)[_ ]+(?P<sex>boys?|girls?)$", re.I)
-_MARK = re.compile(r"^\d{1,2}(?::\d{2}){0,2}(?:\.\d{1,3})?\s*[hH]?$")
+# File names: "Mead_2025_Boys", "Boys Lake Stevens Event Progress", "Lake Stevens Girls".
+_FILE_NAMES = (
+    re.compile(r"^(?P<team>.+?)[_ ]+(?P<year>20\d\d)[_ ]+(?P<sex>boys?|girls?)$", re.IGNORECASE),
+    re.compile(r"^(?P<sex>boys?|girls?)[_ ]+(?P<team>.+?)(?:[_ ]+(?P<year>20\d\d))?(?:[_ ]+event[_ ]+progress)?$",
+               re.IGNORECASE),
+    re.compile(r"^(?P<team>.+?)(?:[_ ]+(?P<year>20\d\d))?[_ ]+(?P<sex>boys?|girls?)(?:[_ ]+event[_ ]+progress)?$",
+               re.IGNORECASE),
+)
+_SEASON_HEADER = re.compile(r"^\s*(20\d\d)\s+event progress\s*$", re.IGNORECASE)
+_MARK = re.compile(r"^\d{1,2}(?::\d{2}){0,2}(?:\.\d{1,3})?\s*[hHcC]?$")
 _FIELDISH = re.compile(r"^\d[\d:.\-'\"\s]*m?$")
-_TOKEN = re.compile(r"^(?:\d[\d:.\-'\"]*[hHwWm]?|NT|NH|ND|NM|--|—)$")
+_TOKEN = re.compile(r"^(?:\d[\d:.\-'\"]*[hHcCwWm]?|NT|NH|ND|NM|--|—)$")
 _STATUS = {"DNF", "DNS", "DQ", "NT", "SCR", "FS", "NM"}
 
 
@@ -99,7 +112,8 @@ class LabelError(ValueError):
 class PageAthlete:
     name: str
     grade: int | None
-    marks: list[tuple[float, bool]] = field(default_factory=list)  # (seconds, hand timed)
+    # (seconds, flag): flag "" = as timed, "h" = hand timed, "c" = converted by Athletic.net
+    marks: list[tuple[float, str]] = field(default_factory=list)
 
 
 @dataclass
@@ -130,17 +144,23 @@ def _sex(word: str) -> str:
     return "F" if word.lower().startswith(("g", "w", "f")) else "M"
 
 
-def parse_label(first_line: str, file_stem: str | None = None) -> tuple[str, int, str]:
-    """(team, season year, 'M'/'F') from the label line, else from a file name like Mead_2025_Boys."""
+def parse_label(first_line: str, file_stem: str | None = None) -> tuple[str, int | None, str]:
+    """(team, season year or None, 'M'/'F') from the label line, else from the file name.
+
+    The year may be missing: then each "20XX Event Progress" header in the
+    text gives the season of the part below it.
+    """
     m = _LABEL.search(first_line or "")
     if not m and file_stem:
-        m = _FILE_NAME.match(file_stem.strip())
+        stem = re.sub(r"\s+", " ", file_stem.strip())
+        m = next((x for x in (r.match(stem) for r in _FILE_NAMES) if x), None)
     if not m:
         raise LabelError(
-            "Missing label. Put 'Team: <name> | Season: <year> | Boys' (or Girls) on the first line."
+            "Missing label. Put 'Team: <name> | Season: <year> | Boys' (or Girls) on the first line, "
+            "or name the file like 'Boys Lake Stevens Event Progress'."
         )
     team = re.sub(r"[_]+", " ", m["team"]).strip()
-    return team, int(m["year"]), _sex(m["sex"])
+    return team, int(m["year"]) if m["year"] else None, _sex(m["sex"])
 
 
 # ---- page --------------------------------------------------------------------------
@@ -184,16 +204,46 @@ def _athlete_line(line: str) -> PageAthlete | None:
     return PageAthlete(name=" ".join(body), grade=grade)
 
 
-def parse_page(text: str, file_stem: str | None = None) -> Page:
-    lines = text.replace("\r", "\n").split("\n")
+def parse_file(text: str, file_stem: str | None = None) -> list[Page]:
+    """Every season in one file: split on "20XX Event Progress" headers."""
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     first = next((l for l in lines if l.strip()), "")
     team, year, sex = parse_label(first, file_stem)
     if _LABEL.search(first):
         lines = lines[lines.index(first) + 1:]
+    chunks: list[tuple[int | None, list[str]]] = [(None, [])]
+    for line in lines:
+        m = _SEASON_HEADER.match(line)
+        if m:
+            chunks.append((int(m.group(1)), []))
+        else:
+            chunks[-1][1].append(line)
+    chunks = [c for c in chunks if any(l.strip() for l in c[1])]
+    pages = []
+    for page_year, body in chunks:
+        season = page_year or year
+        if season is None:
+            raise LabelError("No season found: add 'Season: <year>' to the label or keep the "
+                             "'20XX Event Progress' line from the page.")
+        page = _parse_season(body, team, season, sex)
+        if year is not None and page_year is not None and page_year != year:
+            page.warnings.append(f"Label says {year} but the page says {page_year} Event Progress.")
+        page.page_year = page_year
+        pages.append(page)
+    return pages
 
+
+def parse_page(text: str, file_stem: str | None = None) -> Page:
+    """A file holding one season."""
+    pages = parse_file(text, file_stem)
+    if len(pages) != 1:
+        raise LabelError(f"Expected one season, found {len(pages)}.")
+    return pages[0]
+
+
+def _parse_season(lines: list[str], team: str, year: int, sex: str) -> Page:
     sections: list[Section] = []
     warnings: list[str] = []
-    page_year = None
     current: Section | None = None
     athlete: PageAthlete | None = None
     for raw in lines:
@@ -201,10 +251,6 @@ def parse_page(text: str, file_stem: str | None = None) -> Page:
         if not line:
             continue
         low = line.lower()
-        m = re.match(r"^(20\d\d)\s+event progress", low)
-        if m:
-            page_year = int(m.group(1))
-            continue
         if low in ("mens", "womens", "men", "women", "boys", "girls"):
             continue
         if ("athlete" in low or "team members" in low) and ("pb" in low.split() or "sb" in low.split()):
@@ -215,13 +261,13 @@ def parse_page(text: str, file_stem: str | None = None) -> Page:
             if line.upper() in _STATUS:
                 continue
             try:
-                hand = line[-1] in "hH"
-                value = parse_time(line.rstrip("hH").strip())
+                flag = line[-1].lower() if line[-1] in "hHcC" else ""
+                value = parse_time(line.rstrip("hHcC").strip())
             except ValueError:
                 warnings.append(f"{current.header}: couldn't read the mark {line!r}")
                 continue
             if value is not None:
-                athlete.marks.append((value, hand))
+                athlete.marks.append((value, flag))
             continue
         found = _athlete_line(line)
         if found is not None:
@@ -230,13 +276,17 @@ def parse_page(text: str, file_stem: str | None = None) -> Page:
                 athlete = found
                 current.athletes.append(found)
             continue
+        if "\t" in raw.strip("\t\r\n ") and current is not None:
+            # A tabbed row that isn't an athlete line: never let it end the event block.
+            if not current.skip_reason:
+                warnings.append(f"{current.header}: couldn't read a row; skipped it")
+            athlete = None
+            continue
         current, athlete = classify_header(line), None
         sections.append(current)
-    if page_year is not None and page_year != year:
-        warnings.append(f"Label says {year} but the page says {page_year} Event Progress.")
     if not any(s.event and not s.skip_reason for s in sections):
         warnings.append("No running events found on this page.")
-    return Page(team, year, sex, sections, warnings, page_year)
+    return Page(team, year, sex, sections, warnings)
 
 
 # ---- identity ------------------------------------------------------------------
@@ -299,8 +349,12 @@ class Row:
     date: dt.date
     event: str
     mark: float
-    hand: bool
+    flag: str  # "", "h" hand timed, "c" converted
     order: str
+
+    @property
+    def hand(self) -> bool:
+        return self.flag == "h"
 
 
 def page_rows(page: Page, salt: bytes) -> list[Row]:
@@ -311,8 +365,8 @@ def page_rows(page: Page, salt: bytes) -> list[Row]:
             if not a.marks:
                 continue
             key = athlete_key(salt, page.team, a.name)
-            for i, (day, (mark, hand)) in enumerate(zip(estimated_dates(page.year, len(a.marks)), a.marks)):
-                rows.append(Row(key, tkey, page.sex, page.year, a.grade, day, sec.event, mark, hand,
+            for i, (day, (mark, flag)) in enumerate(zip(estimated_dates(page.year, len(a.marks)), a.marks)):
+                rows.append(Row(key, tkey, page.sex, page.year, a.grade, day, sec.event, mark, flag,
                                 f"est {i + 1}/{len(a.marks)}"))
     return rows
 
@@ -322,17 +376,18 @@ def read_raw(raw_dir: Path) -> tuple[list[Page], list[str]]:
     seen = {}
     for path in sorted(raw_dir.glob("*.txt")):
         try:
-            page = parse_page(path.read_text(encoding="utf-8", errors="replace"), path.stem)
+            found = parse_file(path.read_text(encoding="utf-8", errors="replace"), path.stem)
         except LabelError as e:
             problems.append(f"{path.name}: {e}")
             continue
-        ident = (normalise_team(page.team), page.year, page.sex)
-        if ident in seen:
-            problems.append(f"{path.name}: same team/season/sex as {seen[ident]}; skipped")
-            continue
-        seen[ident] = path.name
-        problems += [f"{path.name}: {w}" for w in page.warnings]
-        pages.append(page)
+        for page in found:
+            ident = (normalise_team(page.team), page.year, page.sex)
+            if ident in seen:
+                problems.append(f"{path.name}: {page.year} is already in {seen[ident]}; skipped here")
+                continue
+            seen[ident] = path.name
+            problems += [f"{path.name} {page.year}: {w}" for w in page.warnings]
+            pages.append(page)
     return pages, problems
 
 
@@ -389,7 +444,8 @@ def load(raw_dir: Path, db_path: Path, salt_path: Path | None = None) -> dict:
             "event_date, round, mark, raw_mark, status, timing, grade) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', ?, ?)",
             (SOURCE_ID, f"{r.athlete}:{r.year}:{r.event}:{n}", athlete_ids[r.athlete], team_ids[r.team],
-             meet_ids[(r.team, r.year, r.sex)], r.event, r.date.isoformat(), r.order, r.mark, None,
+             meet_ids[(r.team, r.year, r.sex)], r.event, r.date.isoformat(), r.order, r.mark,
+             f"{r.mark:.2f}{r.flag}",
              "hand" if r.hand else "unknown", str(r.grade) if r.grade else None),
         )
     conn.commit()
@@ -405,13 +461,14 @@ def tally(result: dict) -> str:
     for r in rows:
         seasons_per_kid[r.athlete].add(r.year)
     multi = sum(1 for s in seasons_per_kid.values() if len(s) > 1)
-    ev = Counter(r.event for r in rows if not r.hand)
+    ev = Counter(r.event for r in rows if not r.flag)
     lines = [
         f"{len(pages)} pages, {len(teams)} teams, {len(seasons_per_kid)} athletes "
-        f"({multi} seen in 2+ seasons), {len(rows)} races ({sum(r.hand for r in rows)} hand-timed)",
+        f"({multi} seen in 2+ seasons), {len(rows)} races ({sum(r.flag == 'h' for r in rows)} hand-timed, "
+        f"{sum(r.flag == 'c' for r in rows)} converted)",
         "pages by season: " + ", ".join(f"{y} {'boys' if s == 'M' else 'girls'} {n}"
                                          for (y, s), n in sorted(by_season.items())),
-        "FAT/unknown races by event: " + ", ".join(f"{e} {n}" for e, n in sorted(ev.items())),
+        "races as timed (not hand/converted) by event: " + ", ".join(f"{e} {n}" for e, n in sorted(ev.items())),
         f"grade mismatches across seasons (possible same-name kids): {grade_conflicts(rows)}",
     ]
     skipped = Counter(s.skip_reason for p in pages for s in p.sections if s.skip_reason)

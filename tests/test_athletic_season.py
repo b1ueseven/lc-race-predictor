@@ -12,6 +12,9 @@ FIX = Path(__file__).parent / "fixtures" / "athletic_seasons"
 def test_label_line_and_file_name():
     assert at.parse_label("Team: Mead | Season: 2025 | Girls") == ("Mead", 2025, "F")
     assert at.parse_label("2025 Event Progress", "Mead_2024_Boys") == ("Mead", 2024, "M")
+    assert at.parse_label("2025 Event Progress", "Boys Lake Stevens Event Progress") == ("Lake Stevens", None, "M")
+    assert at.parse_label("x", "Lake Stevens Girls") == ("Lake Stevens", None, "F")
+    assert at.parse_label("Team: Mead | Girls") == ("Mead", None, "F")
     with pytest.raises(at.LabelError):
         at.parse_label("100 Meters", "notes")
 
@@ -24,9 +27,9 @@ def test_parse_page_keeps_running_events_only():
     hundred = {a.name: a for a in used["100m"].athletes}
     assert [m for m, _ in hundred["Alex Sample"].marks] == [11.90, 11.71, 11.52]
     assert hundred["Alex Sample"].grade == 11
-    assert hundred["Jordan DK Testcase"].marks[1] == (11.80, True)
+    assert hundred["Jordan DK Testcase"].marks[1] == (11.80, "h")
     assert [m for m, _ in hundred["Casey Newname"].marks] == [13.10]  # DNF dropped
-    assert used["1600m"].athletes[0].marks[-1] == (280.10, False)
+    assert used["1600m"].athletes[0].marks[-1] == (280.10, "")
     reasons = {s.header: s.skip_reason for s in page.sections if s.skip_reason}
     assert reasons["100 Meters Unified"] == "adaptive division"
     assert reasons["400 Meters Relay Split"] == "relay split"
@@ -73,3 +76,14 @@ def test_load_is_deidentified_tagged_and_rebuildable(tmp_path):
     assert len(seasons) == 1
     assert conn.execute("SELECT count(*) FROM result WHERE timing = 'hand'").fetchone()[0] == 1
     assert at.grade_conflicts(out["rows"]) == 0
+
+
+def test_multi_season_file_splits_on_headers():
+    text = ("2025 Event Progress\n Mens\n100 Meters\nAge\tGr\tAthlete\tPB\tSB\n"
+            "2\t12\tAlex Sample\t11.20\t11.20\n11.40\n12.04c\n"
+            "2024 Event Progress\n100 Meters\nAge\tGr\tAthlete\tPB\tSB\n"
+            "1\t11\tAlex Sample\t11.50\t11.50\n11.50\n")
+    pages = at.parse_file(text, "Boys Example Valley Event Progress")
+    assert [(p.team, p.year, p.sex) for p in pages] == [("Example Valley", 2025, "M"), ("Example Valley", 2024, "M")]
+    a = pages[0].used[0].athletes[0]
+    assert a.grade == 12 and a.marks == [(11.40, ""), (12.04, "c")]

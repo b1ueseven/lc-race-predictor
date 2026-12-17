@@ -1,7 +1,7 @@
 """Test the app's models on high school season pages, and fit an HS correction.
 
 Reads the de-identified database built by racepred.ingest.athletic_season
-and, for every FAT (not hand-timed) 100/200/400/800/1600 race that has an
+and, for every as-timed (not hand-timed or converted) 100/200/400/800/1600 race that has an
 earlier race in the same event that season, compares:
 
 * repeat last race (same season)
@@ -70,7 +70,7 @@ def load(conn):
     rows = conn.execute(
         """
         SELECT a.source_athlete_id AS athlete, t.source_team_id AS team, a.sex, r.event_code,
-               r.event_date, r.mark, r.timing
+               r.event_date, r.mark, r.timing, r.raw_mark
         FROM result r JOIN athlete a USING (athlete_id) JOIN team t ON t.team_id = r.team_id
         WHERE r.source_id = 'athletic.net_manual' AND r.status = 'ok' AND r.mark IS NOT NULL
         ORDER BY a.source_athlete_id, r.event_date
@@ -83,8 +83,10 @@ def load(conn):
         if not lo <= r["mark"] <= hi:
             continue
         info[r["athlete"]] = (r["team"], r["sex"])
-        hist[r["athlete"]].append(MarkIn(dt.date.fromisoformat(r["event_date"]), r["event_code"], r["mark"],
-                                         hand_timed=r["timing"] == "hand"))
+        m = MarkIn(dt.date.fromisoformat(r["event_date"]), r["event_code"], r["mark"],
+                   hand_timed=r["timing"] == "hand")
+        m.converted = (r["raw_mark"] or "").endswith("c")  # Athletic.net converted mark
+        hist[r["athlete"]].append(m)
     return hist, info
 
 
@@ -99,7 +101,7 @@ def build_cases(hist, info) -> list[Case]:
         if sex not in ("M", "F"):
             continue
         for t in marks:
-            if t.event not in EVENTS or t.hand_timed:
+            if t.event not in EVENTS or t.hand_timed or t.converted:
                 continue
             season = t.date.year
             prior = [m for m in marks if m.date < t.date]
@@ -165,7 +167,7 @@ def cross_validate(cases: list[Case]) -> None:
     for event, group in by_event.items():
         teams = sorted({c.team for c in group})
         for team in teams:
-            w = fit([c for c in group if c.team != team])
+            w = fit([c for c in group if c.team != team]) if len(teams) > 1 else None
             for c in group:
                 if c.team == team:
                     c.hs = predict_hs(w, c) if w is not None else None
@@ -194,18 +196,21 @@ def table(cases: list[Case]) -> list[str]:
            "|---|---|---:|---:|---:|---:|---:|---:|---|---|"]
     for event in EVENTS:
         for sex in ("M", "F", "all"):
-            g = [c for c in cases if c.event == event and c.sb is not None and c.app is not None and c.hs is not None
+            g = [c for c in cases if c.event == event and c.sb is not None and c.app is not None
                  and (sex == "all" or c.sex == sex)]
             if not g:
                 continue
             last, best = mae(_err(c, "last") for c in g), mae(_err(c, "sb") for c in g)
-            app, hs = mae(_err(c, "app") for c in g), mae(_err(c, "hs") for c in g)
-            low = min(last, best, app, hs)
+            app = mae(_err(c, "app") for c in g)
+            # HS fit is scored only where a fit on other teams existed; compare like with like.
+            gh = [c for c in g if c.hs is not None]
+            hs = mae(_err(c, "hs") for c in gh) if len(gh) == len(g) else None
+            low = min(x for x in (last, best, app, hs) if x is not None)
+            hs_verdict = "-" if hs is None else "yes" if hs < min(last, best) else "no"
             out.append(
                 f"| {event} | {'boys' if sex == 'M' else 'girls' if sex == 'F' else 'both'} | {len(g)} | "
                 f"{len({c.athlete for c in g})} | {_cell(last, low)} | {_cell(best, low)} | {_cell(app, low)} | "
-                f"{_cell(hs, low)} | {'yes' if app < min(last, best) else 'no'} | "
-                f"{'yes' if hs < min(last, best) else 'no'} |")
+                f"{_cell(hs, low)} | {'yes' if app < min(last, best) else 'no'} | {hs_verdict} |")
     return out
 
 
