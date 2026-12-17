@@ -107,7 +107,7 @@ export function OpportunityPanel({ profile }: { profile: Profile }) {
         </p>
       ) : null}
       <div className="table-scroll"><table>
-        <thead><tr><th>Event</th><th className="num">Best</th><th className="num">Others<br className="show-mobile-inline" /> suggest</th><th className="num">Gap</th><th className="hide-mobile" style={{ width: "30%" }}></th></tr></thead>
+        <thead><tr><th>Event</th><th className="num">Best</th><th className="num" title="Expected from the athlete's other events">Expected</th><th className="num">Gap</th><th className="hide-mobile" style={{ width: "30%" }}></th></tr></thead>
         <tbody>
           {profile.events.map((r) => {
             const pct = (Math.min(Math.abs(r.spreads), max) / max) * 50;
@@ -129,7 +129,8 @@ export function OpportunityPanel({ profile }: { profile: Profile }) {
         </tbody>
       </table></div>
       <p className="muted small" style={{ marginBottom: 0 }}>
-        Positive gap: slower than the athlete&apos;s other events suggest. An event is flagged only when it is at least one typical spread behind.
+        Expected: the time the athlete&apos;s other events point to. Positive gap: slower than expected. An event is flagged
+        only when it is at least one typical spread behind.
       </p>
       {profile.notes.map((n) => <p key={n} className="muted small" style={{ marginBottom: 0 }}>{n}</p>)}
     </div>
