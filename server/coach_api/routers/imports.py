@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from .. import athletic, importer
 from ..db import get_db
 from ..models import Athlete
+from ..seasons import chosen_season, label
 from ..security import Ctx, current
 from ..services import refresh
 
@@ -83,8 +84,15 @@ class SeasonPaste(BaseModel):
 
 
 @router.get("/athletic/seasons")
-def athletic_seasons(ctx: Ctx = Depends(current)):
-    return athletic.season_choices(date.today())
+def athletic_seasons(ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    choices = athletic.season_choices(date.today())
+    for c in choices:
+        c["label"] = label(c["name"])
+    chosen = chosen_season(db, ctx.team_id)
+    if chosen is not None and any(c["name"] == chosen.name for c in choices):
+        for c in choices:
+            c["default"] = c["name"] == chosen.name
+    return choices
 
 
 @router.post("/athletic/preview")

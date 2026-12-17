@@ -5,11 +5,13 @@ from __future__ import annotations
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from racepred.models.baseline_400 import InputError
 
+from .. import athlete_import as AI
 from .. import coach_inputs as C
 from .. import predictions as P
 from ..db import get_db
@@ -18,7 +20,7 @@ from ..models import Athlete, CoachPick, Mark, Mileage, PredictionSnapshot, Seas
 from ..schemas import (
     AthleteIn, AthleteOut, AthletePatch, MarkIn, MarkOut, MileageIn, MileageOut, WorkoutIn, WorkoutOut,
 )
-from ..seasons import season_for
+from ..seasons import chosen_season, label, season_for
 from ..security import Ctx, current
 from .coach import athlete_picks, team_formulas
 from ..services import engine_inputs, get_athlete, predict_athlete, refresh
@@ -42,15 +44,23 @@ def meta():
     }
 
 
-def _default_season(db: Session, team_id: int, athlete_id: int) -> Season:
-    """The season to open on: that of the athlete's latest race, else today's."""
-    latest = db.scalars(select(Mark).where(Mark.athlete_id == athlete_id)
-                        .order_by(Mark.date.desc(), Mark.id.desc()).limit(1)).first()
-    return db.get(Season, latest.season_id) if latest else season_for(db, team_id, date.today())
+def _default_season(db: Session, team_id: int, athlete_id: int | None = None) -> Season:
+    """The season to open on: the one a coach picked as current; if none was picked (automatic),
+    the athlete's latest race's season, else the season today falls in."""
+    chosen = chosen_season(db, team_id)
+    if chosen is not None:
+        return chosen
+    if athlete_id is not None:
+        latest = db.scalars(select(Mark).where(Mark.athlete_id == athlete_id)
+                            .order_by(Mark.date.desc(), Mark.id.desc()).limit(1)).first()
+        if latest is not None:
+            return db.get(Season, latest.season_id)
+    return season_for(db, team_id, C.today_local())
 
 
 def _season(s: Season) -> dict:
-    return {"id": s.id, "name": s.name, "kind": s.kind, "start_date": s.start_date, "end_date": s.end_date}
+    return {"id": s.id, "name": s.name, "label": label(s), "kind": s.kind,
+            "start_date": s.start_date, "end_date": s.end_date}
 
 
 # ---- roster ---------------------------------------------------------------
@@ -64,13 +74,24 @@ def _latest_snapshots(db: Session, athlete_ids: list[int]) -> dict[int, dict]:
 
 
 @router.get("/athletes")
-def list_athletes(include_inactive: bool = False, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+def list_athletes(include_inactive: bool = False, season_id: int | None = None, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
     q = select(Athlete).where(Athlete.team_id == ctx.team_id)
     if not include_inactive:
         q = q.where(Athlete.active.is_(True))
     athletes = db.scalars(q.order_by(Athlete.last_name, Athlete.first_name)).all()
     snaps = _latest_snapshots(db, [a.id for a in athletes])
-    return [{**AthleteOut.model_validate(a).model_dump(), "summary": snaps.get(a.id)} for a in athletes]
+    season = db.get(Season, season_id) if season_id else _default_season(db, ctx.team_id)
+    if season is None or season.team_id != ctx.team_id:
+        raise HTTPException(404, "Season not found")
+    db.commit()
+    bests: dict[int, dict[str, float]] = {}
+    rows = db.scalars(select(Mark).where(Mark.season_id == season.id, Mark.kind == "race")).all()
+    for m in rows:
+        key = f"xc:{m.event}" if m.venue == "xc" else m.event
+        b = bests.setdefault(m.athlete_id, {})
+        b[key] = min(b.get(key, m.mark), m.mark)
+    return [{**AthleteOut.model_validate(a).model_dump(), "summary": snaps.get(a.id),
+             "season_bests": bests.get(a.id, {})} for a in athletes]
 
 
 @router.post("/athletes", response_model=AthleteOut)
@@ -84,16 +105,17 @@ def create_athlete(body: AthleteIn, ctx: Ctx = Depends(current), db: Session = D
 @router.get("/athletes/{athlete_id}")
 def get_profile(athlete_id: int, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
     a = get_athlete(db, ctx.team_id, athlete_id)
-    season_ids = set(db.scalars(select(Mark.season_id).where(Mark.athlete_id == a.id)).all())
-    season_ids |= set(db.scalars(select(Workout.season_id).where(Workout.athlete_id == a.id)).all())
-    current_season = _default_season(db, ctx.team_id, a.id)
+    counts: dict[int, int] = {}
+    for sid in db.scalars(select(Mark.season_id).where(Mark.athlete_id == a.id)).all():
+        counts[sid] = counts.get(sid, 0) + 1
+    current = _default_season(db, ctx.team_id, a.id)
     db.commit()
-    season_ids.add(current_season.id)
-    seasons = db.scalars(select(Season).where(Season.id.in_(season_ids)).order_by(Season.start_date.desc())).all()
+    # Every season the team has (so a newly added one can be picked), with this athlete's race count.
+    seasons = db.scalars(select(Season).where(Season.team_id == ctx.team_id).order_by(Season.start_date.desc())).all()
     return {
         "athlete": AthleteOut.model_validate(a).model_dump(),
-        "seasons": [_season(s) for s in seasons],
-        "current_season_id": current_season.id,
+        "seasons": [{**_season(s), "races": counts.get(s.id, 0)} for s in seasons],
+        "current_season_id": current.id,
     }
 
 
@@ -289,9 +311,34 @@ def set_mileage(athlete_id: int, body: MileageIn, ctx: Ctx = Depends(current), d
     return row
 
 
-@router.get("/seasons")
-def list_seasons(ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
-    season_for(db, ctx.team_id, date.today())
+# ---- one athlete's race history, pasted ---------------------------------------
+
+class HistoryPaste(BaseModel):
+    text: str = Field(max_length=AI.MAX_CHARS)
+    skip_lines: list[int] = []  # lines of the paste the coach unticked in the preview
+
+
+@router.post("/athletes/{athlete_id}/import/preview")
+def import_history_preview(athlete_id: int, body: HistoryPaste, ctx: Ctx = Depends(current),
+                           db: Session = Depends(get_db)):
+    a = get_athlete(db, ctx.team_id, athlete_id)
+    try:
+        p = AI.plan(db, a, body.text, C.today_local())
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from err
+    db.rollback()  # preview only: drop any season rows it created
+    return AI.public(p)
+
+
+@router.post("/athletes/{athlete_id}/import/commit")
+def import_history_commit(athlete_id: int, body: HistoryPaste, ctx: Ctx = Depends(current),
+                          db: Session = Depends(get_db)):
+    a = get_athlete(db, ctx.team_id, athlete_id)
+    try:
+        result = AI.save(db, a, ctx.coach.id, body.text, C.today_local(), set(body.skip_lines))
+    except ValueError as err:
+        db.rollback()
+        raise HTTPException(422, str(err)) from err
+    predictions = refresh(db, a, "import:athlete")
     db.commit()
-    rows = db.scalars(select(Season).where(Season.team_id == ctx.team_id).order_by(Season.start_date.desc())).all()
-    return [_season(s) for s in rows]
+    return {**result, "predictions": predictions}

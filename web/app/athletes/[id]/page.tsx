@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import { OpportunityPanel, PredictionsPanel } from "@/components/Insights";
 import { RaceForm, WorkoutForm } from "@/components/LogForms";
+import { ImportRaces } from "@/components/ImportRaces";
 import { AccuracyTab, CoachPanel } from "@/components/CoachPanel";
 import { api, Athlete, CoachView, History, Meta, Predictions, Season } from "@/lib/api";
 import { eventName, fmtTime, sexLabel, shortDate } from "@/lib/format";
@@ -21,7 +22,7 @@ function AthletePage() {
   const [seasonId, setSeasonId] = useState<number | null>(null);
   const [hist, setHist] = useState<History | null>(null);
   const [coachView, setCoachView] = useState<CoachView | null>(null);
-  const [logTab, setLogTab] = useState<"race" | "workout">("race");
+  const [logTab, setLogTab] = useState<"race" | "workout" | "import">("race");
   const [histTab, setHistTab] = useState<"races" | "workouts" | "accuracy">("races");
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
@@ -73,7 +74,7 @@ function AthletePage() {
         <div className="row">
           <label>Season
             <select value={seasonId ?? ""} onChange={(e) => setSeasonId(Number(e.target.value))}>
-              {info.seasons.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {info.seasons.map((s) => <option key={s.id} value={s.id}>{s.label}{s.races ? ` (${s.races})` : ""}</option>)}
             </select>
           </label>
           <button className="secondary" onClick={() => setEditing(!editing)}>Edit athlete</button>
@@ -90,11 +91,12 @@ function AthletePage() {
           <div className="panel">
             <div className="tabs">
               <button className={logTab === "race" ? "active" : ""} onClick={() => setLogTab("race")}>Log a race</button>
+              <button className={logTab === "import" ? "active" : ""} onClick={() => setLogTab("import")}>Import races</button>
               <button className={logTab === "workout" ? "active" : ""} onClick={() => setLogTab("workout")}>Log a workout (optional)</button>
             </div>
-            {logTab === "race"
-              ? <RaceForm athleteId={a.id} meta={meta} onSaved={afterChange} />
-              : <WorkoutForm athleteId={a.id} meta={meta} onSaved={afterChange} />}
+            {logTab === "race" && <RaceForm athleteId={a.id} meta={meta} onSaved={afterChange} />}
+            {logTab === "import" && <ImportRaces athleteId={a.id} name={a.first_name} onSaved={afterChange} />}
+            {logTab === "workout" && <WorkoutForm athleteId={a.id} meta={meta} onSaved={afterChange} />}
           </div>
         </div>
         <div className="stack hide-mobile">
@@ -104,7 +106,7 @@ function AthletePage() {
 
       <div className="panel">
         <div className="row between">
-          <h2 style={{ margin: 0 }}>{hist?.season.name ?? ""} season{isCurrent ? "" : " (past)"}</h2>
+          <h2 style={{ margin: 0 }}>{hist?.season.label ?? ""}{isCurrent ? "" : <span className="muted"> (not the current season)</span>}</h2>
         </div>
         <div className="tabs" style={{ marginTop: 10 }}>
           <button className={histTab === "races" ? "active" : ""} onClick={() => setHistTab("races")}>Races ({hist?.marks.length ?? 0})</button>
