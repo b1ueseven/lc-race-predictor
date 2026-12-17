@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import importer
+from .. import athletic, importer
 from ..db import get_db
 from ..models import Athlete
 from ..security import Ctx, current
@@ -66,4 +68,46 @@ async def commit(kind: str = Form(...), file: UploadFile = File(...), mapping: s
             if a and a.team_id == ctx.team_id:
                 refresh(db, a, f"import:{kind}")
         db.commit()
+    return result
+
+
+# ---- Athletic.net season page, pasted ---------------------------------------
+
+class SeasonPaste(BaseModel):
+    text: str = Field(max_length=athletic.MAX_CHARS)
+    kind: str
+    year: int
+    sex: str
+    # Pasted name -> athlete id, "new" (add to roster) or "skip". Only needed for names that didn't match.
+    choices: dict[str, int | str] = {}
+
+
+@router.get("/athletic/seasons")
+def athletic_seasons(ctx: Ctx = Depends(current)):
+    return athletic.season_choices(date.today())
+
+
+@router.post("/athletic/preview")
+def athletic_preview(body: SeasonPaste, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    try:
+        p = athletic.plan(db, ctx.team_id, body.text, body.kind, body.year, body.sex, date.today())
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from err
+    return {k: v for k, v in p.items() if not k.startswith("_")}
+
+
+@router.post("/athletic/commit")
+def athletic_commit(body: SeasonPaste, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    try:
+        result = athletic.save(db, ctx.team_id, ctx.coach.id, body.text, body.kind, body.year, body.sex,
+                               body.choices, date.today())
+    except ValueError as err:
+        db.rollback()
+        raise HTTPException(422, str(err)) from err
+    db.flush()
+    for athlete_id in result["athletes_changed"]:
+        a = db.get(Athlete, athlete_id)
+        if a and a.team_id == ctx.team_id:
+            refresh(db, a, "import:athletic")
+    db.commit()
     return result
