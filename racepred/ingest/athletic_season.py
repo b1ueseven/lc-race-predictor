@@ -66,7 +66,7 @@ SOURCE = {
     "commercial_use": "unconfirmed",
     "url": "https://www.athletic.net",
     "notes": (
-        "High school outdoor track, Washington. Copied by hand by the coach; no scraping. "
+        "High school outdoor track (mostly Washington). Copied by hand by the coach; no scraping. "
         "Athletes are keyed hashes of team + name (no names stored). Dates are estimated "
         "from race order within each event (round column holds 'est k/n'). Remove with "
         "delete_source if Athletic.net does not allow this use."
@@ -457,7 +457,7 @@ def load(raw_dir: Path, db_path: Path, salt_path: Path | None = None) -> dict:
         if r.team not in team_ids:
             team_ids[r.team] = conn.execute(
                 "INSERT INTO team (source_id, source_team_id, name, level, state) "
-                "VALUES (?, ?, ?, 'high_school', 'WA')", (SOURCE_ID, r.team, f"team {r.team}")).lastrowid
+                "VALUES (?, ?, ?, 'high_school', NULL)", (SOURCE_ID, r.team, f"team {r.team}")).lastrowid
         if r.athlete not in athlete_ids:
             athlete_ids[r.athlete] = conn.execute(
                 "INSERT INTO athlete (source_id, source_athlete_id, sex) VALUES (?, ?, ?)",
@@ -466,7 +466,7 @@ def load(raw_dir: Path, db_path: Path, salt_path: Path | None = None) -> dict:
         if mkey not in meet_ids:
             meet_ids[mkey] = conn.execute(
                 "INSERT INTO meet (source_id, source_meet_id, name, start_date, end_date, venue_type, state) "
-                "VALUES (?, ?, ?, ?, ?, 'outdoor', 'WA')",
+                "VALUES (?, ?, ?, ?, ?, 'outdoor', NULL)",
                 (SOURCE_ID, f"{r.team}:{r.year}:{r.sex}", f"season {r.year} (dates estimated)",
                  f"{r.year}-03-15", f"{r.year}-05-31")).lastrowid
         ensure_event(conn, r.event)
