@@ -121,8 +121,9 @@ def parse_grid_season(lines: list[str], team: str, year: int, sex: str) -> GridP
             head, tail = cols[:k], cols[k + 1:]
             while head and not head[-1].strip():
                 head.pop()
-            # The cell at the wrap appears at the end of one line and the start of the next.
-            if meets and len(head) + len(tail) > len(meets) and tail and head and tail[0].strip() == head[-1].strip():
+            # The cell at the wrap spills onto the next line: either repeated, or holding a
+            # second mark from the same meet. Either way it is one column; keep the first mark.
+            if meets and head and tail and len(head) + len(tail) == len(meets) + 1:
                 tail = tail[1:]
             cols = head + tail
         r = GridRunner(name, g)
