@@ -39,6 +39,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 from datetime import date, timedelta
 
 from sqlalchemy import delete, select
@@ -236,8 +237,55 @@ class NameMatcher:
                 return None, found
         return None, []
 
+    def likely(self, name: str, limit: int = 3) -> list[Athlete]:
+        """Close but not certain matches (a typo, a dropped letter, first initial and last name), best first.
+
+        These are only suggestions: the coach confirms them before anything is saved.
+        """
+        p = _tokens(name)
+        if not p:
+            return []
+        scored = []
+        for a, r in self.athletes:
+            if not r:
+                continue
+            score = SequenceMatcher(None, " ".join(p), " ".join(r)).ratio()
+            if len(p) >= 2 and len(r) >= 2:
+                last = SequenceMatcher(None, p[-1], r[-1]).ratio()
+                if r[-1] == p[-1] and r[0][0] == p[0][0]:
+                    score = max(score, 0.9)  # same last name, same first initial
+                elif _same_first(r[0], p[0]) and last >= 0.8:
+                    score = max(score, 0.85)  # same first name, last name off by a letter or two
+            if score >= 0.82:
+                scored.append((score, a))
+        scored.sort(key=lambda t: -t[0])
+        return [a for _, a in scored[:limit]]
+
 
 # ---- seasons and dates -------------------------------------------------------
+
+_TITLE = re.compile(r"\b((?:19|20)\d\d)\s+(outdoor|indoor|cross country|xc)?\s*event progress", re.I)
+
+
+def looks_like_season_page(text: str) -> bool:
+    """True for a pasted or saved Athletic.net season page (rather than a spreadsheet)."""
+    head = text[:5000].lower()
+    return bool(_TITLE.search(head)) or bool(re.search(r"age\s+gr\s+athlete\s+pb\s+sb", head))
+
+
+def detect_season(text: str) -> tuple[str, int] | None:
+    """The season named in the page title, as (kind, school year it starts in).
+
+    Athletic.net names track seasons by their spring year ("2026 Outdoor" is
+    spring 2026, "2026 Indoor" winter 2025-26) and cross country by its fall year.
+    """
+    m = _TITLE.search(text[:5000])
+    if not m:
+        return None
+    y = int(m.group(1))
+    word = (m.group(2) or "outdoor").lower()
+    kind = "xc" if word in ("xc", "cross country") else word
+    return kind, (y if kind == "xc" else y - 1)
 
 def season_choices(today: date) -> list[dict]:
     """Recent seasons, newest first; the first one that has started is the default."""
@@ -292,17 +340,28 @@ def plan(db: Session, team_id: int, text: str, kind: str, year: int, sex: str, t
         raise ValueError("Choose boys or girls.")
     start, end = meet_window(year, kind, today)
     page = parse_page(text)
-    roster = db.scalars(select(Athlete).where(Athlete.team_id == team_id, Athlete.sex == sex)).all()
-    matcher = NameMatcher(list(roster))
+    everyone = list(db.scalars(select(Athlete).where(Athlete.team_id == team_id)).all())
+    matcher = NameMatcher([a for a in everyone if a.sex == sex])
+    others = NameMatcher([a for a in everyone if a.sex != sex])
+    any_sex = NameMatcher(everyone)
     people: dict[str, dict] = {}
     for sec in page.used:
         for pa in sec.athletes:
             p = people.get(pa.name)
             if p is None:
                 a, candidates = matcher.match(pa.name)
+                other_sex = False
+                if a is None and not candidates:
+                    # On the roster but under the other sex (a roster typo is likelier than a new athlete).
+                    a, candidates = others.match(pa.name)
+                    other_sex = a is not None
+                status = "matched" if a else "ambiguous" if candidates else "new"
+                if status == "new":
+                    candidates = any_sex.likely(pa.name)
+                    status = "likely" if candidates else "new"
                 p = people[pa.name] = {
                     "name": pa.name, "grade": pa.grade, "grad_year": _grad_year(pa.grade, year),
-                    "status": "matched" if a else "ambiguous" if candidates else "new",
+                    "status": status, "other_sex": other_sex,
                     "athlete_id": a.id if a else None, "athlete_name": a.name if a else None,
                     "candidates": [{"id": c.id, "name": c.name} for c in candidates],
                     "events": [], "marks": 0}
@@ -310,8 +369,17 @@ def plan(db: Session, team_id: int, text: str, kind: str, year: int, sex: str, t
             p["marks"] += len(pa.marks)
             if p["grade"] is None and pa.grade:
                 p["grade"], p["grad_year"] = pa.grade, _grad_year(pa.grade, year)
+    warnings = list(page.warnings)
+    page_season = detect_season(text)
+    if page_season and page_season != (kind, year):
+        warnings.insert(0, f"The page says {season_bounds(page_season[1], page_season[0])[0]}, "
+                           f"but {season_bounds(year, kind)[0]} is chosen.")
+    counts = {k: sum(1 for p in people.values() if p["status"] == k) for k in ("matched", "likely", "ambiguous", "new")}
     return {
         "season": season_bounds(year, kind)[0],
+        "page_season": ({"kind": page_season[0], "year": page_season[1],
+                         "name": season_bounds(page_season[1], page_season[0])[0]} if page_season else None),
+        "counts": counts,
         "date_range": [start.isoformat(), end.isoformat()],
         "events": [{"header": s.header, "event": _label(s), "athletes": len(s.athletes),
                     "marks": sum(len(a.marks) for a in s.athletes)} for s in page.used],
@@ -320,7 +388,7 @@ def plan(db: Session, team_id: int, text: str, kind: str, year: int, sex: str, t
                     if s.skip_reason and s.skip_reason != "not a running event"],
         "athletes": sorted(people.values(), key=lambda p: (p["status"] == "matched", p["name"])),
         "mark_count": sum(len(a.marks) for s in page.used for a in s.athletes),
-        "warnings": page.warnings[:100],
+        "warnings": warnings[:100],
         "_page": page, "_window": (start, end),
     }
 

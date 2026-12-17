@@ -4,15 +4,16 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import { api } from "@/lib/api";
+import { detectSeason, PASTE_KEY } from "@/lib/athletic";
 
 type SeasonChoice = { kind: string; year: number; name: string; default?: boolean };
 type Person = {
-  name: string; grade: number | null; grad_year: number | null; status: "matched" | "ambiguous" | "new";
+  name: string; grade: number | null; grad_year: number | null; status: "matched" | "likely" | "ambiguous" | "new"; other_sex: boolean;
   athlete_id: number | null; athlete_name: string | null; candidates: { id: number; name: string }[];
   events: string[]; marks: number;
 };
 type Preview = {
-  season: string; date_range: [string, string]; mark_count: number; warnings: string[];
+  season: string; counts: Record<string, number>; date_range: [string, string]; mark_count: number; warnings: string[];
   events: { header: string; event: string; athletes: number; marks: number }[];
   skipped: { header: string; reason: string }[]; athletes: Person[];
 };
@@ -22,6 +23,7 @@ type Result = { season: string; created: number; replaced: number; already_enter
 function AthleticImport() {
   const [seasons, setSeasons] = useState<SeasonChoice[]>([]);
   const [season, setSeason] = useState("");
+  const [autoSeason, setAutoSeason] = useState(true);
   const [sex, setSex] = useState("M");
   const [text, setText] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -31,12 +33,24 @@ function AthleticImport() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    // A season page uploaded on the main Import screen arrives here.
+    const handed = sessionStorage.getItem(PASTE_KEY);
+    if (handed) { sessionStorage.removeItem(PASTE_KEY); setText(handed); }
     api<SeasonChoice[]>("/imports/athletic/seasons").then((s) => {
       setSeasons(s);
       const d = s.find((x) => x.default) ?? s[0];
-      if (d) setSeason(`${d.kind}:${d.year}`);
+      if (d) setSeason((cur) => cur || `${d.kind}:${d.year}`);
     }).catch((err) => setError((err as Error).message));
   }, []);
+
+  // Until the coach picks a season, follow the one named in the page title ("2026 Outdoor Event Progress").
+  useEffect(() => {
+    if (!autoSeason) return;
+    const fromPage = detectSeason(text);
+    if (fromPage && seasons.some((x) => `${x.kind}:${x.year}` === fromPage)) setSeason(fromPage);
+  }, [text, seasons, autoSeason]);
+
+  function applyText(t: string) { setText(t); reset(); }
 
   function body(extra: object = {}) {
     const [kind, year] = season.split(":");
@@ -51,7 +65,7 @@ function AthleticImport() {
       const p = await api<Preview>("/imports/athletic/preview", { method: "POST", json: body() });
       setPreview(p);
       setChoices(Object.fromEntries(p.athletes.filter((a) => a.status !== "matched")
-        .map((a) => [a.name, a.status === "new" ? "new" : ""])));
+        .map((a) => [a.name, a.status === "new" ? "new" : a.status === "likely" ? String(a.candidates[0].id) : ""])));
     } catch (err) { setError((err as Error).message); setPreview(null); } finally { setBusy(false); }
   }
 
@@ -73,16 +87,16 @@ function AthleticImport() {
         <h1>Paste a season from Athletic.net</h1>
         <p className="muted small" style={{ margin: 0 }}>
           On Athletic.net, open your team&apos;s season results for boys or girls, select the whole page, copy it and
-          paste it below. Each athlete&apos;s races stay in order, but the page has no meet dates, so dates are spread
+          paste it below, or choose a .txt file you saved it in. Each athlete&apos;s races stay in order, but the page has no meet dates, so dates are spread
           through the season and marked as estimated. Pasting the same season again replaces what the last paste
-          saved, so nothing is counted twice. Field events, relays (other than relay splits) and Unified or
-          Ambulatory races are skipped.
+          saved, so nothing is counted twice. Field events, relays (other than relay splits) and Unified,
+          Ambulatory or Wheelchair races are skipped.
         </p>
       </div>
       <div className="panel stack" style={{ gap: 12 }}>
         <div className="row">
           <label>Season
-            <select value={season} onChange={(e) => { setSeason(e.target.value); reset(); }}>
+            <select value={season} onChange={(e) => { setSeason(e.target.value); setAutoSeason(false); reset(); }}>
               {seasons.map((s) => <option key={`${s.kind}:${s.year}`} value={`${s.kind}:${s.year}`}>{s.name}</option>)}
             </select>
           </label>
@@ -90,7 +104,14 @@ function AthleticImport() {
           <label className="check"><input type="radio" name="sex" checked={sex === "F"} onChange={() => { setSex("F"); reset(); }} />Girls</label>
         </div>
         <textarea rows={10} value={text} placeholder={"100 Meters\nAge\tGr\tAthlete\tPB\tSB\n..."}
-          onChange={(e) => { setText(e.target.value); reset(); }} style={{ width: "100%", fontFamily: "monospace" }} />
+          onChange={(e) => applyText(e.target.value)} style={{ width: "100%", fontFamily: "monospace" }} />
+        <div className="row">
+          <span className="muted small">Or from a file:</span>
+          <input type="file" accept=".txt,.csv,text/plain" onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (f) applyText(await f.text());
+          }} />
+        </div>
         <div className="row">
           <button disabled={!text.trim() || !season || busy} onClick={check}>Check paste</button>
         </div>
@@ -100,6 +121,12 @@ function AthleticImport() {
       {preview && (
         <div className="panel stack" style={{ gap: 12 }}>
           <h2 style={{ margin: 0 }}>{preview.season}: {preview.mark_count} races found</h2>
+          <p style={{ margin: 0 }}>
+            {preview.athletes.length} athletes: {preview.counts.matched} matched to your roster
+            {preview.counts.likely > 0 && `, ${preview.counts.likely} likely ${preview.counts.likely === 1 ? "match" : "matches"} to confirm`}
+            {preview.counts.ambiguous > 0 && `, ${preview.counts.ambiguous} to choose`}
+            {preview.counts.new > 0 && `, ${preview.counts.new} not on your roster yet (they'll be added)`}.
+          </p>
           <p className="muted small" style={{ margin: 0 }}>
             Dates will be estimated between {preview.date_range[0]} and {preview.date_range[1]}.
             Events: {preview.events.map((e) => `${e.event} (${e.marks})`).join(", ") || "none"}.
@@ -109,7 +136,7 @@ function AthleticImport() {
 
           {toChoose.length > 0 && (
             <>
-              <h3 style={{ margin: 0 }}>Not matched to your roster ({toChoose.length})</h3>
+              <h3 style={{ margin: 0 }}>Check these names ({toChoose.length})</h3>
               <table className="small">
                 <thead><tr><th>On Athletic.net</th><th>Grade</th><th>Events</th><th>Save as</th></tr></thead>
                 <tbody>{toChoose.map((a) => (
@@ -118,6 +145,7 @@ function AthleticImport() {
                     <td>
                       <select value={choices[a.name] ?? ""} onChange={(e) => setChoices({ ...choices, [a.name]: e.target.value })}>
                         {a.status === "ambiguous" && <option value="">Choose…</option>}
+                        {a.status === "likely" && <option disabled>Likely the same athlete:</option>}
                         {a.candidates.map((c) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
                         <option value="new">Add to roster{a.grad_year ? ` (class of ${a.grad_year})` : ""}</option>
                         <option value="skip">Skip</option>
@@ -134,7 +162,9 @@ function AthleticImport() {
             <table className="small">
               <thead><tr><th>On Athletic.net</th><th>Roster</th><th>Races</th></tr></thead>
               <tbody>{matched.map((a) => (
-                <tr key={a.name}><td>{a.name}</td><td>{a.athlete_name}</td><td>{a.marks}</td></tr>
+                <tr key={a.name}><td>{a.name}</td>
+                  <td>{a.athlete_name}{a.other_sex && <span className="muted"> (listed under the other team on your roster)</span>}</td>
+                  <td>{a.marks}</td></tr>
               ))}</tbody>
             </table>
           </details>

@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Shell from "@/components/Shell";
 import { api } from "@/lib/api";
+import { looksLikeSeasonPage, PASTE_KEY } from "@/lib/athletic";
 
 type Preview = {
   sheets: string[]; sheet: string | null; headers: string[]; row_count: number;
@@ -29,6 +31,7 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 function ImportPage() {
+  const router = useRouter();
   const [kind, setKind] = useState("roster");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -50,6 +53,15 @@ function ImportPage() {
     if (!file) return;
     setBusy(true); setError(""); setResult(null);
     try {
+      // An Athletic.net season page saved as text: hand it to the season import, which reads that layout.
+      if (/\.(txt|csv)$/i.test(file.name)) {
+        const text = await file.text();
+        if (looksLikeSeasonPage(text)) {
+          sessionStorage.setItem(PASTE_KEY, text);
+          router.push("/import/athletic");
+          return;
+        }
+      }
       const p = await api<Preview>("/imports/preview", { method: "POST", body: form({}, sheet) });
       setPreview(p);
       setMapping(p.suggested);
@@ -70,7 +82,13 @@ function ImportPage() {
       <div>
         <h1>Import from a spreadsheet</h1>
         <p className="muted small" style={{ margin: 0 }}>CSV or Excel (.xlsx). You&apos;ll match columns and check the rows before anything is saved.</p>
-        <p className="small" style={{ margin: "4px 0 0" }}>Results on Athletic.net? <Link href="/import/athletic">Paste a season page instead</Link>.</p>
+      </div>
+      <div className="panel row between" style={{ gap: 12 }}>
+        <div>
+          <strong>Results from Athletic.net?</strong>
+          <p className="muted small" style={{ margin: 0 }}>Copy your team&apos;s season page (or save it as a .txt file) and import it in one step.</p>
+        </div>
+        <Link href="/import/athletic"><button>Import an Athletic.net season</button></Link>
       </div>
       <div className="panel stack" style={{ gap: 12 }}>
         <div className="row">

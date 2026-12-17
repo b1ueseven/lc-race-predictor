@@ -129,3 +129,42 @@ def test_other_teams_athletes_cannot_be_chosen(client):
     r = client.post("/imports/athletic/commit", json={"text": PAGE, **SEASON,
                                                      "choices": {"Jordan DK Testcase": theirs["id"]}})
     assert r.status_code == 422
+
+
+def test_season_title_is_detected():
+    from coach_api.athletic import detect_season, looks_like_season_page
+    assert detect_season(PAGE) == ("outdoor", 2024)  # "2025 Event Progress" = spring 2025
+    assert detect_season("2026 Outdoor Event Progress\n") == ("outdoor", 2025)
+    assert detect_season("2026 Indoor Event Progress\n") == ("indoor", 2025)
+    assert detect_season("2025 Cross Country Event Progress\n") == ("xc", 2025)
+    assert detect_season("100 Meters\n") is None
+    assert looks_like_season_page(PAGE) and not looks_like_season_page("Name,Date,Event,Time\n")
+
+
+def test_likely_matches_are_suggested_not_assumed():
+    m = NameMatcher([_athlete("Jacob", "Gerring"), _athlete("Elijah", "Nelsen"), _athlete("Jackson", "Oletzke")])
+    assert m.match("Jacob Gering") == (None, [])
+    assert [a.last_name for a in m.likely("Jacob Gering")] == ["Gerring"]
+    assert [a.last_name for a in m.likely("Elijah Nelson")] == ["Nelsen"]
+    assert [a.first_name for a in m.likely("J Oletzke")] == ["Jackson"]
+    assert m.likely("Totally Different") == []
+
+
+def test_preview_flags_likely_matches_other_sex_and_season(coach):
+    add_athlete(coach, first_name="Alex", last_name="Sampel")  # typo on the roster
+    add_athlete(coach, first_name="Riley", last_name="Placeholder", sex="Girls")  # roster has the wrong sex
+    pv = coach.post("/imports/athletic/preview", json={"text": PAGE, "kind": "outdoor", "year": 2023, "sex": "M"}).json()
+    people = {p["name"]: p for p in pv["athletes"]}
+    assert people["Alex Sample"]["status"] == "likely"
+    assert people["Alex Sample"]["candidates"][0]["name"] == "Alex Sampel"
+    assert people["Riley Placeholder III"]["status"] == "matched" and people["Riley Placeholder III"]["other_sex"]
+    assert pv["page_season"]["name"] == "2025 Outdoor"
+    assert "The page says 2025 Outdoor" in pv["warnings"][0]
+    # A likely match needs the coach's confirmation.
+    r = coach.post("/imports/athletic/commit", json={"text": PAGE, **SEASON})
+    assert r.status_code == 422 and "Alex Sample" in r.json()["detail"]
+
+
+def test_spreadsheet_upload_points_season_pages_to_the_paste_import(coach):
+    r = coach.post("/imports/preview", data={"kind": "results"}, files={"file": ("boys.txt", PAGE.encode())})
+    assert r.status_code == 422 and "Athletic.net season page" in r.json()["detail"]
