@@ -20,3 +20,25 @@
   hundred sprint results.
 * Relay splits are rare (88 legs in total). Leg 4 is derived as team time
   minus legs 1-3.
+
+## Athletic.net team season pages (copied by hand)
+
+Other high school teams' outdoor "Event Progress" pages, copied by the coach
+(no scraping), used only to train and test the models. Commercial use is
+**unconfirmed** (Athletic.net licence request pending), so every row is
+tagged `athletic.net_manual` and can be removed with
+`racepred.db.delete_source`. None of it goes into the coach app.
+
+* Raw pages live only in the project's private files
+  (`data/athletic-seasons/raw/`, one `.txt` per team, season and sex, first
+  line `Team: <name> | Season: <year> | Boys` or `Girls`). Never commit them.
+* Names are replaced by a keyed hash of team + name; the key (`salt.txt`)
+  sits beside the raw files, outside the repo. The same kid links across
+  seasons; renaming a team between files splits its kids.
+* Dates are estimated from race order inside each event.
+* Load into its own database, then test:
+
+```
+python -m racepred.ingest.athletic_season --raw <project files>/data/athletic-seasons/raw --db data/hs_athletic.db
+python -m racepred.validation.hs_seasons --db data/hs_athletic.db --out reports/hs_seasons_v1.md
+```

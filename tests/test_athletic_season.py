@@ -1,0 +1,75 @@
+import shutil
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from racepred.ingest import athletic_season as at
+
+FIX = Path(__file__).parent / "fixtures" / "athletic_seasons"
+
+
+def test_label_line_and_file_name():
+    assert at.parse_label("Team: Mead | Season: 2025 | Girls") == ("Mead", 2025, "F")
+    assert at.parse_label("2025 Event Progress", "Mead_2024_Boys") == ("Mead", 2024, "M")
+    with pytest.raises(at.LabelError):
+        at.parse_label("100 Meters", "notes")
+
+
+def test_parse_page_keeps_running_events_only():
+    page = at.parse_page((FIX / "a.txt").read_text())
+    assert (page.team, page.year, page.sex) == ("Example Valley HS", 2025, "M")
+    used = {s.event: s for s in page.used}
+    assert set(used) == {"100m", "200m", "1600m"}
+    hundred = {a.name: a for a in used["100m"].athletes}
+    assert [m for m, _ in hundred["Alex Sample"].marks] == [11.90, 11.71, 11.52]
+    assert hundred["Alex Sample"].grade == 11
+    assert hundred["Jordan DK Testcase"].marks[1] == (11.80, True)
+    assert [m for m, _ in hundred["Casey Newname"].marks] == [13.10]  # DNF dropped
+    assert used["1600m"].athletes[0].marks[-1] == (280.10, False)
+    reasons = {s.header: s.skip_reason for s in page.sections if s.skip_reason}
+    assert reasons["100 Meters Unified"] == "adaptive division"
+    assert reasons["400 Meters Relay Split"] == "relay split"
+    assert reasons["4x100 Relay"] == "relay team"
+    assert reasons["Shot Put - 12lb"] == "field event"
+    assert not page.warnings
+
+
+def test_dates_keep_order_inside_season():
+    days = at.estimated_dates(2025, 3)
+    assert days == sorted(days) and days[0].month == 3 and days[-1].month == 5
+
+
+def test_names_normalise_and_hash_links_across_seasons():
+    salt = b"x" * 32
+    assert at.normalise_name("Alex  Sample Jr.") == at.normalise_name("alex sample")
+    assert at.normalise_team("Example Valley HS") == at.normalise_team("Example Valley")
+    k1 = at.athlete_key(salt, "Example Valley HS", "Alex Sample")
+    assert k1 == at.athlete_key(salt, "Example Valley", "Alex  Sample Jr.")
+    assert k1 != at.athlete_key(b"y" * 32, "Example Valley", "Alex Sample")
+    assert "alex" not in k1
+
+
+def test_load_is_deidentified_tagged_and_rebuildable(tmp_path):
+    raw = tmp_path / "raw"
+    shutil.copytree(FIX, raw)
+    db = tmp_path / "hs.db"
+    out = at.load(raw, db)
+    assert (tmp_path / "salt.txt").exists()
+    out = at.load(raw, db)  # second run replaces, never doubles
+    conn = sqlite3.connect(db)
+    n = conn.execute("SELECT count(*) FROM result").fetchone()[0]
+    assert n == len(out["rows"]) == 3 + 2 + 1 + 2 + 2 + 2 + 2
+    assert conn.execute("SELECT commercial_use FROM data_source").fetchone()[0] == "unconfirmed"
+    assert conn.execute("SELECT count(DISTINCT source_id) FROM result").fetchone()[0] == 1
+    dump = "\n".join(conn.iterdump()).lower()
+    for name in ("sample", "testcase", "newname", "mock", "example valley"):
+        assert name not in dump
+    # Alex is one athlete across both seasons, 2026 races dated after 2025
+    seasons = conn.execute(
+        "SELECT a.athlete_id, count(DISTINCT substr(r.event_date,1,4)) FROM result r "
+        "JOIN athlete a USING (athlete_id) GROUP BY a.athlete_id HAVING count(DISTINCT substr(r.event_date,1,4)) > 1"
+    ).fetchall()
+    assert len(seasons) == 1
+    assert conn.execute("SELECT count(*) FROM result WHERE timing = 'hand'").fetchone()[0] == 1
+    assert at.grade_conflicts(out["rows"]) == 0

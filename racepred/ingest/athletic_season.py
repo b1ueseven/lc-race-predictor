@@ -1,0 +1,435 @@
+"""Load other teams' Athletic.net season pages as de-identified model data.
+
+The coach copies a team's "Event Progress" season page by hand (no
+scraping) and saves it as a text file whose first line is a label:
+
+    Team: Mead | Season: 2025 | Boys
+
+followed by the page as copied. Each event block on the page is a header
+("100 Meters"), a column line ("Age Gr Athlete PB SB"), then one line per
+athlete followed by that athlete's marks in the event, oldest first.
+Hand times end in "h". The page has no dates or meet names.
+
+What this loader does with it:
+
+* Names never reach the database. Each athlete becomes a keyed hash of
+  team + normalised name (HMAC-SHA256 with a secret salt kept beside the
+  raw files, outside the repo), so the same kid links across seasons and
+  the code can't be reversed by hashing a list of names.
+* Marks get estimated dates: an athlete's marks in one event are spread
+  evenly across the outdoor meet weeks (Mar 15 - May 31) in page order.
+  Order inside an event is right; order between events is approximate.
+  Marks from earlier seasons are always earlier.
+* Rows are tagged source 'athletic.net_manual' with
+  commercial_use='unconfirmed', so the whole source can be dropped with
+  racepred.db.delete_source if the licence answer is no.
+* Relay splits (flying starts), relay teams, field events and adaptive
+  divisions (Unified, Ambulatory, ...) are skipped.
+* This is model training data only. It never touches the coach app.
+
+Usage:
+    python -m racepred.ingest.athletic_season --raw /mnt/project-files/data/athletic-seasons/raw \
+        --db data/hs_athletic.db
+
+Use its own database file (not the NRCD one), so NRCD fits stay NRCD-only.
+
+Each run rebuilds the whole source from the raw folder, so re-saving a
+page and running again never double counts.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import hmac
+import re
+import secrets
+import unicodedata
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from racepred.db import connect, delete_source, ensure_event, init_db
+from racepred.marks import parse_time
+
+SOURCE_ID = "athletic.net_manual"
+SOURCE = {
+    "source_id": SOURCE_ID,
+    "name": "Athletic.net team season pages, copied by hand",
+    "licence": "Athletic.net terms; commercial use not confirmed",
+    "commercial_use": "unconfirmed",
+    "url": "https://www.athletic.net",
+    "notes": (
+        "High school outdoor track, Washington. Copied by hand by the coach; no scraping. "
+        "Athletes are keyed hashes of team + name (no names stored). Dates are estimated "
+        "from race order within each event (round column holds 'est k/n'). Remove with "
+        "delete_source if Athletic.net does not allow this use."
+    ),
+}
+
+SEASON_WINDOW = ((3, 15), (5, 31))  # outdoor meet weeks (month, day)
+
+# Header text (lower case, "meters" removed) -> event code. Running events only.
+_EVENT_WORDS = {
+    "100": "100m", "200": "200m", "300": "300m", "400": "400m", "800": "800m",
+    "1500": "1500m", "1600": "1600m", "3000": "3000m", "3200": "3200m", "mile": "mile",
+    "1 mile": "mile", "2 mile": "2mile", "two mile": "2mile", "5000": "5000m",
+}
+_SKIP_DIVISIONS = ("unified", "ambulatory", "wheelchair", "seated", "para", "adaptive")
+_FIELD_WORDS = ("shot", "discus", "javelin", "hammer", "jump", "vault", "throw", "weight",
+                "pentathlon", "heptathlon", "decathlon", "walk")
+
+_LABEL = re.compile(
+    r"team\s*:\s*(?P<team>[^|]+?)\s*\|\s*season\s*:\s*(?P<year>\d{4})\s*\|\s*(?P<sex>boys?|girls?|men|women|mens|womens|m|f)\b",
+    re.I,
+)
+_FILE_NAME = re.compile(r"^(?P<team>.+?)[_ ]+(?P<year>20\d\d)[_ ]+(?P<sex>boys?|girls?)$", re.I)
+_MARK = re.compile(r"^\d{1,2}(?::\d{2}){0,2}(?:\.\d{1,3})?\s*[hH]?$")
+_FIELDISH = re.compile(r"^\d[\d:.\-'\"\s]*m?$")
+_TOKEN = re.compile(r"^(?:\d[\d:.\-'\"]*[hHwWm]?|NT|NH|ND|NM|--|—)$")
+_STATUS = {"DNF", "DNS", "DQ", "NT", "SCR", "FS", "NM"}
+
+
+class LabelError(ValueError):
+    pass
+
+
+@dataclass
+class PageAthlete:
+    name: str
+    grade: int | None
+    marks: list[tuple[float, bool]] = field(default_factory=list)  # (seconds, hand timed)
+
+
+@dataclass
+class Section:
+    header: str
+    event: str | None = None
+    skip_reason: str | None = None
+    athletes: list[PageAthlete] = field(default_factory=list)
+
+
+@dataclass
+class Page:
+    team: str
+    year: int
+    sex: str  # 'M' or 'F'
+    sections: list[Section]
+    warnings: list[str]
+    page_year: int | None = None  # year printed on the page ("2025 Event Progress"), if any
+
+    @property
+    def used(self) -> list[Section]:
+        return [s for s in self.sections if s.event and not s.skip_reason]
+
+
+# ---- label -----------------------------------------------------------------------
+
+def _sex(word: str) -> str:
+    return "F" if word.lower().startswith(("g", "w", "f")) else "M"
+
+
+def parse_label(first_line: str, file_stem: str | None = None) -> tuple[str, int, str]:
+    """(team, season year, 'M'/'F') from the label line, else from a file name like Mead_2025_Boys."""
+    m = _LABEL.search(first_line or "")
+    if not m and file_stem:
+        m = _FILE_NAME.match(file_stem.strip())
+    if not m:
+        raise LabelError(
+            "Missing label. Put 'Team: <name> | Season: <year> | Boys' (or Girls) on the first line."
+        )
+    team = re.sub(r"[_]+", " ", m["team"]).strip()
+    return team, int(m["year"]), _sex(m["sex"])
+
+
+# ---- page --------------------------------------------------------------------------
+
+def classify_header(line: str) -> Section:
+    sec = Section(header=line)
+    low = line.lower().strip()
+    if any(re.search(rf"\b{w}\b", low) for w in _SKIP_DIVISIONS):
+        sec.skip_reason = "adaptive division"
+    elif any(w in low for w in _FIELD_WORDS):
+        sec.skip_reason = "field event"
+    elif "split" in low:
+        sec.skip_reason = "relay split"
+    elif "relay" in low or re.search(r"\b4\s*x\s*\d", low) or low.startswith(("smr", "dmr")):
+        sec.skip_reason = "relay team"
+    elif "hurdle" in low or "steeple" in low:
+        sec.skip_reason = "hurdles/steeple (not modelled yet)"
+    else:
+        key = re.sub(r"\b(meters?|metres?|run)\b", "", low)
+        key = re.sub(r"(?<=\d)\s*m\b", "", key)
+        key = re.sub(r"\s+", " ", key).strip()
+        if key in _EVENT_WORDS:
+            sec.event = _EVENT_WORDS[key]
+        else:
+            sec.skip_reason = "not a running event"
+    return sec
+
+
+def _athlete_line(line: str) -> PageAthlete | None:
+    """'[age] [grade] Name PB SB' -> PageAthlete, or None when the line isn't one."""
+    tokens = line.split()
+    if len(tokens) < 3 or not (_TOKEN.match(tokens[-1]) and _TOKEN.match(tokens[-2])):
+        return None
+    body = tokens[:-2]
+    nums = []
+    while body and body[0].isdigit() and len(nums) < 2:
+        nums.append(int(body.pop(0)))
+    if not body or not any(ch.isalpha() for ch in " ".join(body)):
+        return None
+    grade = nums[-1] if nums and 6 <= nums[-1] <= 12 else None
+    return PageAthlete(name=" ".join(body), grade=grade)
+
+
+def parse_page(text: str, file_stem: str | None = None) -> Page:
+    lines = text.replace("\r", "\n").split("\n")
+    first = next((l for l in lines if l.strip()), "")
+    team, year, sex = parse_label(first, file_stem)
+    if _LABEL.search(first):
+        lines = lines[lines.index(first) + 1:]
+
+    sections: list[Section] = []
+    warnings: list[str] = []
+    page_year = None
+    current: Section | None = None
+    athlete: PageAthlete | None = None
+    for raw in lines:
+        line = raw.strip()
+        if not line:
+            continue
+        low = line.lower()
+        m = re.match(r"^(20\d\d)\s+event progress", low)
+        if m:
+            page_year = int(m.group(1))
+            continue
+        if low in ("mens", "womens", "men", "women", "boys", "girls"):
+            continue
+        if ("athlete" in low or "team members" in low) and ("pb" in low.split() or "sb" in low.split()):
+            continue  # column headings
+        if _MARK.match(line) or _FIELDISH.match(line) or line.upper() in _STATUS:
+            if current is None or current.skip_reason or athlete is None:
+                continue
+            if line.upper() in _STATUS:
+                continue
+            try:
+                hand = line[-1] in "hH"
+                value = parse_time(line.rstrip("hH").strip())
+            except ValueError:
+                warnings.append(f"{current.header}: couldn't read the mark {line!r}")
+                continue
+            if value is not None:
+                athlete.marks.append((value, hand))
+            continue
+        found = _athlete_line(line)
+        if found is not None:
+            athlete = None
+            if current is not None and not current.skip_reason:
+                athlete = found
+                current.athletes.append(found)
+            continue
+        current, athlete = classify_header(line), None
+        sections.append(current)
+    if page_year is not None and page_year != year:
+        warnings.append(f"Label says {year} but the page says {page_year} Event Progress.")
+    if not any(s.event and not s.skip_reason for s in sections):
+        warnings.append("No running events found on this page.")
+    return Page(team, year, sex, sections, warnings, page_year)
+
+
+# ---- identity ------------------------------------------------------------------
+
+_SUFFIXES = {"jr", "sr", "ii", "iii", "iv", "v"}
+_TEAM_NOISE = {"high", "school", "hs", "senior", "sr", "the", "track", "field", "and", "xc"}
+
+
+def normalise_name(name: str) -> str:
+    s = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    s = re.sub(r"[^a-z\s\-']", " ", s).replace("'", "")
+    toks = [t for t in re.split(r"[\s\-]+", s) if t]
+    while len(toks) > 2 and toks[-1] in _SUFFIXES:
+        toks.pop()
+    return " ".join(toks)
+
+
+def normalise_team(team: str) -> str:
+    s = unicodedata.normalize("NFKD", team).encode("ascii", "ignore").decode().lower()
+    toks = [t for t in re.split(r"[^a-z0-9]+", s) if t and t not in _TEAM_NOISE]
+    return " ".join(toks) or s.strip()
+
+
+def athlete_key(salt: bytes, team: str, name: str) -> str:
+    msg = f"{normalise_team(team)}|{normalise_name(name)}".encode()
+    return hmac.new(salt, msg, hashlib.sha256).hexdigest()[:20]
+
+
+def team_key(salt: bytes, team: str) -> str:
+    return hmac.new(salt, normalise_team(team).encode(), hashlib.sha256).hexdigest()[:12]
+
+
+def load_salt(path: Path) -> bytes:
+    """Read the secret salt, creating it on first use. Keep it beside the raw files, never in git."""
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(secrets.token_hex(32))
+    return bytes.fromhex(path.read_text().strip())
+
+
+# ---- dates ---------------------------------------------------------------------
+
+def estimated_dates(year: int, n: int) -> list[dt.date]:
+    """n dates spread evenly through the outdoor meet weeks of `year`, in order."""
+    (m0, d0), (m1, d1) = SEASON_WINDOW
+    start, end = dt.date(year, m0, d0), dt.date(year, m1, d1)
+    span = (end - start).days
+    return [start + dt.timedelta(days=round(span * (i + 0.5) / n)) for i in range(n)]
+
+
+# ---- loading -------------------------------------------------------------------
+
+@dataclass
+class Row:
+    athlete: str
+    team: str
+    sex: str
+    year: int
+    grade: int | None
+    date: dt.date
+    event: str
+    mark: float
+    hand: bool
+    order: str
+
+
+def page_rows(page: Page, salt: bytes) -> list[Row]:
+    rows = []
+    tkey = team_key(salt, page.team)
+    for sec in page.used:
+        for a in sec.athletes:
+            if not a.marks:
+                continue
+            key = athlete_key(salt, page.team, a.name)
+            for i, (day, (mark, hand)) in enumerate(zip(estimated_dates(page.year, len(a.marks)), a.marks)):
+                rows.append(Row(key, tkey, page.sex, page.year, a.grade, day, sec.event, mark, hand,
+                                f"est {i + 1}/{len(a.marks)}"))
+    return rows
+
+
+def read_raw(raw_dir: Path) -> tuple[list[Page], list[str]]:
+    pages, problems = [], []
+    seen = {}
+    for path in sorted(raw_dir.glob("*.txt")):
+        try:
+            page = parse_page(path.read_text(encoding="utf-8", errors="replace"), path.stem)
+        except LabelError as e:
+            problems.append(f"{path.name}: {e}")
+            continue
+        ident = (normalise_team(page.team), page.year, page.sex)
+        if ident in seen:
+            problems.append(f"{path.name}: same team/season/sex as {seen[ident]}; skipped")
+            continue
+        seen[ident] = path.name
+        problems += [f"{path.name}: {w}" for w in page.warnings]
+        pages.append(page)
+    return pages, problems
+
+
+def grade_conflicts(rows: list[Row]) -> int:
+    """Athletes whose grades don't line up across seasons (likely two kids with one name)."""
+    grad = defaultdict(set)
+    for r in rows:
+        if r.grade:
+            grad[r.athlete].add(r.year + 12 - r.grade)
+    return sum(1 for g in grad.values() if max(g) - min(g) > 0)
+
+
+def load(raw_dir: Path, db_path: Path, salt_path: Path | None = None) -> dict:
+    """Rebuild the athletic.net_manual source from every page in raw_dir."""
+    salt = load_salt(salt_path or raw_dir.parent / "salt.txt")
+    pages, problems = read_raw(raw_dir)
+    rows = [r for p in pages for r in page_rows(p, salt)]
+
+    conn = connect(db_path)
+    init_db(conn)
+    delete_source(conn, SOURCE_ID)
+    conn.execute(
+        "INSERT INTO data_source (source_id, name, licence, commercial_use, url, notes, loaded_at) "
+        "VALUES (:source_id, :name, :licence, :commercial_use, :url, :notes, :loaded_at) "
+        "ON CONFLICT (source_id) DO UPDATE SET name = excluded.name, licence = excluded.licence, "
+        "commercial_use = excluded.commercial_use, url = excluded.url, notes = excluded.notes, "
+        "loaded_at = excluded.loaded_at",
+        {**SOURCE, "loaded_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")},
+    )
+    team_ids, athlete_ids, meet_ids = {}, {}, {}
+    for r in rows:
+        if r.team not in team_ids:
+            team_ids[r.team] = conn.execute(
+                "INSERT INTO team (source_id, source_team_id, name, level, state) "
+                "VALUES (?, ?, ?, 'high_school', 'WA')", (SOURCE_ID, r.team, f"team {r.team}")).lastrowid
+        if r.athlete not in athlete_ids:
+            athlete_ids[r.athlete] = conn.execute(
+                "INSERT INTO athlete (source_id, source_athlete_id, sex) VALUES (?, ?, ?)",
+                (SOURCE_ID, r.athlete, r.sex)).lastrowid
+        mkey = (r.team, r.year, r.sex)
+        if mkey not in meet_ids:
+            meet_ids[mkey] = conn.execute(
+                "INSERT INTO meet (source_id, source_meet_id, name, start_date, end_date, venue_type, state) "
+                "VALUES (?, ?, ?, ?, ?, 'outdoor', 'WA')",
+                (SOURCE_ID, f"{r.team}:{r.year}:{r.sex}", f"season {r.year} (dates estimated)",
+                 f"{r.year}-03-15", f"{r.year}-05-31")).lastrowid
+        ensure_event(conn, r.event)
+    counter = Counter()
+    for r in rows:
+        counter[(r.athlete, r.year, r.event)] += 1
+        n = counter[(r.athlete, r.year, r.event)]
+        conn.execute(
+            "INSERT INTO result (source_id, source_result_id, athlete_id, team_id, meet_id, event_code, "
+            "event_date, round, mark, raw_mark, status, timing, grade) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', ?, ?)",
+            (SOURCE_ID, f"{r.athlete}:{r.year}:{r.event}:{n}", athlete_ids[r.athlete], team_ids[r.team],
+             meet_ids[(r.team, r.year, r.sex)], r.event, r.date.isoformat(), r.order, r.mark, None,
+             "hand" if r.hand else "unknown", str(r.grade) if r.grade else None),
+        )
+    conn.commit()
+    conn.close()
+    return {"pages": pages, "rows": rows, "problems": problems}
+
+
+def tally(result: dict) -> str:
+    pages, rows = result["pages"], result["rows"]
+    teams = {normalise_team(p.team) for p in pages}
+    by_season = Counter((p.year, p.sex) for p in pages)
+    seasons_per_kid = defaultdict(set)
+    for r in rows:
+        seasons_per_kid[r.athlete].add(r.year)
+    multi = sum(1 for s in seasons_per_kid.values() if len(s) > 1)
+    ev = Counter(r.event for r in rows if not r.hand)
+    lines = [
+        f"{len(pages)} pages, {len(teams)} teams, {len(seasons_per_kid)} athletes "
+        f"({multi} seen in 2+ seasons), {len(rows)} races ({sum(r.hand for r in rows)} hand-timed)",
+        "pages by season: " + ", ".join(f"{y} {'boys' if s == 'M' else 'girls'} {n}"
+                                         for (y, s), n in sorted(by_season.items())),
+        "FAT/unknown races by event: " + ", ".join(f"{e} {n}" for e, n in sorted(ev.items())),
+        f"grade mismatches across seasons (possible same-name kids): {grade_conflicts(rows)}",
+    ]
+    skipped = Counter(s.skip_reason for p in pages for s in p.sections if s.skip_reason)
+    if skipped:
+        lines.append("skipped sections: " + ", ".join(f"{k} {n}" for k, n in skipped.most_common()))
+    lines += result["problems"]
+    return "\n".join(lines)
+
+
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--raw", type=Path, required=True, help="folder of labelled .txt season pages")
+    ap.add_argument("--db", type=Path, required=True)
+    ap.add_argument("--salt", type=Path, help="salt file (default: <raw>/../salt.txt)")
+    args = ap.parse_args(argv)
+    result = load(args.raw, args.db, args.salt)
+    print(tally(result))
+
+
+if __name__ == "__main__":
+    main()
