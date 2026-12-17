@@ -72,6 +72,18 @@ class Season(Base):
     end_date: Mapped[date] = mapped_column(Date)
 
 
+class TeamSeasonChoice(Base):
+    """The season a team works in by default (roster, athlete pages, formulas).
+
+    No row, or current_season_id None, means automatic: the season today's
+    date falls in. Kept in its own table so adding it needs no change to
+    existing tables (the app creates missing tables at start-up).
+    """
+    __tablename__ = "team_season_choice"
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True)
+    current_season_id: Mapped[int | None] = mapped_column(ForeignKey("seasons.id", ondelete="SET NULL"))
+
+
 class Athlete(Base):
     __tablename__ = "athletes"
     id: Mapped[int] = mapped_column(primary_key=True)

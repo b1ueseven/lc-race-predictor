@@ -4,10 +4,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import Shell from "@/components/Shell";
-import { api, Athlete, Summary } from "@/lib/api";
+import { SeasonBar } from "@/components/Seasons";
+import { api, Athlete, Summary, TeamSeasons } from "@/lib/api";
 import { eventName, fmtTime, sexLabel } from "@/lib/format";
 
-type Row = Athlete & { summary: Summary };
+type Row = Athlete & { summary: Summary; season_bests: Record<string, number> };
+
+function topBests(b: Record<string, number>) {
+  return Object.entries(b ?? {}).slice(0, 3).map(([k, v]) => ({
+    key: k, label: k.startsWith("xc:") ? `${eventName(k.slice(3))} XC` : eventName(k), value: v,
+  }));
+}
 
 function keyPredictions(s: Summary) {
   if (!s) return [];
@@ -19,6 +26,7 @@ function keyPredictions(s: Summary) {
 function Roster() {
   const router = useRouter();
   const [rows, setRows] = useState<Row[] | null>(null);
+  const [seasons, setSeasons] = useState<TeamSeasons | null>(null);
   const [showInactive, setShowInactive] = useState(false);
   const [q, setQ] = useState("");
   const [sex, setSex] = useState("");
@@ -27,9 +35,13 @@ function Roster() {
   const [error, setError] = useState("");
   const [form, setForm] = useState({ first_name: "", last_name: "", sex: "M", grad_year: "", event_group: "" });
 
-  const load = () =>
-    api<Row[]>(`/athletes?include_inactive=${showInactive}`).then(setRows).catch((e) => setError(e.message));
-  useEffect(() => { load(); }, [showInactive]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { api<TeamSeasons>("/seasons").then(setSeasons).catch((e) => setError(e.message)); }, []);
+  const seasonId = seasons?.current_season_id;
+  useEffect(() => {
+    if (!seasonId) return;
+    api<Row[]>(`/athletes?include_inactive=${showInactive}&season_id=${seasonId}`).then(setRows).catch((e) => setError(e.message));
+  }, [showInactive, seasonId]);
+  const seasonLabel = seasons?.seasons.find((s) => s.id === seasonId)?.label ?? "";
 
   const groups = useMemo(
     () => Array.from(new Set((rows ?? []).map((r) => r.event_group).filter(Boolean))) as string[],
@@ -61,7 +73,7 @@ function Roster() {
       <div className="row between">
         <div>
           <h1>Roster</h1>
-          <div className="muted small">{rows ? `${rows.length} athletes` : "Loading…"}</div>
+          <div className="muted small">{rows ? `${rows.length} athletes${seasonLabel ? ` · ${seasonLabel}` : ""}` : "Loading…"}</div>
         </div>
         <div className="row">
           <Link href="/import"><button className="secondary">Import spreadsheet</button></Link>
@@ -69,6 +81,16 @@ function Roster() {
           <button onClick={() => setAdding(!adding)}>Add athlete</button>
         </div>
       </div>
+
+      {seasons && (
+        <div className="panel" style={{ padding: "12px 16px" }}>
+          <SeasonBar data={seasons} onChange={setSeasons} />
+          <div className="muted small" style={{ marginTop: 6 }}>
+            The current season is what athlete pages, season bests and formulas use. Automatic follows the calendar; pick one to
+            stay on it (for example while your team is still racing cross country).
+          </div>
+        </div>
+      )}
 
       {adding && (
         <form className="panel form" onSubmit={add}>
@@ -119,6 +141,11 @@ function Roster() {
                     ))}
                     {!r.summary && <span className="muted">No marks yet</span>}
                   </div>
+                  {topBests(r.season_bests).length > 0 && (
+                    <div className="small muted" style={{ marginTop: 2 }}>
+                      SB {topBests(r.season_bests).map((b) => `${b.label} ${fmtTime(b.value)}`).join(" · ")}
+                    </div>
+                  )}
                 </Link>
               </li>
             ))}
@@ -128,6 +155,7 @@ function Roster() {
               <tr>
                 <th>Name</th><th></th><th>Grad</th><th>Group</th>
                 <th>Biggest Improvement Opportunity</th><th>Predictions (most likely)</th>
+                <th title={seasonLabel}>Season Bests</th>
               </tr>
             </thead>
             <tbody>
@@ -143,6 +171,12 @@ function Roster() {
                       <span key={p.event} style={{ marginRight: 12 }}>{eventName(p.event)} <b>{fmtTime(p.value)}</b></span>
                     ))}
                     {!r.summary && <span className="muted">No marks yet</span>}
+                  </td>
+                  <td className="small">
+                    {topBests(r.season_bests).map((b) => (
+                      <span key={b.key} style={{ marginRight: 12, whiteSpace: "nowrap" }}>{b.label} <b>{fmtTime(b.value)}</b></span>
+                    ))}
+                    {topBests(r.season_bests).length === 0 && <span className="muted">—</span>}
                   </td>
                 </tr>
               ))}

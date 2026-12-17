@@ -13,7 +13,7 @@ from .. import coach_inputs as C
 from ..db import get_db
 from ..models import Coach, CoachFormula, CoachPick, utcnow
 from ..schemas import FormulaIn, FormulaOut, PickIn
-from ..seasons import season_for
+from ..seasons import current_season, label
 from ..security import Ctx, current
 from ..services import engine_inputs, get_athlete
 
@@ -102,11 +102,11 @@ def coach_view(athlete_id: int, ctx: Ctx = Depends(current), db: Session = Depen
     a = get_athlete(db, ctx.team_id, athlete_id)
     marks, _ = engine_inputs(db, a.id)
     today = C.today_local()
-    season = season_for(db, ctx.team_id, today)
+    season = current_season(db, ctx.team_id, today)
     db.commit()
     formulas = [C.apply_formula(f, marks, today, season.id, inclusive=True)
                 for f in team_formulas(db, ctx.team_id) if C.applies(f, a.sex)]
-    return {"today": today.isoformat(), "season": season.name, "formulas": formulas,
+    return {"today": today.isoformat(), "season": label(season), "formulas": formulas,
             "picks": [_pick_out(db, p, marks) for p in athlete_picks(db, a.id)]}
 
 
