@@ -86,7 +86,7 @@ function ImportPage() {
       <div className="panel row between" style={{ gap: 12 }}>
         <div>
           <strong>Results from Athletic.net?</strong>
-          <p className="muted small" style={{ margin: 0 }}>Copy your team&apos;s season page (or save it as a .txt file) and import it in one step.</p>
+          <p className="muted small" style={{ margin: 0 }}>On your team page, open Reports, then Event Progress. Copy it (or save it as a .txt file) and import it in one step.</p>
         </div>
         <Link href="/import/athletic"><button>Import an Athletic.net season</button></Link>
       </div>
