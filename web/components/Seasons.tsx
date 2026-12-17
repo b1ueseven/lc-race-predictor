@@ -55,8 +55,8 @@ export function SeasonBar({ data, onChange }: { data: TeamSeasons; onChange: (d:
               </optgroup>
             ))}
           </select>
-          <button type="button" onClick={() => add(true)} disabled={!pick}>Add and make current</button>
-          <button type="button" className="secondary" onClick={() => add(false)} disabled={!pick}>Just add</button>
+          <button type="button" onClick={() => add(true)} disabled={!pick}>Add and Make Current</button>
+          <button type="button" className="secondary" onClick={() => add(false)} disabled={!pick}>Just Add</button>
         </div>
       )}
       {error && <div className="err">{error}</div>}

@@ -96,6 +96,7 @@ export type Predictions = {
   predictions: Prediction[];
   profile: Profile;
   errors: { event: string; message: string }[];
+  notes?: string[];
 };
 
 export type Mark = {

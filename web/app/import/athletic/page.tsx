@@ -84,11 +84,11 @@ function AthleticImport() {
   return (
     <div className="stack">
       <div>
-        <h1>Import a season from Athletic.net</h1>
+        <h1>Import a Season from Athletic.net</h1>
         <p className="muted small" style={{ margin: 0 }}>One season, boys or girls, in one step.</p>
       </div>
       <div className="panel stack" style={{ gap: 8 }}>
-        <h2 style={{ margin: 0 }}>How to copy it from Athletic.net</h2>
+        <h2 style={{ margin: 0 }}>How to Copy It from Athletic.net</h2>
         <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6 }}>
           <li>Open your <strong>team page</strong> on Athletic.net.</li>
           <li>Click <strong>Reports</strong>, then <strong>Event Progress</strong>.</li>
@@ -97,7 +97,7 @@ function AthleticImport() {
           <li>Paste below, or save it as a .txt file and choose that file. Then pick Boys or Girls here and click Check paste.</li>
         </ol>
         <details className="small">
-          <summary>What gets imported</summary>
+          <summary>What Gets Imported</summary>
           <ul style={{ margin: "6px 0 0", paddingLeft: 20, lineHeight: 1.6 }}>
             <li>Running events and relay splits. Field events, full relays and Unified, Ambulatory or Wheelchair races are skipped.</li>
             <li>The season is read from the page title (for example &quot;2026 Outdoor Event Progress&quot;).</li>
@@ -127,7 +127,7 @@ function AthleticImport() {
           }} />
         </div>
         <div className="row">
-          <button disabled={!text.trim() || !season || busy} onClick={check}>Check paste</button>
+          <button disabled={!text.trim() || !season || busy} onClick={check}>Check Paste</button>
         </div>
         {error && <div className="err">{error}</div>}
       </div>
@@ -151,16 +151,16 @@ function AthleticImport() {
 
           {toChoose.length > 0 && (
             <>
-              <h3 style={{ margin: 0 }}>Check these names ({toChoose.length})</h3>
+              <h3 style={{ margin: 0 }}>Check These Names ({toChoose.length})</h3>
               <table className="small">
-                <thead><tr><th>On Athletic.net</th><th>Grade</th><th>Events</th><th>Save as</th></tr></thead>
+                <thead><tr><th>On Athletic.net</th><th>Grade</th><th>Events</th><th>Save As</th></tr></thead>
                 <tbody>{toChoose.map((a) => (
                   <tr key={a.name}>
                     <td>{a.name}</td><td>{a.grade ?? ""}</td><td>{a.events.join(", ")}</td>
                     <td>
                       <select value={choices[a.name] ?? ""} onChange={(e) => setChoices({ ...choices, [a.name]: e.target.value })}>
                         {a.status === "ambiguous" && <option value="">Choose…</option>}
-                        {a.status === "likely" && <option disabled>Likely the same athlete:</option>}
+                        {a.status === "likely" && <option disabled>Likely the Same Athlete:</option>}
                         {a.candidates.map((c) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
                         <option value="new">{a.graduated ? `Add as graduated (class of ${a.grad_year})` : `Add to roster${a.grad_year ? ` (class of ${a.grad_year})` : ""}`}</option>
                         <option value="skip">{a.graduated ? "Skip (graduated)" : "Skip"}</option>
@@ -173,7 +173,7 @@ function AthleticImport() {
           )}
 
           <details>
-            <summary>Matched to your roster ({matched.length})</summary>
+            <summary>Matched to Your Roster ({matched.length})</summary>
             <table className="small">
               <thead><tr><th>On Athletic.net</th><th>Roster</th><th>Races</th></tr></thead>
               <tbody>{matched.map((a) => (
@@ -193,7 +193,7 @@ function AthleticImport() {
 
       {result && (
         <div className="panel">
-          <h2>Import finished: {result.season} Season</h2>
+          <h2>Import Finished: {result.season} Season</h2>
           <p className="ok">
             {result.created} races saved
             {result.replaced > 0 && `, replacing ${result.replaced} from an earlier paste`}

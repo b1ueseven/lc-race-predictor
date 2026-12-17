@@ -26,7 +26,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from racepred.insight.profile import EVENT_LABELS, NEXT_SEASON_GAIN_400, event_profile
-from racepred.models import hs_middle, model_100, model_200, model_middle
+from racepred.models import hs_middle, hs_next_season, model_100, model_200, model_middle
+from racepred.models.model_middle import fmt_time
 from racepred.models.baseline_400 import InputError, predict_400
 from racepred.models.fitted_middle import FAMILY_OF
 
@@ -36,6 +37,14 @@ WORKOUT_LOOKBACK_DAYS = 42
 HAND_TO_FAT = {"55m": 0.24, "60m": 0.24, "100m": 0.24, "200m": 0.24, "400m": 0.14}
 PREDICTED_EVENTS = ("100m", "200m", "400m", "800m", "1600m")
 PREDICTION_TYPES = ("Current Fitness", "Championship/Tapered", "Next Season Potential")
+# Which prediction types each event's model supports (the rest are skipped with a note, not an error).
+SUPPORTED_TYPES = {
+    "100m": ("Current Fitness", "Championship/Tapered"),
+    "200m": ("Current Fitness", "Championship/Tapered"),
+    "400m": PREDICTION_TYPES,
+    "800m": ("Current Fitness", "Next Season Potential"),
+    "1600m": ("Current Fitness", "Next Season Potential"),
+}
 SPECIAL_DISTANCES = (150, 200, 300)
 # Workout types (from the workout log sheet) that count as special endurance reps.
 SPECIAL_TYPES = {"special endurance", "150 time trial", "300 time trial", "other time trial"}
@@ -172,7 +181,7 @@ def _pack(event, result, inputs_used, inp: Inputs) -> dict:
 
 
 def _fmt(label, value):
-    return f"{label} {value:.2f}"
+    return f"{label} {fmt_time(value)}"
 
 
 def _hs_middle(event: str, res: dict, marks: list[MarkIn], sex: str, as_of: date) -> dict:
@@ -204,15 +213,20 @@ def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of:
         raise InputError(f"Unknown prediction type: {prediction_type!r}")
     inp = Inputs(marks, workouts, as_of)
     out: dict = {"as_of": as_of.isoformat(), "prediction_type": prediction_type,
-                 "model_version": MODEL_VERSION, "predictions": [], "profile": None, "errors": []}
+                 "model_version": MODEL_VERSION, "predictions": [], "profile": None, "errors": [],
+                 "notes": []}
+    skipped = [e for e in PREDICTED_EVENTS if prediction_type not in SUPPORTED_TYPES[e]]
+    if skipped:
+        out["notes"].append(f"{prediction_type} isn't available for the {_join(skipped)} yet.")
     profile = _profile(inp, sex)
     out["profile"] = profile
-    # Middle-distance models have no taper/next-season options yet: only Current Fitness.
     fly = inp.fly_30()
     fly_t = fly[1] if fly else None
     fly_used = [_fmt("Flying 30 (workout, best rep)", fly_t)] if fly else []
 
     def run(event, fn, used):
+        if prediction_type not in SUPPORTED_TYPES[event]:
+            return
         try:
             result = fn()
         except InputError as err:
@@ -282,7 +296,40 @@ def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of:
                     if hs_adjust:
                         res = _hs_middle(event, res, marks, sex, as_of)
                     out["predictions"].append(_pack(event, res, res["inputs_used"], inp))
+    elif prediction_type == "Next Season Potential":
+        for event in ("800m", "1600m"):
+            res = _next_season_middle(event, marks, sex, as_of)
+            if res is not None:
+                out["predictions"].append(_pack(event, res, res["inputs_used"], inp))
     return out
+
+
+def _join(events) -> str:
+    events = list(events)
+    return events[0] if len(events) == 1 else ", ".join(events[:-1]) + " or " + events[-1]
+
+
+def _next_season_middle(event: str, marks: list[MarkIn], sex: str, as_of: date) -> dict | None:
+    """Next spring's 800/1600 season best from last spring and the fall's cross country."""
+    if sex not in ("M", "F"):
+        return None
+    races = [m for m in marks if m.kind == "race" and m.date <= as_of]
+    track = [(m.date, m.event, _fat(m)) for m in races if m.venue != "xc"]
+    xc = [(m.date, m.event, m.mark) for m in races if m.venue == "xc"]
+    res = hs_next_season.predict(event, sex, track, xc, as_of)
+    if res is None:
+        return None
+    season = res["season"]
+    used = []
+    if res["prev"] is not None:
+        used.append(f"Spring {season - 1} {event} best {fmt_time(res['prev'])}")
+    if res["xc_5k"] is not None:
+        used.append(f"Fall {season - 1} cross country best (as 5K) {fmt_time(res['xc_5k'])}")
+    used.append(f"Predicts the spring {season} season best (high school formula)")
+    warnings = []
+    if res["case"] == "xc":
+        warnings.append(f"No {event} last spring, so this comes from cross country alone and the range is wider.")
+    return {**res, "inputs_used": used, "warnings": warnings}
 
 
 def season_bests(marks: list[MarkIn]) -> dict[str, float]:

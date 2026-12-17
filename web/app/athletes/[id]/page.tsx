@@ -8,7 +8,7 @@ import { RaceForm, WorkoutForm } from "@/components/LogForms";
 import { ImportRaces } from "@/components/ImportRaces";
 import { AccuracyTab, CoachPanel } from "@/components/CoachPanel";
 import { api, Athlete, CoachView, History, Meta, Predictions, Season } from "@/lib/api";
-import { eventName, fmtTime, sexLabel, shortDate } from "@/lib/format";
+import { eventName, fmtTime, sexLabel, shortDate, usDate } from "@/lib/format";
 
 type ProfileResp = { athlete: Athlete; seasons: Season[]; current_season_id: number };
 
@@ -66,7 +66,7 @@ function AthletePage() {
     <div className="stack">
       <div className="row between">
         <div>
-          <h1>{a.name}{!a.active && <span className="badge grey" style={{ marginLeft: 8 }}>inactive</span>}</h1>
+          <h1>{a.name}{!a.active && <span className="badge grey" style={{ marginLeft: 8 }}>Inactive</span>}</h1>
           <div className="muted small">
             {sexLabel(a.sex)}{a.grad_year ? ` · Class of ${a.grad_year}` : ""}{a.event_group ? ` · ${a.event_group}` : ""}{a.code ? ` · ID ${a.code}` : ""}
           </div>
@@ -77,7 +77,7 @@ function AthletePage() {
               {info.seasons.map((s) => <option key={s.id} value={s.id}>{s.label}{s.races ? ` (${s.races})` : ""}</option>)}
             </select>
           </label>
-          <button className="secondary" onClick={() => setEditing(!editing)}>Edit athlete</button>
+          <button className="secondary" onClick={() => setEditing(!editing)}>Edit Athlete</button>
         </div>
       </div>
 
@@ -90,9 +90,9 @@ function AthletePage() {
           {preds && <div className="show-mobile"><OpportunityPanel profile={preds.profile} /></div>}
           <div className="panel">
             <div className="tabs">
-              <button className={logTab === "race" ? "active" : ""} onClick={() => setLogTab("race")}>Log a race</button>
-              <button className={logTab === "import" ? "active" : ""} onClick={() => setLogTab("import")}>Import races</button>
-              <button className={logTab === "workout" ? "active" : ""} onClick={() => setLogTab("workout")}>Log a workout (optional)</button>
+              <button className={logTab === "race" ? "active" : ""} onClick={() => setLogTab("race")}>Log a Race</button>
+              <button className={logTab === "import" ? "active" : ""} onClick={() => setLogTab("import")}>Import Races</button>
+              <button className={logTab === "workout" ? "active" : ""} onClick={() => setLogTab("workout")}>Log a Workout (Optional)</button>
             </div>
             {logTab === "race" && <RaceForm athleteId={a.id} meta={meta} onSaved={afterChange} />}
             {logTab === "import" && <ImportRaces athleteId={a.id} name={a.first_name} onSaved={afterChange} />}
@@ -111,7 +111,7 @@ function AthletePage() {
         <div className="tabs" style={{ marginTop: 10 }}>
           <button className={histTab === "races" ? "active" : ""} onClick={() => setHistTab("races")}>Races ({hist?.marks.length ?? 0})</button>
           <button className={histTab === "workouts" ? "active" : ""} onClick={() => setHistTab("workouts")}>Workouts ({hist?.workouts.length ?? 0})</button>
-          <button className={histTab === "accuracy" ? "active" : ""} onClick={() => setHistTab("accuracy")}><span className="hide-mobile">Prediction vs result</span><span className="show-mobile-inline">Accuracy</span></button>
+          <button className={histTab === "accuracy" ? "active" : ""} onClick={() => setHistTab("accuracy")}><span className="hide-mobile">Prediction vs Result</span><span className="show-mobile-inline">Accuracy</span></button>
         </div>
         {hist && histTab === "races" && (
           hist.marks.length === 0 ? <p className="muted">No races this season.</p> : (
@@ -120,8 +120,8 @@ function AthletePage() {
               <tbody>
                 {hist.marks.map((m) => (
                   <tr key={m.id}>
-                    <td className="nowrap"><span className="hide-mobile">{m.date}</span><span className="show-mobile-inline">{shortDate(m.date)}</span></td>
-                    <td>{m.venue === "xc" ? `${eventName(m.event)} XC` : eventName(m.event)}{m.kind === "relay_split" && " split"}{m.venue === "indoor" && " (indoor)"}</td>
+                    <td className="nowrap"><span className="hide-mobile">{usDate(m.date)}</span><span className="show-mobile-inline">{shortDate(m.date)}</span></td>
+                    <td>{eventName(m.venue === "xc" ? `xc:${m.event}` : m.event)}{m.kind === "relay_split" && " Split"}{m.venue === "indoor" && " (Indoor)"}</td>
                     <td className="num nowrap">{fmtTime(m.mark)}{m.hand_timed && " h"}{m.wind !== null && <span className="muted small"> ({m.wind > 0 ? "+" : ""}{m.wind})</span>}</td>
                     <td className="small">{m.meet}</td>
                     <td className="small muted hide-mobile">{m.source === "manual" ? "" : m.source}</td>
@@ -188,19 +188,19 @@ function EditAthlete({ athlete, onDone }: { athlete: Athlete; onDone: (deleted: 
   return (
     <form className="panel" onSubmit={save}>
       <div className="form">
-        <label>First name<input value={f.first_name} onChange={(e) => setF({ ...f, first_name: e.target.value })} required /></label>
-        <label>Last name<input value={f.last_name} onChange={(e) => setF({ ...f, last_name: e.target.value })} /></label>
+        <label>First Name<input value={f.first_name} onChange={(e) => setF({ ...f, first_name: e.target.value })} required /></label>
+        <label>Last Name<input value={f.last_name} onChange={(e) => setF({ ...f, last_name: e.target.value })} /></label>
         <label>Boys / Girls<select value={f.sex} onChange={(e) => setF({ ...f, sex: e.target.value as "M" | "F" })}><option value="M">Boys</option><option value="F">Girls</option></select></label>
-        <label>Grad year<input value={f.grad_year} onChange={(e) => setF({ ...f, grad_year: e.target.value })} /></label>
-        <label>Event group<input value={f.event_group} onChange={(e) => setF({ ...f, event_group: e.target.value })} /></label>
+        <label>Grad Year<input value={f.grad_year} onChange={(e) => setF({ ...f, grad_year: e.target.value })} /></label>
+        <label>Event Group<input value={f.event_group} onChange={(e) => setF({ ...f, event_group: e.target.value })} /></label>
         <label>Athlete ID<input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></label>
         <label className="check"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />Active</label>
         <button>Save</button>
       </div>
       {error && <div className="err">{error}</div>}
       <div className="row" style={{ marginTop: 14 }}>
-        <button type="button" className="secondary" onClick={exportData}>Download all data</button>
-        <button type="button" className="danger" onClick={remove}>Delete athlete</button>
+        <button type="button" className="secondary" onClick={exportData}>Download All Data</button>
+        <button type="button" className="danger" onClick={remove}>Delete Athlete</button>
       </div>
     </form>
   );

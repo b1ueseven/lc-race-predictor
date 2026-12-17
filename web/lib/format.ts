@@ -27,7 +27,10 @@ export const EVENT_NAMES: Record<string, string> = {
 };
 
 export function eventName(code: string): string {
-  if (code.startsWith("xc:")) return `${code.slice(3).replace("000m", "K")} XC`;
+  if (code.startsWith("xc:")) {
+    const d = code.slice(3);
+    return `${EVENT_NAMES[d] ?? d.replace(/000m$/, "K").replace(/mile$/, " Mile")} XC`;
+  }
   return EVENT_NAMES[code] ?? code.replace(/mH$/, "m Hurdles").replace(/mSC$/, "m Steeple");
 }
 
@@ -43,4 +46,10 @@ export function today(): string {
 export function shortDate(iso: string): string {
   const [y, m, d] = iso.split("-");
   return `${Number(m)}/${Number(d)}/${y.slice(2)}`;
+}
+
+// "2026-12-05" -> "12/5/2026" (matches the date pickers)
+export function usDate(iso: string): string {
+  const [y, m, d] = iso.split("-");
+  return `${Number(m)}/${Number(d)}/${y}`;
 }

@@ -16,18 +16,18 @@ type Result = { created: number; updated: number; skipped: number; error_count: 
 
 const KINDS: Record<string, { label: string; help: string }> = {
   roster: { label: "Roster", help: "One row per athlete: name (or first and last), Boys/Girls, grad year, event group. Re-importing updates athletes instead of duplicating them." },
-  results: { label: "Past race results", help: "One row per race: athlete name or ID, date, event, time, and optionally meet, wind, timing (Hand/FAT) and venue (indoor, XC). DNF/DNS rows are skipped; duplicates are ignored." },
-  workouts: { label: "Workout log", help: "The Log tab of the 2027 workout log sheet (or the same columns). Example rows are skipped." },
-  mileage: { label: "Weekly mileage", help: "The Mileage tab of the workout log sheet." },
+  results: { label: "Past Race Results", help: "One row per race: athlete name or ID, date, event, time, and optionally meet, wind, timing (Hand/FAT) and venue (indoor, XC). DNF/DNS rows are skipped; duplicates are ignored." },
+  workouts: { label: "Workout Log", help: "The Log tab of the 2027 workout log sheet (or the same columns). Example rows are skipped." },
+  mileage: { label: "Weekly Mileage", help: "The Mileage tab of the workout log sheet." },
 };
 
 const FIELD_LABELS: Record<string, string> = {
-  code: "Athlete ID", full_name: "Full name", first_name: "First name", last_name: "Last name", sex: "Boys / Girls",
-  grad_year: "Grad year", event_group: "Event group", active: "Active?", date: "Date", event: "Event", mark: "Time",
-  meet: "Meet", wind: "Wind", timing: "Timing (Hand/FAT)", venue: "Venue (indoor/outdoor/XC)", round: "Round", notes: "Notes",
-  workout_type: "Workout type", description: "Description", distance_m: "Rep distance (m)", rep_times: "Rep times",
-  rest_min: "Rest (min)", start: "Start", fatigue: "Fatigue 1-5", conditions: "Conditions", target_time: "Target time",
-  week_start: "Week starting", miles: "Miles", how_measured: "How measured",
+  code: "Athlete ID", full_name: "Full Name", first_name: "First Name", last_name: "Last Name", sex: "Boys / Girls",
+  grad_year: "Grad Year", event_group: "Event Group", active: "Active?", date: "Date", event: "Event", mark: "Time",
+  meet: "Meet", wind: "Wind", timing: "Timing (Hand/FAT)", venue: "Venue (Indoor/Outdoor/XC)", round: "Round", notes: "Notes",
+  workout_type: "Workout Type", description: "Description", distance_m: "Rep Distance (m)", rep_times: "Rep Times",
+  rest_min: "Rest (min)", start: "Start", fatigue: "Fatigue 1-5", conditions: "Conditions", target_time: "Target Time",
+  week_start: "Week Starting", miles: "Miles", how_measured: "How Measured",
 };
 
 function ImportPage() {
@@ -80,7 +80,7 @@ function ImportPage() {
   return (
     <div className="stack">
       <div>
-        <h1>Import from a spreadsheet</h1>
+        <h1>Import from a Spreadsheet</h1>
         <p className="muted small" style={{ margin: 0 }}>CSV or Excel (.xlsx). You&apos;ll match columns and check the rows before anything is saved.</p>
       </div>
       <div className="panel row between" style={{ gap: 12 }}>
@@ -88,7 +88,7 @@ function ImportPage() {
           <strong>Results from Athletic.net?</strong>
           <p className="muted small" style={{ margin: 0 }}>On your team page, open Reports, then Event Progress. Copy it (or save it as a .txt file) and import it in one step.</p>
         </div>
-        <Link href="/import/athletic"><button>Import an Athletic.net season</button></Link>
+        <Link href="/import/athletic"><button>Import an Athletic.net Season</button></Link>
       </div>
       <div className="panel stack" style={{ gap: 12 }}>
         <div className="row">
@@ -100,7 +100,7 @@ function ImportPage() {
         <p className="muted small" style={{ margin: 0 }}>{KINDS[kind].help}</p>
         <div className="row">
           <input type="file" accept=".csv,.xlsx,.xlsm,.txt" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setPreview(null); setResult(null); }} />
-          <button disabled={!file || busy} onClick={() => loadPreview()}>Read file</button>
+          <button disabled={!file || busy} onClick={() => loadPreview()}>Read File</button>
         </div>
         {error && <div className="err">{error}</div>}
       </div>
@@ -108,7 +108,7 @@ function ImportPage() {
       {preview && (
         <div className="panel stack" style={{ gap: 12 }}>
           <div className="row between">
-            <h2 style={{ margin: 0 }}>Match columns ({preview.row_count} rows)</h2>
+            <h2 style={{ margin: 0 }}>Match Columns ({preview.row_count} rows)</h2>
             {preview.sheets.length > 1 && (
               <label>Sheet
                 <select value={preview.sheet ?? ""} onChange={(e) => loadPreview(e.target.value)}>
@@ -121,7 +121,7 @@ function ImportPage() {
             {preview.fields.map((f) => (
               <label key={f}>{FIELD_LABELS[f] ?? f}
                 <select value={mapping[f] ?? ""} onChange={(e) => setMapping({ ...mapping, [f]: e.target.value === "" ? null : Number(e.target.value) })}>
-                  <option value="">(not in file)</option>
+                  <option value="">(Not in File)</option>
                   {preview.headers.map((h, i) => <option key={i} value={i}>{h || `Column ${i + 1}`}</option>)}
                 </select>
               </label>
@@ -134,7 +134,7 @@ function ImportPage() {
             </table></div>
           </div>
           <div className="row">
-            <button className="secondary" disabled={busy} onClick={() => run(true)}>Check rows</button>
+            <button className="secondary" disabled={busy} onClick={() => run(true)}>Check Rows</button>
             <button disabled={busy} onClick={() => run(false)}>Import</button>
           </div>
         </div>
