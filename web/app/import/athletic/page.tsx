@@ -8,7 +8,7 @@ import { detectSeason, PASTE_KEY } from "@/lib/athletic";
 
 type SeasonChoice = { kind: string; year: number; name: string; label: string; default?: boolean };
 type Person = {
-  name: string; grade: number | null; grad_year: number | null; status: "matched" | "likely" | "ambiguous" | "new"; other_sex: boolean;
+  name: string; grade: number | null; grad_year: number | null; status: "matched" | "likely" | "ambiguous" | "new"; other_sex: boolean; graduated: boolean;
   athlete_id: number | null; athlete_name: string | null; candidates: { id: number; name: string }[];
   events: string[]; marks: number;
 };
@@ -65,7 +65,7 @@ function AthleticImport() {
       const p = await api<Preview>("/imports/athletic/preview", { method: "POST", json: body() });
       setPreview(p);
       setChoices(Object.fromEntries(p.athletes.filter((a) => a.status !== "matched")
-        .map((a) => [a.name, a.status === "new" ? "new" : a.status === "likely" ? String(a.candidates[0].id) : ""])));
+        .map((a) => [a.name, a.status === "new" ? (a.graduated ? "skip" : "new") : a.status === "likely" ? String(a.candidates[0].id) : ""])));
     } catch (err) { setError((err as Error).message); setPreview(null); } finally { setBusy(false); }
   }
 
@@ -125,7 +125,8 @@ function AthleticImport() {
             {preview.athletes.length} athletes: {preview.counts.matched} matched to your roster
             {preview.counts.likely > 0 && `, ${preview.counts.likely} likely ${preview.counts.likely === 1 ? "match" : "matches"} to confirm`}
             {preview.counts.ambiguous > 0 && `, ${preview.counts.ambiguous} to choose`}
-            {preview.counts.new > 0 && `, ${preview.counts.new} not on your roster yet (they'll be added)`}.
+            {preview.counts.new - preview.counts.graduated_new > 0 && `, ${preview.counts.new - preview.counts.graduated_new} not on your roster yet (they'll be added)`}
+            {preview.counts.graduated_new > 0 && `, ${preview.counts.graduated_new} already graduated (skipped unless you add them)`}.
           </p>
           <p className="muted small" style={{ margin: 0 }}>
             Dates will be estimated between {preview.date_range[0]} and {preview.date_range[1]}.
@@ -147,8 +148,8 @@ function AthleticImport() {
                         {a.status === "ambiguous" && <option value="">Choose…</option>}
                         {a.status === "likely" && <option disabled>Likely the same athlete:</option>}
                         {a.candidates.map((c) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
-                        <option value="new">Add to roster{a.grad_year ? ` (class of ${a.grad_year})` : ""}</option>
-                        <option value="skip">Skip</option>
+                        <option value="new">{a.graduated ? `Add as graduated (class of ${a.grad_year})` : `Add to roster${a.grad_year ? ` (class of ${a.grad_year})` : ""}`}</option>
+                        <option value="skip">{a.graduated ? "Skip (graduated)" : "Skip"}</option>
                       </select>
                     </td>
                   </tr>

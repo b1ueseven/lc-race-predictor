@@ -326,6 +326,11 @@ def spread_dates(n: int, start: date, end: date) -> list[date]:
 
 # ---- preview and save --------------------------------------------------------
 
+def graduated(grad_year: int | None, today: date) -> bool:
+    """True once the athlete's class has finished high school (school years end Jul 31)."""
+    return grad_year is not None and grad_year <= school_year(today)
+
+
 def _grad_year(grade: int | None, year: int) -> int | None:
     return year + 1 + (12 - grade) if grade and 6 <= grade <= 12 else None
 
@@ -374,7 +379,10 @@ def plan(db: Session, team_id: int, text: str, kind: str, year: int, sex: str, t
     if page_season and page_season != (kind, year):
         warnings.insert(0, f"The page says {season_bounds(page_season[1], page_season[0])[0]}, "
                            f"but {season_bounds(year, kind)[0]} is chosen.")
+    for p in people.values():
+        p["graduated"] = graduated(p["grad_year"], today)
     counts = {k: sum(1 for p in people.values() if p["status"] == k) for k in ("matched", "likely", "ambiguous", "new")}
+    counts["graduated_new"] = sum(1 for p in people.values() if p["status"] == "new" and p["graduated"])
     return {
         "season": season_bounds(year, kind)[0],
         "page_season": ({"kind": page_season[0], "year": page_season[1],
@@ -401,7 +409,9 @@ def save(db: Session, team_id: int, coach_id: int, text: str, kind: str, year: i
          choices: dict[str, object], today: date) -> dict:
     """Save a paste. choices maps a pasted name to an athlete id, "new" (add to roster) or "skip".
 
-    Matched names need no choice. Unmatched names default to "new"; ambiguous ones must be chosen.
+    Matched names need no choice. Unmatched names default to "new", except athletes whose class has
+    already graduated (from an earlier season's page), who default to "skip": they won't be back.
+    Choosing "new" for one adds them as inactive. Ambiguous and likely names must be chosen.
     """
     p = plan(db, team_id, text, kind, year, sex, today)
     page: ParsedPage = p["_page"]
@@ -422,13 +432,13 @@ def save(db: Session, team_id: int, coach_id: int, text: str, kind: str, year: i
         if choice in (None, "") and person["status"] == "matched":
             choice = person["athlete_id"]
         elif choice in (None, "") and person["status"] == "new":
-            choice = "new"
+            choice = "skip" if person["graduated"] else "new"
         if choice == "skip":
             resolved[person["name"]] = None
         elif choice == "new":
             first, _, last = person["name"].partition(" ")
             a = Athlete(team_id=team_id, first_name=first, last_name=last, sex=sex,
-                        grad_year=person["grad_year"], active=True)
+                        grad_year=person["grad_year"], active=not person["graduated"])
             db.add(a)
             db.flush()
             resolved[person["name"]] = a
