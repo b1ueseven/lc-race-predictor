@@ -8,7 +8,7 @@ import { detectSeason, PASTE_KEY } from "@/lib/athletic";
 
 type SeasonChoice = { kind: string; year: number; name: string; label: string; default?: boolean };
 type Person = {
-  name: string; grade: number | null; grad_year: number | null; status: "matched" | "likely" | "ambiguous" | "new"; other_sex: boolean;
+  name: string; grade: number | null; grad_year: number | null; status: "matched" | "likely" | "ambiguous" | "new"; other_sex: boolean; graduated: boolean;
   athlete_id: number | null; athlete_name: string | null; candidates: { id: number; name: string }[];
   events: string[]; marks: number;
 };
@@ -65,7 +65,7 @@ function AthleticImport() {
       const p = await api<Preview>("/imports/athletic/preview", { method: "POST", json: body() });
       setPreview(p);
       setChoices(Object.fromEntries(p.athletes.filter((a) => a.status !== "matched")
-        .map((a) => [a.name, a.status === "new" ? "new" : a.status === "likely" ? String(a.candidates[0].id) : ""])));
+        .map((a) => [a.name, a.status === "new" ? (a.graduated ? "skip" : "new") : a.status === "likely" ? String(a.candidates[0].id) : ""])));
     } catch (err) { setError((err as Error).message); setPreview(null); } finally { setBusy(false); }
   }
 
@@ -84,14 +84,28 @@ function AthleticImport() {
   return (
     <div className="stack">
       <div>
-        <h1>Paste a season from Athletic.net</h1>
-        <p className="muted small" style={{ margin: 0 }}>
-          On Athletic.net, open your team&apos;s season results for boys or girls, select the whole page, copy it and
-          paste it below, or choose a .txt file you saved it in. Each athlete&apos;s races stay in order, but the page has no meet dates, so dates are spread
-          through the season and marked as estimated. Pasting the same season again replaces what the last paste
-          saved, so nothing is counted twice. Field events, relays (other than relay splits) and Unified,
-          Ambulatory or Wheelchair races are skipped.
-        </p>
+        <h1>Import a season from Athletic.net</h1>
+        <p className="muted small" style={{ margin: 0 }}>One season, boys or girls, in one step.</p>
+      </div>
+      <div className="panel stack" style={{ gap: 8 }}>
+        <h2 style={{ margin: 0 }}>How to copy it from Athletic.net</h2>
+        <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6 }}>
+          <li>Open your <strong>team page</strong> on Athletic.net.</li>
+          <li>Click <strong>Reports</strong>, then <strong>Event Progress</strong>.</li>
+          <li>Check that the <strong>season</strong> at the top is the one you want, and choose boys or girls.</li>
+          <li>Select all the athletes and events you want (Ctrl+A or Cmd+A selects the whole page) and copy.</li>
+          <li>Paste below, or save it as a .txt file and choose that file. Then pick Boys or Girls here and click Check paste.</li>
+        </ol>
+        <details className="small">
+          <summary>What gets imported</summary>
+          <ul style={{ margin: "6px 0 0", paddingLeft: 20, lineHeight: 1.6 }}>
+            <li>Running events and relay splits. Field events, full relays and Unified, Ambulatory or Wheelchair races are skipped.</li>
+            <li>The season is read from the page title (for example &quot;2026 Outdoor Event Progress&quot;).</li>
+            <li>The page has no meet dates, so each athlete&apos;s races keep their order and get estimated dates through the season.</li>
+            <li>Pasting the same season again replaces the last paste, so nothing is counted twice.</li>
+            <li>Athletes who have already graduated are skipped unless they&apos;re on your roster or you add them.</li>
+          </ul>
+        </details>
       </div>
       <div className="panel stack" style={{ gap: 12 }}>
         <div className="row">
@@ -125,7 +139,8 @@ function AthleticImport() {
             {preview.athletes.length} athletes: {preview.counts.matched} matched to your roster
             {preview.counts.likely > 0 && `, ${preview.counts.likely} likely ${preview.counts.likely === 1 ? "match" : "matches"} to confirm`}
             {preview.counts.ambiguous > 0 && `, ${preview.counts.ambiguous} to choose`}
-            {preview.counts.new > 0 && `, ${preview.counts.new} not on your roster yet (they'll be added)`}.
+            {preview.counts.new - preview.counts.graduated_new > 0 && `, ${preview.counts.new - preview.counts.graduated_new} not on your roster yet (they'll be added)`}
+            {preview.counts.graduated_new > 0 && `, ${preview.counts.graduated_new} already graduated (skipped unless you add them)`}.
           </p>
           <p className="muted small" style={{ margin: 0 }}>
             Dates will be estimated between {preview.date_range[0]} and {preview.date_range[1]}.
@@ -147,8 +162,8 @@ function AthleticImport() {
                         {a.status === "ambiguous" && <option value="">Choose…</option>}
                         {a.status === "likely" && <option disabled>Likely the same athlete:</option>}
                         {a.candidates.map((c) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
-                        <option value="new">Add to roster{a.grad_year ? ` (class of ${a.grad_year})` : ""}</option>
-                        <option value="skip">Skip</option>
+                        <option value="new">{a.graduated ? `Add as graduated (class of ${a.grad_year})` : `Add to roster${a.grad_year ? ` (class of ${a.grad_year})` : ""}`}</option>
+                        <option value="skip">{a.graduated ? "Skip (graduated)" : "Skip"}</option>
                       </select>
                     </td>
                   </tr>

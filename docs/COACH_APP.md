@@ -146,6 +146,10 @@ Athletic.net, whose terms forbid automated collection.
   matches. Unmatched names are added to
   the roster by default (grad year from grade); the coach picks for
   ambiguous ones.
+- Athletes whose class has already graduated (grad year from grade, at or
+  before the current school year) are skipped by default when they aren't
+  on the roster, so pasting an old season doesn't bring back graduated
+  seniors. The coach can still add one; they're added as inactive.
 - Re-pasting a season replaces the marks the previous paste saved for
   each athlete and event (source `athletic_season`). A pasted mark equal
   to one already entered another way is not added again.

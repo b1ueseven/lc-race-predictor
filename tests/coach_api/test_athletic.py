@@ -3,13 +3,29 @@
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from coach_api.athletic import NameMatcher, parse_page, spread_dates
 from coach_api.models import Athlete
 
 from .test_api import add_athlete
 
 PAGE = (Path(__file__).parent.parent / "fixtures" / "athletic_season_synthetic.txt").read_text()
-SEASON = {"kind": "outdoor", "year": 2024, "sex": "M"}  # "2025 Outdoor": always in the past
+SEASON = {"kind": "outdoor", "year": 2024, "sex": "M"}  # "2025 Outdoor"
+
+
+def _today(monkeypatch, d: date):
+    class FakeDate(date):
+        @classmethod
+        def today(cls):
+            return d
+    monkeypatch.setattr("coach_api.routers.imports.date", FakeDate)
+
+
+@pytest.fixture(autouse=True)
+def june_2025(monkeypatch):
+    """Just after the 2025 outdoor season: the seniors on the page haven't graduated yet (Jul 31)."""
+    _today(monkeypatch, date(2025, 6, 15))
 
 
 def test_parse_page_keeps_running_events_in_order():
@@ -168,3 +184,21 @@ def test_preview_flags_likely_matches_other_sex_and_season(coach):
 def test_spreadsheet_upload_points_season_pages_to_the_paste_import(coach):
     r = coach.post("/imports/preview", data={"kind": "results"}, files={"file": ("boys.txt", PAGE.encode())})
     assert r.status_code == 422 and "Athletic.net season page" in r.json()["detail"]
+
+
+def test_graduated_athletes_are_skipped_by_default(coach, monkeypatch):
+    _today(monkeypatch, date(2026, 12, 17))  # the 2025 page's seniors (class of 2025) and juniors (2026) are gone
+    add_athlete(coach, first_name="Alex", last_name="Sample", grad_year=2026)  # already on the roster: still imported
+    pv = coach.post("/imports/athletic/preview", json={"text": PAGE, **SEASON}).json()
+    people = {p["name"]: p for p in pv["athletes"]}
+    assert people["Casey Newname"]["graduated"] and people["Casey Newname"]["grad_year"] == 2025
+    assert not people["Riley Placeholder III"]["graduated"]  # grade 9 in 2025: class of 2028
+    assert pv["counts"]["graduated_new"] == 2  # Casey and Sam De Mock (grade 12)
+    res = coach.post("/imports/athletic/commit", json={"text": PAGE, **SEASON}).json()
+    assert "Casey Newname" in res["skipped_names"]
+    names = {a["name"] for a in coach.get("/athletes").json()}
+    assert "Casey Newname" not in names and "Alex Sample" in names
+    # The coach can still add a graduate (for the history and the models); they're added as inactive.
+    coach.post("/imports/athletic/commit", json={"text": PAGE, **SEASON, "choices": {"Casey Newname": "new"}})
+    casey = next(a for a in coach.get("/athletes?include_inactive=true").json() if a["name"] == "Casey Newname")
+    assert casey["active"] is False
