@@ -73,6 +73,7 @@ class PastedAthlete:
     grade: int | None
     marks: list[tuple[float, bool]] = field(default_factory=list)  # (seconds, hand timed)
     dates: list[date] = field(default_factory=list)  # real race dates, when the page has them
+    sex: str | None = None  # from the page's Mens/Womens block; None = the Boys/Girls choice
 
 
 @dataclass
@@ -209,16 +210,20 @@ def parse_dated(text: str, kind: str, year: int, sex: str) -> ParsedPage | None:
         return None
     warnings = sorted({w for pg in pages for w in pg.warnings})
     want = _bests_year(kind, year)
-    mine = [pg for pg in pages if pg.sex == sex]
-    if not mine and pages:
-        other = "girls" if sex == "M" else "boys"
-        warnings.insert(0, f"This page only has {other}' results. Choose {other.capitalize()} above.")
-    page = next((pg for pg in mine if pg.year == want), None)
-    if page is None and mine:
-        page = max(mine, key=lambda pg: pg.year)
-        warnings.insert(0, f"The page has no {want} results, so its {page.year} results are shown.")
+    # A Season Bests page holds boys and girls together: import both, each runner's sex from its block.
+    # A Results Grid page is one sex, the Boys/Girls choice.
+    both = what == "Season Bests"
+    chosen = []
+    for s_ in (("M", "F") if both else (sex,)):
+        mine = [pg for pg in pages if pg.sex == s_]
+        page = next((pg for pg in mine if pg.year == want), None)
+        if page is None and mine:
+            page = max(mine, key=lambda pg: pg.year)
+            warnings.insert(0, f"The page has no {want} results, so its {page.year} results are shown.")
+        if page is not None:
+            chosen.append(page)
     sections: dict[str, Section] = {}
-    if page is not None:
+    for page in chosen:
         for r in page.runners:
             for col, sec, code in sorted(r.cells, key=lambda c: page.meets[c[0]][0]):
                 section = sections.get(code)
@@ -227,9 +232,10 @@ def parse_dated(text: str, kind: str, year: int, sex: str) -> ParsedPage | None:
                     section = sections[code] = Section(header=f"{code} ({what})", event=ev, skip_reason=reason)
                 if section.skip_reason:
                     continue
-                pa = next((a for a in section.athletes if a.name == r.name), None)
+                psex = page.sex if both else None
+                pa = next((a for a in section.athletes if a.name == r.name and a.sex == psex), None)
                 if pa is None:
-                    pa = PastedAthlete(r.name, r.grade)
+                    pa = PastedAthlete(r.name, r.grade, sex=psex)
                     section.athletes.append(pa)
                 d = page.meets[col][0]
                 if kind == "indoor" and d.month >= 8:
@@ -434,14 +440,16 @@ def plan(db: Session, team_id: int, text: str, kind: str, year: int, sex: str, t
     start, end = meet_window(year, kind, today)
     page = parse_dated(text, kind, year, sex) or parse_page(text)
     everyone = list(db.scalars(select(Athlete).where(Athlete.team_id == team_id)).all())
-    matcher = NameMatcher([a for a in everyone if a.sex == sex])
-    others = NameMatcher([a for a in everyone if a.sex != sex])
+    same_sex = {x: NameMatcher([a for a in everyone if a.sex == x]) for x in ("M", "F")}
+    other_sex_of = {x: NameMatcher([a for a in everyone if a.sex != x]) for x in ("M", "F")}
     any_sex = NameMatcher(everyone)
     people: dict[str, dict] = {}
     for sec in page.used:
         for pa in sec.athletes:
             p = people.get(pa.name)
             if p is None:
+                psex = pa.sex or sex
+                matcher, others = same_sex[psex], other_sex_of[psex]
                 a, candidates = matcher.match(pa.name)
                 other_sex = False
                 if a is None and not candidates:
@@ -453,7 +461,7 @@ def plan(db: Session, team_id: int, text: str, kind: str, year: int, sex: str, t
                     candidates = any_sex.likely(pa.name)
                     status = "likely" if candidates else "new"
                 p = people[pa.name] = {
-                    "name": pa.name, "grade": pa.grade, "grad_year": _grad_year(pa.grade, year),
+                    "name": pa.name, "sex": psex, "grade": pa.grade, "grad_year": _grad_year(pa.grade, year),
                     "status": status, "other_sex": other_sex,
                     "athlete_id": a.id if a else None, "athlete_name": a.name if a else None,
                     "candidates": [{"id": c.id, "name": c.name} for c in candidates],
@@ -526,7 +534,7 @@ def save(db: Session, team_id: int, coach_id: int, text: str, kind: str, year: i
             resolved[person["name"]] = None
         elif choice == "new":
             first, _, last = person["name"].partition(" ")
-            a = Athlete(team_id=team_id, first_name=first, last_name=last, sex=sex,
+            a = Athlete(team_id=team_id, first_name=first, last_name=last, sex=person["sex"],
                         grad_year=person["grad_year"], active=not person["graduated"])
             db.add(a)
             db.flush()

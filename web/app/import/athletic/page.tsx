@@ -5,11 +5,11 @@ import { useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import { api } from "@/lib/api";
 import { detectSeason, PASTE_KEY } from "@/lib/athletic";
-import { usDate } from "@/lib/format";
+import { sexLabel, usDate } from "@/lib/format";
 
 type SeasonChoice = { kind: string; year: number; name: string; label: string; default?: boolean };
 type Person = {
-  name: string; grade: number | null; grad_year: number | null; status: "matched" | "likely" | "ambiguous" | "new"; other_sex: boolean; graduated: boolean;
+  name: string; sex?: string; grade: number | null; grad_year: number | null; status: "matched" | "likely" | "ambiguous" | "new"; other_sex: boolean; graduated: boolean;
   athlete_id: number | null; athlete_name: string | null; candidates: { id: number; name: string }[];
   events: string[]; marks: number;
 };
@@ -84,6 +84,7 @@ function AthleticImport() {
 
   const toChoose = preview?.athletes.filter((a) => a.status !== "matched") ?? [];
   const matched = preview?.athletes.filter((a) => a.status === "matched") ?? [];
+  const mixed = new Set((preview?.athletes ?? []).map((a) => a.sex)).size > 1;
   const unanswered = toChoose.some((a) => !choices[a.name]);
 
   return (
@@ -153,6 +154,7 @@ function AthleticImport() {
             Events: {preview.events.map((e) => `${e.event} (${e.marks})`).join(", ") || "none"}.
             {preview.skipped.length > 0 && <> Skipped: {preview.skipped.map((s) => s.header).join(", ")}.</>}
           </p>
+          {mixed && <p className="muted small" style={{ margin: 0 }}>Boys and girls both come from this page (Mens and Womens), whichever is picked above.</p>}
           {preview.warnings.map((w, i) => <div key={i} className="err">{w}</div>)}
 
           {toChoose.length > 0 && (
@@ -162,7 +164,7 @@ function AthleticImport() {
                 <thead><tr><th>On Athletic.net</th><th>Grade</th><th>Events</th><th>Save As</th></tr></thead>
                 <tbody>{toChoose.map((a) => (
                   <tr key={a.name}>
-                    <td>{a.name}</td><td>{a.grade ?? ""}</td><td>{a.events.join(", ")}</td>
+                    <td>{a.name}{mixed && <span className="muted"> · {sexLabel(a.sex ?? "M")}</span>}</td><td>{a.grade ?? ""}</td><td>{a.events.join(", ")}</td>
                     <td>
                       <select value={choices[a.name] ?? ""} onChange={(e) => setChoices({ ...choices, [a.name]: e.target.value })}>
                         {a.status === "ambiguous" && <option value="">Choose…</option>}
@@ -183,7 +185,7 @@ function AthleticImport() {
             <table className="small">
               <thead><tr><th>On Athletic.net</th><th>Roster</th><th>Races</th></tr></thead>
               <tbody>{matched.map((a) => (
-                <tr key={a.name}><td>{a.name}</td>
+                <tr key={a.name}><td>{a.name}{mixed && <span className="muted"> · {sexLabel(a.sex ?? "M")}</span>}</td>
                   <td>{a.athlete_name}{a.other_sex && <span className="muted"> (listed under the other team on your roster)</span>}</td>
                   <td>{a.marks}</td></tr>
               ))}</tbody>

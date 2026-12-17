@@ -224,20 +224,24 @@ XC_BESTS = (
 def test_xc_season_bests_paste_keeps_real_dates(coach, monkeypatch):
     """Britt's paste: the Season Bests page from the first distance, no title, both sexes."""
     _today(monkeypatch, date(2026, 12, 17))
+    add_athlete(coach, first_name="Gale", last_name="Hart", sex="Girls")
     season = {"kind": "xc", "year": 2026, "sex": "M"}
     pv = coach.post("/imports/athletic/preview", json={"text": XC_BESTS, **season}).json()
     assert pv["season"] == "2026 Cross Country" and pv["dated"] is True
-    assert pv["mark_count"] == 2 and {p["name"] for p in pv["athletes"]} == {"Alex Brook", "Casey Dunn"}
+    # Boys and girls come in together, each matched against their own side of the roster.
+    assert pv["mark_count"] == 3
+    assert {p["name"]: p["sex"] for p in pv["athletes"]} == {"Alex Brook": "M", "Casey Dunn": "M", "Gale Hart": "F"}
+    assert {p["name"]: p["status"] for p in pv["athletes"]}["Gale Hart"] == "matched"
     assert [s["reason"] for s in pv["skipped"]] == ["cross country distance the app doesn't use yet"]
     res = coach.post("/imports/athletic/commit", json={"text": XC_BESTS, **season}).json()
-    assert res["created"] == 2
+    assert res["created"] == 3 and res["athletes_added"] == 2
     roster = {a["name"]: a for a in coach.get("/athletes").json()}
     hist = coach.get(f"/athletes/{roster['Alex Brook']['id']}/history").json()
     (m,) = hist["marks"]
     assert (m["date"], m["event"], m["mark"], m["venue"]) == ("2026-10-31", "5000m", 907.8, "xc")
-    # Girls come from the Womens block of the same paste.
-    girls = coach.post("/imports/athletic/preview", json={"text": XC_BESTS, **season, "sex": "F"}).json()
-    assert [p["name"] for p in girls["athletes"]] == ["Gale Hart"]
+    assert roster["Alex Brook"]["sex"] == "M" and len(roster) == 3  # Gale matched, not added again
+    gale = coach.get(f"/athletes/{roster['Gale Hart']['id']}/history").json()
+    assert [(m["date"], m["mark"]) for m in gale["marks"]] == [("2026-11-07", 1110.1)]
 
 
 def test_xc_pages_are_recognised():
