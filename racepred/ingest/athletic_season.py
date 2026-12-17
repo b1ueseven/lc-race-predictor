@@ -56,6 +56,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from racepred.db import connect, delete_source, ensure_event, init_db
+from racepred.ingest.athletic_xc import GridPage, is_grid, parse_grid_file
 from racepred.marks import parse_time
 
 SOURCE_ID = "athletic.net_manual"
@@ -377,6 +378,8 @@ class Row:
     mark: float
     flag: str  # "", "h" hand timed, "c" converted
     order: str
+    meet: str | None = None  # cross country only: real meet name (track dates are estimated)
+    venue: str = "outdoor"
 
     @property
     def hand(self) -> bool:
@@ -397,8 +400,26 @@ def page_rows(page: Page, salt: bytes) -> list[Row]:
     return rows
 
 
-def _size(page: Page) -> int:
+def grid_rows(page: GridPage, salt: bytes) -> list[Row]:
+    """Cross country rows: real meet dates from the page's Meet List."""
+    tkey = team_key(salt, page.team)
+    rows = []
+    for r in page.runners:
+        key = athlete_key(salt, page.team, r.name)
+        for col, mark, event in r.cells:
+            day, meet = page.meets[col]
+            rows.append(Row(key, tkey, page.sex, page.year, r.grade, day, f"xc:{event}", mark, "",
+                            f"meet {col + 1}", meet, "xc"))
+    return rows
+
+
+def _size(page) -> int:
+    if isinstance(page, GridPage):
+        return page.n_marks
     return sum(len(a.marks) for sec in page.used for a in sec.athletes)
+
+
+_XC_WORDS = re.compile(r"[_ ]+(?:xc|cross[_ ]+country|results[_ ]+grid)\b", re.IGNORECASE)
 
 
 def read_raw(raw_dir: Path) -> tuple[list[Page], list[str]]:
@@ -407,23 +428,35 @@ def read_raw(raw_dir: Path) -> tuple[list[Page], list[str]]:
     kept: dict[tuple, tuple[Page, str]] = {}
     problems = []
     for path in sorted(raw_dir.glob("*.txt")):
+        text = path.read_text(encoding="utf-8", errors="replace")
         try:
-            found = parse_file(path.read_text(encoding="utf-8", errors="replace"), path.stem)
+            if is_grid(text):
+                # "Boys Lewis and Clark XC": the same team and sex label as the track file.
+                team, _, sex = parse_label("", _XC_WORDS.sub("", path.stem))
+                found = parse_grid_file(text, team, sex)
+            else:
+                found = parse_file(text, path.stem)
         except LabelError as e:
             problems.append(f"{path.name}: {e}")
             continue
         for page in found:
-            ident = (normalise_team(page.team), page.year, page.sex)
+            kind = "xc" if isinstance(page, GridPage) else "track"
+            ident = (normalise_team(page.team), page.year, page.sex, kind)
             if ident in kept:
                 other, where = kept[ident]
                 same = _size(other) == _size(page)
-                problems.append(f"{path.name}: {page.year} appears twice ({where}); "
+                problems.append(f"{path.name}: {page.year}{' XC' if kind == 'xc' else ''} appears twice ({where}); "
                                 + ("identical copies, kept one" if same else "kept the copy with more marks"))
-                if (_size(page), len(page.meet_days)) <= (_size(other), len(other.meet_days)):
+                if (_size(page), len(getattr(page, "meet_days", page_meets(page)))) <= \
+                        (_size(other), len(getattr(other, "meet_days", page_meets(other)))):
                     continue
             kept[ident] = (page, path.name)
-            problems += [f"{path.name} {page.year}: {w}" for w in page.warnings]
+            problems += [f"{path.name} {page.year}{' XC' if kind == 'xc' else ''}: {w}" for w in page.warnings]
     return [p for p, _ in kept.values()], problems
+
+
+def page_meets(page) -> list:
+    return page.meets if isinstance(page, GridPage) else page.meet_days
 
 
 def grade_conflicts(rows: list[Row]) -> int:
@@ -439,7 +472,8 @@ def load(raw_dir: Path, db_path: Path, salt_path: Path | None = None) -> dict:
     """Rebuild the athletic.net_manual source from every page in raw_dir."""
     salt = load_salt(salt_path or raw_dir.parent / "salt.txt")
     pages, problems = read_raw(raw_dir)
-    rows = [r for p in pages for r in page_rows(p, salt)]
+    rows = [r for p in pages
+            for r in (grid_rows(p, salt) if isinstance(p, GridPage) else page_rows(p, salt))]
 
     conn = connect(db_path)
     init_db(conn)
@@ -462,8 +496,14 @@ def load(raw_dir: Path, db_path: Path, salt_path: Path | None = None) -> dict:
             athlete_ids[r.athlete] = conn.execute(
                 "INSERT INTO athlete (source_id, source_athlete_id, sex) VALUES (?, ?, ?)",
                 (SOURCE_ID, r.athlete, r.sex)).lastrowid
-        mkey = (r.team, r.year, r.sex)
-        if mkey not in meet_ids:
+        mkey = (r.team, r.year, r.sex, r.venue, r.meet, r.date if r.meet else None)
+        if mkey not in meet_ids and r.meet:
+            meet_ids[mkey] = conn.execute(
+                "INSERT INTO meet (source_id, source_meet_id, name, start_date, end_date, venue_type, state) "
+                "VALUES (?, ?, ?, ?, ?, 'xc', NULL)",
+                (SOURCE_ID, f"{r.team}:xc:{r.year}:{r.sex}:{r.order}", r.meet, r.date.isoformat(),
+                 r.date.isoformat())).lastrowid
+        elif mkey not in meet_ids:
             meet_ids[mkey] = conn.execute(
                 "INSERT INTO meet (source_id, source_meet_id, name, start_date, end_date, venue_type, state) "
                 "VALUES (?, ?, ?, ?, ?, 'outdoor', NULL)",
@@ -474,12 +514,13 @@ def load(raw_dir: Path, db_path: Path, salt_path: Path | None = None) -> dict:
     for r in rows:
         counter[(r.athlete, r.year, r.event)] += 1
         n = counter[(r.athlete, r.year, r.event)]
+        mkey = (r.team, r.year, r.sex, r.venue, r.meet, r.date if r.meet else None)
         conn.execute(
             "INSERT INTO result (source_id, source_result_id, athlete_id, team_id, meet_id, event_code, "
             "event_date, round, mark, raw_mark, status, timing, grade) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', ?, ?)",
             (SOURCE_ID, f"{r.athlete}:{r.year}:{r.event}:{n}", athlete_ids[r.athlete], team_ids[r.team],
-             meet_ids[(r.team, r.year, r.sex)], r.event, r.date.isoformat(), r.order, r.mark,
+             meet_ids[mkey], r.event, r.date.isoformat(), r.order, r.mark,
              f"{r.mark:.2f}{r.flag}",
              "hand" if r.hand else "unknown", str(r.grade) if r.grade else None),
         )
@@ -491,7 +532,8 @@ def load(raw_dir: Path, db_path: Path, salt_path: Path | None = None) -> dict:
 def tally(result: dict) -> str:
     pages, rows = result["pages"], result["rows"]
     teams = {normalise_team(p.team) for p in pages}
-    by_season = Counter((p.year, p.sex) for p in pages)
+    by_season = Counter((p.year, p.sex) for p in pages if not isinstance(p, GridPage))
+    by_xc = Counter((p.year, p.sex) for p in pages if isinstance(p, GridPage))
     seasons_per_kid = defaultdict(set)
     for r in rows:
         seasons_per_kid[r.athlete].add(r.year)
@@ -506,7 +548,13 @@ def tally(result: dict) -> str:
         "races as timed (not hand/converted) by event: " + ", ".join(f"{e} {n}" for e, n in sorted(ev.items())),
         f"grade mismatches across seasons (possible same-name kids): {grade_conflicts(rows)}",
     ]
-    skipped = Counter(s.skip_reason for p in pages for s in p.sections if s.skip_reason)
+    if by_xc:
+        xc = [r for r in rows if r.venue == "xc"]
+        lines.insert(2, "cross country seasons: " + ", ".join(
+            f"{y} {'boys' if s == 'M' else 'girls'} {n}" for (y, s), n in sorted(by_xc.items()))
+            + f" ({len(xc)} races, {len({r.athlete for r in xc})} runners, "
+            + f"{len({r.athlete for r in xc} & {r.athlete for r in rows if r.venue != 'xc'})} also on a track page)")
+    skipped = Counter(s.skip_reason for p in pages for s in getattr(p, "sections", []) if s.skip_reason)
     if skipped:
         lines.append("skipped sections: " + ", ".join(f"{k} {n}" for k, n in skipped.most_common()))
     lines += result["problems"]

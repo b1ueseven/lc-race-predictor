@@ -1,0 +1,22 @@
+Example Valley
+ 2025 Outdoor Results Grid
+Show: 
+11	16	
+
+Alex Testrunner	17:25.5 3	 	17:32.9 3
+10		
+BT
+Ben Sampleton	 	20:01.0 2
+20:01.0 2	19:40.2 3
+Race Distances:1 2.1 Miles |2 2.5 Miles |3 5000 Meters
+(Useful for copying to Excel)
+
+Meet List
+Sep 6
+First Invite
+Sep 13
+Second Invite
+Oct 1
+Third Invite
+Key
+0:00 Improvement

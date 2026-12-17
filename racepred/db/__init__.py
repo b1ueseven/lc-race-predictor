@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from importlib import resources
 from pathlib import Path
@@ -83,7 +84,16 @@ def venue_event_code(base_code: str, venue_type: str) -> str:
 def ensure_event(conn: sqlite3.Connection, code: str) -> None:
     """Make sure an event code (including xc:/road: variants) exists."""
     venue, _, base = code.rpartition(":")
-    name, discipline, distance, unit = EVENTS[base]
+    if base in EVENTS:
+        name, discipline, distance, unit = EVENTS[base]
+    else:  # cross country courses come in any length: "2.5mile", "4500m"
+        m = re.fullmatch(r"(\d+(?:\.\d+)?)(mile|m)", base)
+        if not m:
+            raise KeyError(base)
+        x = float(m[1])
+        distance = x * 1609.344 if m[2] == "mile" else x
+        name = f"{m[1]} Mile" if m[2] == "mile" else f"{m[1]}m"
+        discipline, unit = "distance", "s"
     if venue == "xc":
         name, discipline = f"{name} XC", "xc"
     elif venue == "road":

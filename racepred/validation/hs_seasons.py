@@ -16,7 +16,16 @@ earlier race in the same event that season, compares:
   is for teams the fit never saw.
 
 Season openers (no earlier race in the event that season) are reported
-separately against "repeat last season's best".
+separately against "repeat last season's best", with an "opener fit" that
+starts from last season's best (or, for runners with no track history, from
+their cross country time) and learns how much last fall's cross country
+should move the spring prediction.
+
+Cross country (Results Grid pages, real meet dates) feeds the 800 and 1600:
+the best 5K/6K/8K of the most recent fall, converted to the target distance
+with time x (distance ratio)^1.07, and its change from the fall before
+(growth). The fits learn how much weight a newer XC race gets against older
+track marks.
 
 Dates inside a season are estimated from race order (see the ingest
 module), so cross-event inputs (a 200 helping a 400) are only roughly
@@ -45,6 +54,11 @@ SANE = {"100m": (9.8, 20.0), "200m": (19.5, 40.0), "400m": (44.0, 95.0), "800m":
         "300m": (30.0, 70.0), "3200m": (480.0, 1300.0), "3000m": (450.0, 1200.0),
         "2mile": (480.0, 1300.0), "5000m": (800.0, 2000.0)}
 HAND_TO_FAT = {"100m": 0.24, "200m": 0.24, "400m": 0.14}
+XC_EVENTS = {"xc:5000m": (5000.0, (800.0, 2400.0)), "xc:6000m": (6000.0, (1000.0, 2900.0)),
+             "xc:8000m": (8000.0, (1300.0, 3800.0))}
+XC_TARGETS = {"800m": 800.0, "1600m": 1600.0}
+XC_EXPONENT = 1.07
+XC_MAX_DAYS = 330  # the most recent fall only
 RIDGE = 1.0
 MIN_FIT = 30
 
@@ -63,6 +77,9 @@ class Case:
     n_prior: int
     app: float | None = None
     hs: float | None = None
+    xc: float | None = None  # best XC of the most recent fall, as a target-distance time
+    xc_growth: float | None = None  # change in that from the fall before (negative = faster)
+    opener: float | None = None  # opener fit (leave one team out)
     extra: dict = field(default_factory=dict)
 
 
@@ -79,12 +96,18 @@ def load(conn):
     hist = defaultdict(list)
     info = {}
     for r in rows:
-        lo, hi = SANE.get(r["event_code"], (0, 1e9))
+        code = r["event_code"]
+        if code.startswith("xc:"):
+            if code not in XC_EVENTS:
+                continue  # short frosh/JV courses: not comparable yet
+            lo, hi = XC_EVENTS[code][1]
+        else:
+            lo, hi = SANE.get(code, (0, 1e9))
         if not lo <= r["mark"] <= hi:
             continue
-        info[r["athlete"]] = (r["team"], r["sex"])
-        m = MarkIn(dt.date.fromisoformat(r["event_date"]), r["event_code"], r["mark"],
-                   hand_timed=r["timing"] == "hand")
+        info.setdefault(r["athlete"], (r["team"], r["sex"]))
+        m = MarkIn(dt.date.fromisoformat(r["event_date"]), code.removeprefix("xc:"), r["mark"],
+                   venue="xc" if code.startswith("xc:") else "outdoor", hand_timed=r["timing"] == "hand")
         m.converted = (r["raw_mark"] or "").endswith("c")  # Athletic.net converted mark
         hist[r["athlete"]].append(m)
     return hist, info
@@ -94,6 +117,27 @@ def _fat(m: MarkIn) -> float:
     return m.mark + HAND_TO_FAT.get(m.event, 0.0) if m.hand_timed else m.mark
 
 
+def xc_equivalent(m: MarkIn, target: str) -> float:
+    dist = XC_EVENTS[f"xc:{m.event}"][0]
+    return m.mark * (XC_TARGETS[target] / dist) ** XC_EXPONENT
+
+
+def _xc_inputs(prior: list[MarkIn], target: str, day: dt.date) -> tuple[float | None, float | None]:
+    """(best XC of the most recent fall, change from the fall before), as target-distance times."""
+    if target not in XC_TARGETS:
+        return None, None
+    by_fall = defaultdict(list)
+    for m in prior:
+        if m.venue == "xc" and (day - m.date).days <= XC_MAX_DAYS + 365:
+            by_fall[m.date.year].append(xc_equivalent(m, target))
+    recent = [y for y in by_fall if (day - dt.date(y, 11, 30)).days <= XC_MAX_DAYS]
+    if not recent:
+        return None, None
+    y = max(recent)
+    best = min(by_fall[y])
+    return best, (best - min(by_fall[y - 1])) if by_fall.get(y - 1) else None
+
+
 def build_cases(hist, info) -> list[Case]:
     cases = []
     for aid, marks in hist.items():
@@ -101,22 +145,24 @@ def build_cases(hist, info) -> list[Case]:
         if sex not in ("M", "F"):
             continue
         for t in marks:
-            if t.event not in EVENTS or t.hand_timed or t.converted:
+            if t.venue == "xc" or t.event not in EVENTS or t.hand_timed or t.converted:
                 continue
             season = t.date.year
             prior = [m for m in marks if m.date < t.date]
-            same = [m for m in prior if m.event == t.event and m.date.year == season]
-            prev = [m for m in prior if m.event == t.event and m.date.year == season - 1]
+            track = [m for m in prior if m.venue != "xc"]
+            same = [m for m in track if m.event == t.event and m.date.year == season]
+            prev = [m for m in track if m.event == t.event and m.date.year == season - 1]
             if not prior:
                 continue
             res = predict_all(prior, [], sex, t.date - dt.timedelta(days=1))
             app = next((p["prediction"] for p in res["predictions"] if p["event"] == t.event), None)
+            xc, growth = _xc_inputs(prior, t.event, t.date)
             cases.append(Case(
                 aid, team, sex, t.event, season, t.mark,
                 last=_fat(max(same, key=lambda m: m.date)) if same else None,
                 sb=min(map(_fat, same)) if same else None,
                 prev_best=min(map(_fat, prev)) if prev else None,
-                n_prior=len(same), app=app,
+                n_prior=len(same), app=app, xc=xc, xc_growth=growth,
             ))
     return cases
 
@@ -134,15 +180,42 @@ def _features(c: Case) -> list[float]:
         (c.prev_best - base) if has_prev else 0.0,
         1.0 if has_prev else 0.0,
         min(c.n_prior, 8) / 8,
+        *_xc_features(c, base),
     ]
 
 
-def fit(cases: list[Case]) -> np.ndarray | None:
+def _xc_features(c: Case, base: float) -> list[float]:
+    """Cross country inputs (zero when the runner has none, so a team without XC pages
+    still fits): has XC, XC time - base, growth since the fall before."""
+    has = c.xc is not None
+    return [1.0 if has else 0.0, (c.xc - base) if has else 0.0,
+            c.xc_growth if has and c.xc_growth is not None else 0.0]
+
+
+def opener_base(c: Case) -> float | None:
+    return c.prev_best if c.prev_best is not None else c.xc
+
+
+def _opener_features(c: Case) -> list[float]:
+    base = opener_base(c)
+    has_prev = c.prev_best is not None
+    return [
+        1.0,
+        1.0 if c.sex == "F" else 0.0,
+        (c.app - base) if c.app is not None else 0.0,
+        0.0 if has_prev else 1.0,  # XC only, no track season last year
+        *_xc_features(c, base),
+    ]
+
+
+def fit(cases: list[Case], features=None, base=None) -> np.ndarray | None:
+    features = features or _features
+    base = base or (lambda c: c.sb)
     if len(cases) < MIN_FIT:
         return None
-    X = np.array([_features(c) for c in cases])
-    y = np.array([c.actual - c.sb for c in cases])
-    scale = np.array([c.sb for c in cases])
+    X = np.array([features(c) for c in cases])
+    y = np.array([c.actual - base(c) for c in cases])
+    scale = np.array([base(c) for c in cases])
     # Fit on the share of the season best so 11 s and 5 min races weigh alike.
     Xs, ys = X / scale[:, None], y / scale
     A = Xs.T @ Xs + RIDGE * 1e-4 * np.eye(X.shape[1])
@@ -158,6 +231,14 @@ def predict_hs(w: np.ndarray, c: Case) -> float:
     return c.sb + float(np.array(_features(c)) @ w)
 
 
+def predict_opener(w: np.ndarray, c: Case) -> float:
+    return opener_base(c) + float(np.array(_opener_features(c)) @ w)
+
+
+def _is_opener(c: Case) -> bool:
+    return c.sb is None and opener_base(c) is not None and c.app is not None
+
+
 def cross_validate(cases: list[Case]) -> None:
     """Leave one team out: each team is predicted by a fit on the other teams."""
     by_event = defaultdict(list)
@@ -171,6 +252,18 @@ def cross_validate(cases: list[Case]) -> None:
             for c in group:
                 if c.team == team:
                     c.hs = predict_hs(w, c) if w is not None else None
+    by_event = defaultdict(list)
+    for c in cases:
+        if _is_opener(c):
+            by_event[c.event].append(c)
+    for event, group in by_event.items():
+        teams = sorted({c.team for c in group})
+        for team in teams:
+            w = (fit([c for c in group if c.team != team], _opener_features, opener_base)
+                 if len(teams) > 1 else None)
+            for c in group:
+                if c.team == team:
+                    c.opener = predict_opener(w, c) if w is not None else None
 
 
 # ---- reporting ------------------------------------------------------------------
@@ -215,20 +308,37 @@ def table(cases: list[Case]) -> list[str]:
 
 
 def openers(cases: list[Case]) -> list[str]:
-    out = ["| Event | Races | Repeat last season's best | App now |", "|---|---:|---:|---:|"]
+    out = ["| Event | Runners | Races | Repeat last season's best | App now | Opener fit |",
+           "|---|---|---:|---:|---:|---:|"]
+    groups = (("all with last season", lambda c: c.prev_best is not None),
+              ("with last fall's XC", lambda c: c.prev_best is not None and c.xc is not None),
+              ("XC only, no track last year", lambda c: c.prev_best is None))
     for event in EVENTS:
-        g = [c for c in cases if c.event == event and c.sb is None and c.prev_best is not None and c.app is not None]
-        if g:
-            out.append(f"| {event} | {len(g)} | {mae(abs(c.prev_best - c.actual) for c in g):.2f} | "
-                       f"{mae(abs(c.app - c.actual) for c in g):.2f} |")
+        for label, keep in groups:
+            g = [c for c in cases if c.event == event and _is_opener(c) and keep(c)]
+            if not g:
+                continue
+            gh = [c for c in g if c.opener is not None]
+            rep_best = mae(abs(c.prev_best - c.actual) for c in g) if g[0].prev_best is not None else None
+            out.append(f"| {event} | {label} | {len(g)} | {_cell(rep_best)} | "
+                       f"{mae(abs(c.app - c.actual) for c in g):.2f} | "
+                       f"{_cell(mae(abs(c.opener - c.actual) for c in gh) if len(gh) == len(g) else None)} |")
     return out
 
 
 def coefficients(cases: list[Case]) -> list[str]:
-    names = ["base", "girls", "app - SB", "last - SB", "last season - SB", "has last season", "races so far"]
+    names = ["base", "girls", "app - SB", "last - SB", "last season - SB", "has last season", "races so far",
+             "has XC", "XC - SB", "XC growth"]
     out = ["| Event | " + " | ".join(names) + " |", "|---|" + "---:|" * len(names)]
     for event in EVENTS:
         w = fit([c for c in cases if c.event == event and c.sb is not None and c.app is not None])
+        if w is not None:
+            out.append(f"| {event} | " + " | ".join(f"{x:+.3f}" for x in w) + " |")
+    names = ["base", "girls", "app - base", "XC only", "has XC", "XC - base", "XC growth"]
+    out += ["", "Opener fit (base = last season's best, else the XC time):", "",
+            "| Event | " + " | ".join(names) + " |", "|---|" + "---:|" * len(names)]
+    for event in EVENTS:
+        w = fit([c for c in cases if c.event == event and _is_opener(c)], _opener_features, opener_base)
         if w is not None:
             out.append(f"| {event} | " + " | ".join(f"{x:+.3f}" for x in w) + " |")
     return out
@@ -250,7 +360,8 @@ def report(cases: list[Case], n_teams: int) -> str:
         "",
         "## Season openers",
         "",
-        "First race of the season in an event, for athletes who ran it last season.",
+        "First race of the season in an event, for athletes who ran it last season or ran cross "
+        "country last fall. The opener fit is scored leave one team out.",
         "",
         *openers(cases),
         "",

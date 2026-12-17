@@ -124,3 +124,25 @@ def test_outdoor_headers_indoor_dropped_and_short_file_names():
     pages = at.parse_file(text, "girls example progress")
     assert [(p.year, p.team) for p in pages] == [(2026, "example")]
     assert pages[0].used[0].athletes[0].grade == 10
+
+
+def test_xc_results_grid(tmp_path):
+    import datetime as dt
+    from racepred.ingest.athletic_xc import parse_grid_file
+    from racepred.ingest.athletic_season import load
+
+    src = Path(__file__).parent / "fixtures" / "athletic_xc" / "Boys Example Valley XC.txt"
+    (page,) = parse_grid_file(src.read_text(), "Example Valley", "M")
+    assert page.year == 2025 and len(page.meets) == 3 and page.warnings == []
+    a, b = page.runners
+    assert a.grade == 11 and a.cells == [(0, 1045.5, "5000m"), (2, 1052.9, "5000m")]
+    # wrapped row: the cell at the wrap is repeated on the next line and counted once
+    assert b.grade == 10 and b.cells == [(1, 1201.0, "2.5mile"), (2, 1180.2, "5000m")]
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / src.name).write_text(src.read_text())
+    res = load(raw, tmp_path / "x.db", tmp_path / "salt.txt")
+    xc = [r for r in res["rows"] if r.venue == "xc"]
+    assert len(xc) == 4 and xc[0].date == dt.date(2025, 9, 6) and xc[0].event == "xc:5000m"
+    assert not any("Testrunner" in r.athlete for r in xc)

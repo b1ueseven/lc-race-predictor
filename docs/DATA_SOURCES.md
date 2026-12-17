@@ -46,3 +46,12 @@ tagged `athletic.net_manual` and can be removed with
 python -m racepred.ingest.athletic_season --raw <project files>/data/athletic-seasons/raw --db data/hs_athletic.db
 python -m racepred.validation.hs_seasons --db data/hs_athletic.db --out reports/hs_seasons_v1.md
 ```
+
+**Cross country.** Copy the team's cross country "Results Grid" page for each season
+(one file per team and sex, several seasons per file is fine) and name it like
+`Boys Lewis and Clark XC.txt`, using the same team name as the track file so runners
+link. Each mark carries a distance code from the page's "Race Distances" line, and
+the columns follow the "Meet List", so cross country races keep their real meet and
+date (`racepred/ingest/athletic_xc.py`). "20XX" on the page is the fall of that year.
+The model check (`racepred.validation.hs_seasons`) uses the best 5K/6K/8K of the most
+recent fall, and its change from the fall before, as 800/1600 inputs.
