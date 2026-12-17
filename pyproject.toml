@@ -20,6 +20,7 @@ include = ["racepred*"]
 
 [tool.setuptools.package-data]
 "racepred.db" = ["schema.sql"]
+"racepred.models" = ["hs_middle_weights.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

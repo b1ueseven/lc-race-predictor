@@ -1,0 +1,12 @@
+Metadata-Version: 2.4
+Name: racepred
+Version: 0.1.0
+Summary: Race prediction engine for the Lewis & Clark predictor
+Requires-Python: >=3.12
+Requires-Dist: fastapi==0.165.2
+Requires-Dist: SQLAlchemy==2.1.10
+Requires-Dist: python-multipart==0.0.32
+Requires-Dist: PyJWT==2.15.0
+Requires-Dist: openpyxl==3.1.5
+Requires-Dist: numpy==2.5.5
+Requires-Dist: psycopg[binary]==3.2.13

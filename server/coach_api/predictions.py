@@ -26,11 +26,11 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from racepred.insight.profile import EVENT_LABELS, NEXT_SEASON_GAIN_400, event_profile
-from racepred.models import model_100, model_200, model_middle
+from racepred.models import hs_middle, model_100, model_200, model_middle
 from racepred.models.baseline_400 import InputError, predict_400
 from racepred.models.fitted_middle import FAMILY_OF
 
-MODEL_VERSION = "2026-12-08"
+MODEL_VERSION = "2026-12-17"
 LOOKBACK_DAYS = 365
 WORKOUT_LOOKBACK_DAYS = 42
 HAND_TO_FAT = {"55m": 0.24, "60m": 0.24, "100m": 0.24, "200m": 0.24, "400m": 0.14}
@@ -175,9 +175,31 @@ def _fmt(label, value):
     return f"{label} {value:.2f}"
 
 
+def _hs_middle(event: str, res: dict, marks: list[MarkIn], sex: str, as_of: date) -> dict:
+    """Apply the high school 800/1600 correction (with last fall's XC) when it fits the athlete."""
+    if sex not in ("M", "F"):
+        return res
+    races = [m for m in marks if m.kind == "race" and m.date <= as_of]
+    track = [(m.date, m.event, _fat(m)) for m in races if m.venue != "xc"]
+    xc = [(m.date, m.event, m.mark) for m in races if m.venue == "xc"]
+    got = hs_middle.adjust(event, sex, res["prediction"], track, xc, as_of + timedelta(days=1))
+    if got is None:
+        return res
+    pred, case, xc_used = got
+    shift = pred - res["prediction"]
+    note = f"High school correction ({case}" + (", with last fall's cross country" if xc_used else "") + ")"
+    return {**res, "prediction": pred, "range_low": res["range_low"] + shift,
+            "range_high": res["range_high"] + shift, "inputs_used": [*res["inputs_used"], note]}
+
+
 def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of: date,
-                prediction_type: str = "Current Fitness", fatigue: int = 3) -> dict:
-    """Predictions for every event the athlete's marks support, plus the event profile."""
+                prediction_type: str = "Current Fitness", fatigue: int = 3,
+                hs_adjust: bool = True) -> dict:
+    """Predictions for every event the athlete's marks support, plus the event profile.
+
+    hs_adjust: apply the high school 800/1600 correction (racepred.models.hs_middle). The
+    validation turns it off to score the general model it is built on.
+    """
     if prediction_type not in PREDICTION_TYPES:
         raise InputError(f"Unknown prediction type: {prediction_type!r}")
     inp = Inputs(marks, workouts, as_of)
@@ -257,6 +279,8 @@ def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of:
                     out["errors"].append({"event": event, "message": str(err)})
                     continue
                 if res is not None:
+                    if hs_adjust:
+                        res = _hs_middle(event, res, marks, sex, as_of)
                     out["predictions"].append(_pack(event, res, res["inputs_used"], inp))
     return out
 

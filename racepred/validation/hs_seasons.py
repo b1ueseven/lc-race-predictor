@@ -46,6 +46,7 @@ from pathlib import Path
 import numpy as np
 
 from racepred.db import connect
+from racepred.models import hs_middle
 from server.coach_api.predictions import MarkIn, predict_all
 
 EVENTS = ("100m", "200m", "400m", "800m", "1600m")
@@ -56,9 +57,6 @@ SANE = {"100m": (9.8, 20.0), "200m": (19.5, 40.0), "400m": (44.0, 95.0), "800m":
 HAND_TO_FAT = {"100m": 0.24, "200m": 0.24, "400m": 0.14}
 XC_EVENTS = {"xc:5000m": (5000.0, (800.0, 2400.0)), "xc:6000m": (6000.0, (1000.0, 2900.0)),
              "xc:8000m": (8000.0, (1300.0, 3800.0))}
-XC_TARGETS = {"800m": 800.0, "1600m": 1600.0}
-XC_EXPONENT = 1.07
-XC_MAX_DAYS = 330  # the most recent fall only
 RIDGE = 1.0
 MIN_FIT = 30
 
@@ -117,25 +115,8 @@ def _fat(m: MarkIn) -> float:
     return m.mark + HAND_TO_FAT.get(m.event, 0.0) if m.hand_timed else m.mark
 
 
-def xc_equivalent(m: MarkIn, target: str) -> float:
-    dist = XC_EVENTS[f"xc:{m.event}"][0]
-    return m.mark * (XC_TARGETS[target] / dist) ** XC_EXPONENT
-
-
 def _xc_inputs(prior: list[MarkIn], target: str, day: dt.date) -> tuple[float | None, float | None]:
-    """(best XC of the most recent fall, change from the fall before), as target-distance times."""
-    if target not in XC_TARGETS:
-        return None, None
-    by_fall = defaultdict(list)
-    for m in prior:
-        if m.venue == "xc" and (day - m.date).days <= XC_MAX_DAYS + 365:
-            by_fall[m.date.year].append(xc_equivalent(m, target))
-    recent = [y for y in by_fall if (day - dt.date(y, 11, 30)).days <= XC_MAX_DAYS]
-    if not recent:
-        return None, None
-    y = max(recent)
-    best = min(by_fall[y])
-    return best, (best - min(by_fall[y - 1])) if by_fall.get(y - 1) else None
+    return hs_middle.xc_inputs([(m.date, m.event, m.mark) for m in prior if m.venue == "xc"], target, day)
 
 
 def build_cases(hist, info) -> list[Case]:
@@ -154,7 +135,7 @@ def build_cases(hist, info) -> list[Case]:
             prev = [m for m in track if m.event == t.event and m.date.year == season - 1]
             if not prior:
                 continue
-            res = predict_all(prior, [], sex, t.date - dt.timedelta(days=1))
+            res = predict_all(prior, [], sex, t.date - dt.timedelta(days=1), hs_adjust=False)
             app = next((p["prediction"] for p in res["predictions"] if p["event"] == t.event), None)
             xc, growth = _xc_inputs(prior, t.event, t.date)
             cases.append(Case(
@@ -170,42 +151,15 @@ def build_cases(hist, info) -> list[Case]:
 # ---- HS correction --------------------------------------------------------------
 
 def _features(c: Case) -> list[float]:
-    base = c.sb
-    has_prev = c.prev_best is not None
-    return [
-        1.0,
-        1.0 if c.sex == "F" else 0.0,
-        (c.app - base) if c.app is not None else 0.0,
-        c.last - base,
-        (c.prev_best - base) if has_prev else 0.0,
-        1.0 if has_prev else 0.0,
-        min(c.n_prior, 8) / 8,
-        *_xc_features(c, base),
-    ]
-
-
-def _xc_features(c: Case, base: float) -> list[float]:
-    """Cross country inputs (zero when the runner has none, so a team without XC pages
-    still fits): has XC, XC time - base, growth since the fall before."""
-    has = c.xc is not None
-    return [1.0 if has else 0.0, (c.xc - base) if has else 0.0,
-            c.xc_growth if has and c.xc_growth is not None else 0.0]
+    return hs_middle.inseason_features(c.sex, c.sb, c.app, c.last, c.prev_best, c.n_prior, c.xc, c.xc_growth)
 
 
 def opener_base(c: Case) -> float | None:
-    return c.prev_best if c.prev_best is not None else c.xc
+    return hs_middle.opener_base(c.prev_best, c.xc)
 
 
 def _opener_features(c: Case) -> list[float]:
-    base = opener_base(c)
-    has_prev = c.prev_best is not None
-    return [
-        1.0,
-        1.0 if c.sex == "F" else 0.0,
-        (c.app - base) if c.app is not None else 0.0,
-        0.0 if has_prev else 1.0,  # XC only, no track season last year
-        *_xc_features(c, base),
-    ]
+    return hs_middle.opener_features(c.sex, c.app, c.prev_best, c.xc, c.xc_growth)
 
 
 def fit(cases: list[Case], features=None, base=None) -> np.ndarray | None:
@@ -378,10 +332,25 @@ def report(cases: list[Case], n_teams: int) -> str:
     ])
 
 
+def export_weights(cases: list[Case], path: Path) -> None:
+    """Weights for the app's 800/1600 HS correction (racepred.models.hs_middle), fitted on all teams."""
+    import json
+    out = {}
+    for event in hs_middle.EVENTS:
+        w_in = fit([c for c in cases if c.event == event and c.sb is not None and c.app is not None])
+        w_op = fit([c for c in cases if c.event == event and _is_opener(c)], _opener_features, opener_base)
+        out[event] = {k: [round(float(x), 6) for x in w]
+                      for k, w in (("in_season", w_in), ("opener", w_op)) if w is not None}
+    out["_note"] = (f"Fitted on {len({c.team for c in cases})} high school teams' de-identified season pages "
+                    f"({len(cases)} races); see reports/hs_seasons_v1.md.")
+    path.write_text(json.dumps(out, indent=1) + "\n")
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--db", type=Path, required=True)
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--weights-out", type=Path, help="write the app's 800/1600 weights here")
     args = ap.parse_args(argv)
     conn = connect(args.db)
     hist, info = load(conn)
@@ -390,6 +359,8 @@ def main(argv=None) -> None:
     text = report(cases, len({t for t, _ in info.values()}))
     if args.out:
         args.out.write_text(text)
+    if args.weights_out:
+        export_weights(cases, args.weights_out)
     print(text)
 
 
