@@ -70,6 +70,7 @@ function ImportPage() {
       <div>
         <h1>Import from a spreadsheet</h1>
         <p className="muted small" style={{ margin: 0 }}>CSV or Excel (.xlsx). You&apos;ll match columns and check the rows before anything is saved.</p>
+        <p className="small" style={{ margin: "4px 0 0" }}>Results on Athletic.net? <Link href="/import/athletic">Paste a season page instead</Link>.</p>
       </div>
       <div className="panel stack" style={{ gap: 12 }}>
         <div className="row">

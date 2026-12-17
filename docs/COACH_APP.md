@@ -11,6 +11,7 @@ server/coach_api/       FastAPI server (Python), uses racepred/ for every number
   predictions.py     How logged marks become model inputs (read this first)
   coach_inputs.py    Coach formulas, locked coach picks, and scoring every source against results
   importer.py        CSV/Excel import: roster, past results, workout log, mileage
+  athletic.py        Paste import of a team's Athletic.net season page
   feeds.py           Hook for a licensed results feed (interface only)
   routers/           HTTP endpoints
 web/                 Next.js app (TypeScript)
@@ -116,6 +117,29 @@ Step-by-step account setup: docs/DEPLOY.md. In short:
   Supabase Auth tokens (`SUPABASE_JWT_SECRET`); the sign-in screens would
   then move to Supabase's client.
 * Web: `API_URL` points the Next.js `/api` proxy at the API server.
+
+## Pasting a season from Athletic.net
+
+Import > "Paste a season page" takes a team's season results page copied
+by hand from Athletic.net (one sex, one season). Nothing is fetched from
+Athletic.net, whose terms forbid automated collection.
+
+- The page lists each athlete's marks per event in race order but has no
+  dates or meets. Marks get estimated dates spread evenly across the
+  season's meet weeks (outdoor Mar 15 - May 31, indoor Dec 10 - Feb 28,
+  XC Sep 1 - Nov 10, never past today), with a note saying so. Order
+  within an event is right; order across events is not known.
+- Names are matched to the roster of the chosen sex: same words, then
+  ignoring spaces and hyphens, then same first and last word (middle
+  nicknames, Jr/III), then common nicknames. Unmatched names are added to
+  the roster by default (grad year from grade); the coach picks for
+  ambiguous ones.
+- Re-pasting a season replaces the marks the previous paste saved for
+  each athlete and event (source `athletic_season`). A pasted mark equal
+  to one already entered another way is not added again.
+- Skipped: field events, relay teams (relay splits are kept), Unified,
+  Ambulatory and other adaptive divisions. Times ending in "h" are hand
+  times.
 
 ## Results feed
 
