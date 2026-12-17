@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import { api } from "@/lib/api";
 import { detectSeason, PASTE_KEY } from "@/lib/athletic";
+import { usDate } from "@/lib/format";
 
 type SeasonChoice = { kind: string; year: number; name: string; label: string; default?: boolean };
 type Person = {
@@ -13,7 +14,7 @@ type Person = {
   events: string[]; marks: number;
 };
 type Preview = {
-  season: string; counts: Record<string, number>; date_range: [string, string]; mark_count: number; warnings: string[];
+  season: string; counts: Record<string, number>; date_range: [string, string]; dated?: boolean; mark_count: number; warnings: string[];
   events: { header: string; event: string; athletes: number; marks: number }[];
   skipped: { header: string; reason: string }[]; athletes: Person[];
 };
@@ -46,7 +47,11 @@ function AthleticImport() {
   // Until the coach picks a season, follow the one named in the page title ("2026 Outdoor Event Progress").
   useEffect(() => {
     if (!autoSeason) return;
-    const fromPage = detectSeason(text);
+    let fromPage = detectSeason(text);
+    if (fromPage === "xc:latest") {
+      const xc = seasons.find((x) => x.kind === "xc");  // newest first
+      fromPage = xc ? `xc:${xc.year}` : null;
+    }
     if (fromPage && seasons.some((x) => `${x.kind}:${x.year}` === fromPage)) setSeason(fromPage);
   }, [text, seasons, autoSeason]);
 
@@ -101,7 +106,8 @@ function AthleticImport() {
           <ul style={{ margin: "6px 0 0", paddingLeft: 20, lineHeight: 1.6 }}>
             <li>Running events and relay splits. Field events, full relays and Unified, Ambulatory or Wheelchair races are skipped.</li>
             <li>The season is read from the page title (for example &quot;2026 Outdoor Event Progress&quot;).</li>
-            <li>The page has no meet dates, so each athlete&apos;s races keep their order and get estimated dates through the season.</li>
+            <li>An Event Progress page has no meet dates, so each athlete&apos;s races keep their order and get estimated dates through the season.</li>
+            <li>Cross country works too: paste the team&apos;s <strong>Season Bests</strong> or <strong>Results Grid</strong> page. Those have real meet dates, which are kept. 5K, 6K and 8K races are imported.</li>
             <li>Pasting the same season again replaces the last paste, so nothing is counted twice.</li>
             <li>Athletes who have already graduated are skipped unless they&apos;re on your roster or you add them.</li>
           </ul>
@@ -143,7 +149,7 @@ function AthleticImport() {
             {preview.counts.graduated_new > 0 && `, ${preview.counts.graduated_new} already graduated (skipped unless you add them)`}.
           </p>
           <p className="muted small" style={{ margin: 0 }}>
-            Dates will be estimated between {preview.date_range[0]} and {preview.date_range[1]}.
+            {preview.dated ? "Race dates come from the page. " : `Dates will be estimated between ${usDate(preview.date_range[0])} and ${usDate(preview.date_range[1])}. `}
             Events: {preview.events.map((e) => `${e.event} (${e.marks})`).join(", ") || "none"}.
             {preview.skipped.length > 0 && <> Skipped: {preview.skipped.map((s) => s.header).join(", ")}.</>}
           </p>

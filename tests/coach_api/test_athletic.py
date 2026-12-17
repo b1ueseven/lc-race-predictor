@@ -210,3 +210,38 @@ def test_pb_and_sb_markers_dont_hide_marks():
     (sec,) = page.used
     assert sec.athletes[0].name == "Alex Sample"
     assert sec.athletes[0].marks == [(11.90, False), (11.71, False), (11.52, False)]
+
+
+XC_BESTS = (
+    "5,000 Meters  |\n Mens\nGr\tAge\tAthlete\tMark\tDate\tMeet\n"
+    "1.\t12\t\t\nAB\nAlex Brook\t\t15:07.8 PB\tOct 31\tDistrict Championship...\n"
+    "2.\t11\t16\t\nCD\nCasey Dunn\t\t15:59.1 SB\tSep 12\tOpener Invite\n"
+    " Womens\n1.\t10\t\t\nGH\nGale Hart\t\t18:30.1 PB\tNov 7\tState\n"
+    "3,200 Meters  |\n Mens\n1.\t11\t\t\nCD\nCasey Dunn\t\t10:01.0\tSep 5\tTime Trial\n"
+)
+
+
+def test_xc_season_bests_paste_keeps_real_dates(coach, monkeypatch):
+    """Britt's paste: the Season Bests page from the first distance, no title, both sexes."""
+    _today(monkeypatch, date(2026, 12, 17))
+    season = {"kind": "xc", "year": 2026, "sex": "M"}
+    pv = coach.post("/imports/athletic/preview", json={"text": XC_BESTS, **season}).json()
+    assert pv["season"] == "2026 Cross Country" and pv["dated"] is True
+    assert pv["mark_count"] == 2 and {p["name"] for p in pv["athletes"]} == {"Alex Brook", "Casey Dunn"}
+    assert [s["reason"] for s in pv["skipped"]] == ["cross country distance the app doesn't use yet"]
+    res = coach.post("/imports/athletic/commit", json={"text": XC_BESTS, **season}).json()
+    assert res["created"] == 2
+    roster = {a["name"]: a for a in coach.get("/athletes").json()}
+    hist = coach.get(f"/athletes/{roster['Alex Brook']['id']}/history").json()
+    (m,) = hist["marks"]
+    assert (m["date"], m["event"], m["mark"], m["venue"]) == ("2026-10-31", "5000m", 907.8, "xc")
+    # Girls come from the Womens block of the same paste.
+    girls = coach.post("/imports/athletic/preview", json={"text": XC_BESTS, **season, "sex": "F"}).json()
+    assert [p["name"] for p in girls["athletes"]] == ["Gale Hart"]
+
+
+def test_xc_pages_are_recognised():
+    from coach_api.athletic import detect_season, looks_like_season_page
+    assert looks_like_season_page(XC_BESTS)
+    assert detect_season("2025 Season Bests\n" + XC_BESTS) == ("xc", 2025)
+    assert detect_season(" 2024 Outdoor Results Grid\n") == ("xc", 2024)
