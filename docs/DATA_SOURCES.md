@@ -47,7 +47,7 @@ python -m racepred.ingest.athletic_season --raw <project files>/data/athletic-se
 python -m racepred.validation.hs_seasons --db data/hs_athletic.db --out reports/hs_seasons_v1.md
 ```
 
-**Cross country.** Copy the team's cross country "Results Grid" page for each season
+**Cross country.** Easiest: the team's cross country "Season Bests" page, which lists boys and girls together with each runner's best per distance, its date and meet; name it like `Sehome XC.txt`. Also accepted: Copy the team's cross country "Results Grid" page for each season
 (one file per team and sex, several seasons per file is fine) and name it like
 `Boys Lewis and Clark XC.txt`, using the same team name as the track file so runners
 link. Each mark carries a distance code from the page's "Race Distances" line, and
