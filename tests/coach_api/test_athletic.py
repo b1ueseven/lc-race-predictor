@@ -86,7 +86,7 @@ def test_paste_preview_and_import(coach):
     pv = coach.post("/imports/athletic/preview", json={"text": PAGE, **SEASON})
     assert pv.status_code == 200, pv.text
     pv = pv.json()
-    assert pv["season"] == "2025 Outdoor" and pv["mark_count"] == 15
+    assert pv["season"] == "2025 Outdoor Track" and pv["mark_count"] == 15
     status = {p["name"]: p["status"] for p in pv["athletes"]}
     assert status.pop("Casey Newname") == "new"
     assert set(status.values()) == {"matched"}
@@ -210,3 +210,42 @@ def test_pb_and_sb_markers_dont_hide_marks():
     (sec,) = page.used
     assert sec.athletes[0].name == "Alex Sample"
     assert sec.athletes[0].marks == [(11.90, False), (11.71, False), (11.52, False)]
+
+
+XC_BESTS = (
+    "5,000 Meters  |\n Mens\nGr\tAge\tAthlete\tMark\tDate\tMeet\n"
+    "1.\t12\t\t\nAB\nAlex Brook\t\t15:07.8 PB\tOct 31\tDistrict Championship...\n"
+    "2.\t11\t16\t\nCD\nCasey Dunn\t\t15:59.1 SB\tSep 12\tOpener Invite\n"
+    " Womens\n1.\t10\t\t\nGH\nGale Hart\t\t18:30.1 PB\tNov 7\tState\n"
+    "3,200 Meters  |\n Mens\n1.\t11\t\t\nCD\nCasey Dunn\t\t10:01.0\tSep 5\tTime Trial\n"
+)
+
+
+def test_xc_season_bests_paste_keeps_real_dates(coach, monkeypatch):
+    """Britt's paste: the Season Bests page from the first distance, no title, both sexes."""
+    _today(monkeypatch, date(2026, 12, 17))
+    add_athlete(coach, first_name="Gale", last_name="Hart", sex="Girls")
+    season = {"kind": "xc", "year": 2026, "sex": "M"}
+    pv = coach.post("/imports/athletic/preview", json={"text": XC_BESTS, **season}).json()
+    assert pv["season"] == "2026 Cross Country" and pv["dated"] is True
+    # Boys and girls come in together, each matched against their own side of the roster.
+    assert pv["mark_count"] == 3
+    assert {p["name"]: p["sex"] for p in pv["athletes"]} == {"Alex Brook": "M", "Casey Dunn": "M", "Gale Hart": "F"}
+    assert {p["name"]: p["status"] for p in pv["athletes"]}["Gale Hart"] == "matched"
+    assert [s["reason"] for s in pv["skipped"]] == ["cross country distance the app doesn't use yet"]
+    res = coach.post("/imports/athletic/commit", json={"text": XC_BESTS, **season}).json()
+    assert res["created"] == 3 and res["athletes_added"] == 2
+    roster = {a["name"]: a for a in coach.get("/athletes").json()}
+    hist = coach.get(f"/athletes/{roster['Alex Brook']['id']}/history").json()
+    (m,) = hist["marks"]
+    assert (m["date"], m["event"], m["mark"], m["venue"]) == ("2026-10-31", "5000m", 907.8, "xc")
+    assert roster["Alex Brook"]["sex"] == "M" and len(roster) == 3  # Gale matched, not added again
+    gale = coach.get(f"/athletes/{roster['Gale Hart']['id']}/history").json()
+    assert [(m["date"], m["mark"]) for m in gale["marks"]] == [("2026-11-07", 1110.1)]
+
+
+def test_xc_pages_are_recognised():
+    from coach_api.athletic import detect_season, looks_like_season_page
+    assert looks_like_season_page(XC_BESTS)
+    assert detect_season("2025 Season Bests\n" + XC_BESTS) == ("xc", 2025)
+    assert detect_season(" 2024 Outdoor Results Grid\n") == ("xc", 2024)

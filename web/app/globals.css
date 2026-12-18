@@ -251,3 +251,8 @@ hr { border: none; border-top: 1px solid var(--line); margin: 16px 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* Open dropdown lists: readable in both themes (the browser's default highlight was light blue on light text). */
+select option, select optgroup { background: var(--panel); color: var(--text); }
+select option:checked { background: var(--accent); color: var(--accent-ink); }
+select option:disabled { color: var(--muted); }

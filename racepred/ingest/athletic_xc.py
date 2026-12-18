@@ -180,21 +180,35 @@ def parse_grid_file(text: str, team: str, sex: str) -> list[GridPage]:
 _BESTS_HEADER = re.compile(r"^\s*(20\d\d)\s+season bests\s*$", re.IGNORECASE)
 _BESTS_DISTANCE = re.compile(r"^\s*([\d.,]+)\s*(miles?|meters?|k|km)\s*\|?\s*$", re.IGNORECASE)
 _BESTS_SEX = re.compile(r"^\s*(mens|womens|boys|girls)\s*$", re.IGNORECASE)
-_BESTS_RANK = re.compile(r"^\s*\d+\.\t(\d{1,2})?\t")
-_BESTS_ROW = re.compile(r"^([^\t]*[A-Za-z][^\t]*)\t+(\d{1,2}:\d{2}(?:\.\d{1,2})?)(?:\s*[A-Z]{1,3})?\t"
-                        r"([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})\t(.*)$")
+_BESTS_RANK = re.compile(r"^\s*\d+\.(?:\t|\s+)(\d{1,2})?(?:\t|\s+|$)")
+_BESTS_ROW = re.compile(r"^([^\t]*[A-Za-z][^\t]*?)(?:\t+|\s{2,})(\d{1,2}:\d{2}(?:\.\d{1,2})?)(?:\s*[A-Z]{1,3})?(?:\t|\s{2,})"
+                        r"([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})(?:\t|\s{2,})(.*)$")
 
 
 def is_bests(text: str) -> bool:
     return any(_BESTS_HEADER.match(l) for l in text.splitlines())
 
 
-def parse_bests_file(text: str, team: str) -> list[GridPage]:
-    """Both sexes, every season, from a Season Bests page."""
+def looks_like_bests(text: str) -> bool:
+    """A Season Bests page, with or without its "2026 Season Bests" title: a distance
+    heading followed (within a few lines) by a Mens/Womens block."""
+    lines = [l for l in text.replace("\r", "\n").split("\n") if l.strip()]
+    for i, line in enumerate(lines):
+        if _BESTS_DISTANCE.match(line) and any(_BESTS_SEX.match(l) for l in lines[i + 1:i + 4]):
+            return True
+    return is_bests(text)
+
+
+def parse_bests_file(text: str, team: str, default_year: int | None = None) -> list[GridPage]:
+    """Both sexes, every season, from a Season Bests page.
+
+    default_year is the year for marks before any "2026 Season Bests" title (a paste that
+    starts at the first distance).
+    """
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     pages: dict[tuple[int, str], GridPage] = {}
     runners: dict[tuple[int, str, str], GridRunner] = {}
-    year = event = sex = None
+    year, event, sex = default_year, None, None
     grade = None
     for line in lines:
         if m := _BESTS_HEADER.match(line):

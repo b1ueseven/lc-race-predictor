@@ -45,11 +45,12 @@ from datetime import date, timedelta
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from racepred.ingest import athletic_xc as axc
 from racepred.marks import parse_time
 
-from .events import parse_event
+from .events import XC_EVENTS, parse_event
 from .models import Athlete, Mark, Season
-from .seasons import KIND_NAMES, season_bounds, school_year
+from .seasons import KIND_NAMES, label, season_bounds, school_year
 
 SOURCE = "athletic_season"
 MAX_CHARS = 1_000_000
@@ -71,6 +72,8 @@ class PastedAthlete:
     name: str
     grade: int | None
     marks: list[tuple[float, bool]] = field(default_factory=list)  # (seconds, hand timed)
+    dates: list[date] = field(default_factory=list)  # real race dates, when the page has them
+    sex: str | None = None  # from the page's Mens/Womens block; None = the Boys/Girls choice
 
 
 @dataclass
@@ -86,6 +89,7 @@ class Section:
 class ParsedPage:
     sections: list[Section]
     warnings: list[str]
+    dated: bool = False  # marks carry real dates (Season Bests or Results Grid page)
 
     @property
     def used(self) -> list[Section]:
@@ -176,6 +180,72 @@ def parse_page(text: str) -> ParsedPage:
     if not any(s.event and not s.skip_reason for s in sections):
         warnings.append("No running events found. Copy the whole season page, starting at an event name such as \"100 Meters\".")
     return ParsedPage(sections, warnings)
+
+
+# ---- pages with real dates: Season Bests and cross country Results Grid ------------
+
+def _bests_year(kind: str, year: int) -> int:
+    """The year Athletic.net puts on a season's Season Bests page (XC: fall; track: spring)."""
+    return year if kind == "xc" else year + 1
+
+
+def _event_for(code: str, kind: str) -> tuple[str | None, str | None]:
+    """(event code the app stores, reason it's skipped)."""
+    if kind == "xc":
+        return (code, None) if code in XC_EVENTS else (None, "cross country distance the app doesn't use yet")
+    try:
+        ev, relay = parse_event(code)
+    except ValueError:
+        return None, "not a running event"
+    return (ev, None) if not relay else (None, "relay team")
+
+
+def parse_dated(text: str, kind: str, year: int, sex: str) -> ParsedPage | None:
+    """A Season Bests or Results Grid paste as a ParsedPage with real dates, or None for other pages."""
+    if axc.is_grid(text):
+        pages, what = axc.parse_grid_file(text, "", sex), "Results Grid"
+    elif axc.looks_like_bests(text):
+        pages, what = axc.parse_bests_file(text, "", default_year=_bests_year(kind, year)), "Season Bests"
+    else:
+        return None
+    warnings = sorted({w for pg in pages for w in pg.warnings})
+    want = _bests_year(kind, year)
+    # A Season Bests page holds boys and girls together: import both, each runner's sex from its block.
+    # A Results Grid page is one sex, the Boys/Girls choice.
+    both = what == "Season Bests"
+    chosen = []
+    for s_ in (("M", "F") if both else (sex,)):
+        mine = [pg for pg in pages if pg.sex == s_]
+        page = next((pg for pg in mine if pg.year == want), None)
+        if page is None and mine:
+            page = max(mine, key=lambda pg: pg.year)
+            warnings.insert(0, f"The page has no {want} results, so its {page.year} results are shown.")
+        if page is not None:
+            chosen.append(page)
+    sections: dict[str, Section] = {}
+    for page in chosen:
+        for r in page.runners:
+            for col, sec, code in sorted(r.cells, key=lambda c: page.meets[c[0]][0]):
+                section = sections.get(code)
+                if section is None:
+                    ev, reason = _event_for(code, kind)
+                    section = sections[code] = Section(header=f"{code} ({what})", event=ev, skip_reason=reason)
+                if section.skip_reason:
+                    continue
+                psex = page.sex if both else None
+                pa = next((a for a in section.athletes if a.name == r.name and a.sex == psex), None)
+                if pa is None:
+                    pa = PastedAthlete(r.name, r.grade, sex=psex)
+                    section.athletes.append(pa)
+                d = page.meets[col][0]
+                if kind == "indoor" and d.month >= 8:
+                    d = d.replace(year=d.year - 1)  # December meets of the winter season
+                pa.marks.append((sec, False))
+                pa.dates.append(d)
+    out = ParsedPage(list(sections.values()), warnings, dated=True)
+    if not out.used and not warnings:
+        out.warnings.append(f"No races found on this {what} page.")
+    return out
 
 
 # ---- names -----------------------------------------------------------------
@@ -278,7 +348,8 @@ _TITLE = re.compile(r"\b((?:19|20)\d\d)\s+(outdoor|indoor|cross country|xc)?\s*e
 def looks_like_season_page(text: str) -> bool:
     """True for a pasted or saved Athletic.net season page (rather than a spreadsheet)."""
     head = text[:5000].lower()
-    return bool(_TITLE.search(head)) or bool(re.search(r"age\s+gr\s+athlete\s+pb\s+sb", head))
+    return (bool(_TITLE.search(head)) or bool(re.search(r"age\s+gr\s+athlete\s+pb\s+sb", head))
+            or axc.is_grid(text[:20000]) or axc.looks_like_bests(text[:20000]))
 
 
 def detect_season(text: str) -> tuple[str, int] | None:
@@ -289,11 +360,26 @@ def detect_season(text: str) -> tuple[str, int] | None:
     """
     m = _TITLE.search(text[:5000])
     if not m:
+        # Cross country Results Grid ("2026 Results Grid") and Season Bests pages are named by the fall.
+        g = next((m for m in map(axc._GRID_HEADER.match, text[:20000].splitlines()) if m), None)
+        b = re.search(r"\b((?:19|20)\d\d)\s+season bests", text[:5000], re.I)
+        if g:
+            return "xc", int(g.group(1))
+        if b and _xc_distances_only(text):
+            return "xc", int(b.group(1))
         return None
     y = int(m.group(1))
     word = (m.group(2) or "outdoor").lower()
     kind = "xc" if word in ("xc", "cross country") else word
     return kind, (y if kind == "xc" else y - 1)
+
+def _xc_distances_only(text: str) -> bool:
+    """True when every distance heading on a Season Bests page is a cross country distance."""
+    codes = [axc.distance_code(m.group(1).replace(",", ""), m.group(2))
+             for m in (axc._BESTS_DISTANCE.match(l) for l in text.splitlines()) if m]
+    return bool(codes) and all(c.endswith("mile") and c != "mile" or c.endswith("m") and int(c[:-1]) >= 3000
+                               for c in codes)
+
 
 def season_choices(today: date) -> list[dict]:
     """Recent seasons, newest first; the first one that has started is the default."""
@@ -315,7 +401,7 @@ def meet_window(year: int, kind: str, today: date) -> tuple[date, date]:
     end = date(year if em >= 8 else year + 1, em, ed) if kind != "indoor" else _feb_end(year + 1, ed)
     end = min(end, today)
     if end < start:
-        raise ValueError(f"The {season_bounds(year, kind)[0]} season hasn't started yet.")
+        raise ValueError(f"The {label(season_bounds(year, kind)[0])} season hasn't started yet.")
     return start, end
 
 
@@ -352,16 +438,18 @@ def plan(db: Session, team_id: int, text: str, kind: str, year: int, sex: str, t
     if sex not in ("M", "F"):
         raise ValueError("Choose boys or girls.")
     start, end = meet_window(year, kind, today)
-    page = parse_page(text)
+    page = parse_dated(text, kind, year, sex) or parse_page(text)
     everyone = list(db.scalars(select(Athlete).where(Athlete.team_id == team_id)).all())
-    matcher = NameMatcher([a for a in everyone if a.sex == sex])
-    others = NameMatcher([a for a in everyone if a.sex != sex])
+    same_sex = {x: NameMatcher([a for a in everyone if a.sex == x]) for x in ("M", "F")}
+    other_sex_of = {x: NameMatcher([a for a in everyone if a.sex != x]) for x in ("M", "F")}
     any_sex = NameMatcher(everyone)
     people: dict[str, dict] = {}
     for sec in page.used:
         for pa in sec.athletes:
             p = people.get(pa.name)
             if p is None:
+                psex = pa.sex or sex
+                matcher, others = same_sex[psex], other_sex_of[psex]
                 a, candidates = matcher.match(pa.name)
                 other_sex = False
                 if a is None and not candidates:
@@ -373,7 +461,7 @@ def plan(db: Session, team_id: int, text: str, kind: str, year: int, sex: str, t
                     candidates = any_sex.likely(pa.name)
                     status = "likely" if candidates else "new"
                 p = people[pa.name] = {
-                    "name": pa.name, "grade": pa.grade, "grad_year": _grad_year(pa.grade, year),
+                    "name": pa.name, "sex": psex, "grade": pa.grade, "grad_year": _grad_year(pa.grade, year),
                     "status": status, "other_sex": other_sex,
                     "athlete_id": a.id if a else None, "athlete_name": a.name if a else None,
                     "candidates": [{"id": c.id, "name": c.name} for c in candidates],
@@ -385,18 +473,19 @@ def plan(db: Session, team_id: int, text: str, kind: str, year: int, sex: str, t
     warnings = list(page.warnings)
     page_season = detect_season(text)
     if page_season and page_season != (kind, year):
-        warnings.insert(0, f"The page says {season_bounds(page_season[1], page_season[0])[0]}, "
-                           f"but {season_bounds(year, kind)[0]} is chosen.")
+        warnings.insert(0, f"The page says {label(season_bounds(page_season[1], page_season[0])[0])}, "
+                           f"but {label(season_bounds(year, kind)[0])} is chosen.")
     for p in people.values():
         p["graduated"] = graduated(p["grad_year"], today)
     counts = {k: sum(1 for p in people.values() if p["status"] == k) for k in ("matched", "likely", "ambiguous", "new")}
     counts["graduated_new"] = sum(1 for p in people.values() if p["status"] == "new" and p["graduated"])
     return {
-        "season": season_bounds(year, kind)[0],
+        "season": label(season_bounds(year, kind)[0]),
         "page_season": ({"kind": page_season[0], "year": page_season[1],
                          "name": season_bounds(page_season[1], page_season[0])[0]} if page_season else None),
         "counts": counts,
         "date_range": [start.isoformat(), end.isoformat()],
+        "dated": page.dated,
         "events": [{"header": s.header, "event": _label(s), "athletes": len(s.athletes),
                     "marks": sum(len(a.marks) for a in s.athletes)} for s in page.used],
         # Lines that aren't events at all (page titles, relay team members) aren't worth listing.
@@ -445,7 +534,7 @@ def save(db: Session, team_id: int, coach_id: int, text: str, kind: str, year: i
             resolved[person["name"]] = None
         elif choice == "new":
             first, _, last = person["name"].partition(" ")
-            a = Athlete(team_id=team_id, first_name=first, last_name=last, sex=sex,
+            a = Athlete(team_id=team_id, first_name=first, last_name=last, sex=person["sex"],
                         grad_year=person["grad_year"], active=not person["graduated"])
             db.add(a)
             db.flush()
@@ -479,17 +568,20 @@ def save(db: Session, team_id: int, coach_id: int, text: str, kind: str, year: i
             others = [m.mark for m in db.scalars(select(Mark).where(
                 Mark.athlete_id == a.id, Mark.season_id == season.id, Mark.event == sec.event,
                 Mark.kind == mkind, Mark.source != SOURCE))]
-            for (value, hand), d in zip(pa.marks, spread_dates(len(pa.marks), start, end)):
+            dates = pa.dates if len(pa.dates) == len(pa.marks) else spread_dates(len(pa.marks), start, end)
+            for (value, hand), d in zip(pa.marks, dates):
                 hit = next((i for i, o in enumerate(others) if abs(o - value) < 0.005), None)
                 if hit is not None:
                     others.pop(hit)
                     already += 1
                     continue
                 db.add(Mark(athlete_id=a.id, season_id=season.id, date=d, event=sec.event, mark=value,
-                            kind=mkind, venue=kind, hand_timed=hand, notes=NOTE, source=SOURCE,
+                            kind=mkind, venue=kind, hand_timed=hand,
+                            notes="From an Athletic.net Season Bests or Results Grid page" if pa.dates else NOTE,
+                            source=SOURCE,
                             entered_by=coach_id))
                 created += 1
             touched.add(a.id)
-    return {"season": name, "created": created, "replaced": replaced, "already_entered": already,
+    return {"season": label(name), "created": created, "replaced": replaced, "already_entered": already,
             "athletes_added": added, "skipped_names": sorted(n for n, a in resolved.items() if a is None),
             "athletes_changed": sorted(touched)}
