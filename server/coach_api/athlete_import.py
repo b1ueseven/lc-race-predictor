@@ -240,9 +240,9 @@ def _meet(line: str, spans: list[tuple[int, int]]) -> str | None:
     return text[:200] or None
 
 
-# Division cell at the end of a club/USATF result row, e.g. "17-18 F", "Club F", "Open M", "U20 M".
-_DIVISION = re.compile(r"\t\s*(?:\d{1,2}-\d{1,2}|\d{1,2}U|U\d{1,2}|Club|Open|Youth|Masters?)\s*[MFX]?\s*$", re.I)
-_TIME_ONLY = re.compile(r"^\s*\d{1,2}(?::\d{2}){0,2}\.\d{1,3}[hH]?\s*$")
+# Division or round cell at the end of a club/USATF result row: "17-18 F", "Club F", "U20 M", "1 P", "EE F".
+_DIVISION = re.compile(r"\t\s*(?:(?:\d{1,2}-\d{1,2}|\d{1,2}U|U\d{1,2}|Club|Open|Youth|Masters?)\s*[A-Z]?|[A-Z0-9]{1,4}\s+[PFSQ])\s*$", re.I)
+_TIME_ONLY = re.compile(r"^\s*\d{1,2}(?::\d{2}){0,2}\.\d{1,3}[hH]?(?:\s*\([+-]?\d{1,2}(?:\.\d)?\))?\s*$")  # "10.99 (1.4)"
 
 
 def _join_split_rows(lines: list[str]) -> list[tuple[int, str]]:

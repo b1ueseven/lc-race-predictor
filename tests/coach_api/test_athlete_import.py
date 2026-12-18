@@ -176,3 +176,19 @@ def test_club_results_with_time_and_date_on_separate_lines():
         ("800m", 139.41, date(2026, 7, 12), "Region Junior Olympics"),
     ]
     assert not any(r.estimated for r in races)
+
+
+def test_club_results_with_wind_and_round_codes():
+    # Wind after the time ("10.99 (1.4)") and a round/division cell ("1 P", "EE F", "17-18 P"). Synthetic names.
+    text = ("2027 Indoor  EXAMPLE SPEED Club\n60 Meter\n4 \t\t\n7.00\nDec 13, 2026\tExample Speed Games\t1 P\n"
+            "2026 Outdoor  EXAMPLE SPEED Club\n100 Meters\n52 \t\t\n10.99 (1.4)\n"
+            "PB\tJun 19, 2026\tOutdoor Nationals\tEE P\n200 Meters\n1 \t\t\n22.72 (-2.5)\n"
+            "Jun 26, 2026\tInland Junior Olympics\t17-18 F\n400 Meters\n31 \t\t\n49.70\n"
+            "Jul 31, 2026\tNational Junior Olympics\t17-18 P\n")
+    races, _ = parse(text, date(2026, 12, 18))
+    assert [(r.event, r.mark, r.when, r.venue, r.meet) for r in races] == [
+        ("60m", 7.00, date(2026, 12, 13), "indoor", "Example Speed Games"),
+        ("100m", 10.99, date(2026, 6, 19), "outdoor", "Outdoor Nationals"),
+        ("200m", 22.72, date(2026, 6, 26), "outdoor", "Inland Junior Olympics"),
+        ("400m", 49.70, date(2026, 7, 31), "outdoor", "National Junior Olympics"),
+    ]
