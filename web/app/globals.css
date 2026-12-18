@@ -262,3 +262,19 @@ hr { border: none; border-top: 1px solid var(--line); margin: 16px 0; }
 select option, select optgroup { background: var(--panel); color: var(--text); }
 select option:checked { background: var(--accent); color: var(--accent-ink); }
 select option:disabled { color: var(--muted); }
+
+/* Athlete page: every season's races, one table per season with the same column widths so they line up. */
+.season-races + .season-races { margin-top: 18px; }
+.season-races h3 { margin: 14px 0 4px; }
+table.races { table-layout: fixed; width: 100%; }
+table.races th:nth-child(1) { width: 22%; }
+table.races th:nth-child(2) { width: 18%; }
+table.races th:nth-child(3) { width: 16%; }
+table.races th:nth-child(5) { width: 12%; }
+table.races th:nth-child(4), table.races td:nth-child(4) { padding-left: 28px; }
+.badge.sb { margin-left: 8px; font-size: 11px; padding: 1px 7px; vertical-align: 1px; }
+@media (max-width: 720px) {
+  table.races { table-layout: auto; }
+  table.races th { width: auto !important; }
+  table.races th:nth-child(4), table.races td:nth-child(4) { padding-left: 10px; }
+}
