@@ -162,3 +162,17 @@ def test_profile_import_saves_every_season(coach):
     seasons = {s["name"]: s["races"] for s in coach.get(f"/athletes/{a['id']}").json()["seasons"]}
     assert seasons["2026 Cross Country"] == 5 and seasons["2025 Cross Country"] == 2
     assert seasons["2024 Cross Country"] == 2
+
+
+def test_club_results_with_time_and_date_on_separate_lines():
+    # Athletic.net athlete page (club/USATF): place, time alone, then "date<TAB>meet<TAB>division". Synthetic names.
+    text = ("800 Meters\n2 \t\t\n2:25.53\nJun 27, 2026\tInland Junior Olympics\t17-18 F\n"
+            "3 \t\t\n2:19.41\nPB\tJul 12, 2026\tRegion Junior Olympics\t17-18 F\n"
+            "4x800 Relay\n11 \t\t\n9:52.25\nJun 20, 2026\tOutdoor Nationals &amp; U20\n"
+            "Alex Doe, Sam Roe, Pat Poe, Lee Loe\tClub F\n")
+    races, warnings = parse(text, date(2026, 12, 18))
+    assert [(r.event, r.mark, r.when, r.meet) for r in races] == [
+        ("800m", 145.53, date(2026, 6, 27), "Inland Junior Olympics"),
+        ("800m", 139.41, date(2026, 7, 12), "Region Junior Olympics"),
+    ]
+    assert not any(r.estimated for r in races)

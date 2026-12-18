@@ -240,6 +240,33 @@ def _meet(line: str, spans: list[tuple[int, int]]) -> str | None:
     return text[:200] or None
 
 
+# Division cell at the end of a club/USATF result row, e.g. "17-18 F", "Club F", "Open M", "U20 M".
+_DIVISION = re.compile(r"\t\s*(?:\d{1,2}-\d{1,2}|\d{1,2}U|U\d{1,2}|Club|Open|Youth|Masters?)\s*[MFX]?\s*$", re.I)
+_TIME_ONLY = re.compile(r"^\s*\d{1,2}(?::\d{2}){0,2}\.\d{1,3}[hH]?\s*$")
+
+
+def _join_split_rows(lines: list[str]) -> list[tuple[int, str]]:
+    """Athlete pages on Athletic.net show a result over two lines: the time alone, then "Jun 27, 2026<TAB>Meet".
+    Put such pairs back on one line (numbered by the time's line) so the date and meet stay with the time."""
+    out: list[tuple[int, str]] = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if _TIME_ONLY.match(line):
+            j = i + 1
+            while j < len(lines) and not lines[j].strip():
+                j += 1
+            if j < len(lines):
+                nxt = _DIVISION.sub("", athletic.strip_flags(lines[j].strip()))
+                if _TIME.search(nxt) is None and _find_date(nxt, None, date.max)[0] is not None:
+                    out.append((i + 1, f"{line.strip()}\t{nxt}"))
+                    i = j + 1
+                    continue
+        out.append((i + 1, line))
+        i += 1
+    return out
+
+
 def parse(text: str, today: date) -> tuple[list[Race], list[str]]:
     if len(text) > MAX_CHARS:
         raise ValueError("That paste is too long; paste one athlete's results at a time.")
@@ -251,7 +278,7 @@ def parse(text: str, today: date) -> tuple[list[Race], list[str]]:
     sport: str | None = None  # "xc" or "track", when the page says
     in_summary = False  # inside a Rankings / Training Log / Season Records block
     text = html.unescape(text)
-    for n, raw in enumerate(text.replace("\r", "\n").split("\n"), start=1):
+    for n, raw in _join_split_rows(text.replace("\r", "\n").split("\n")):
         line = athletic.strip_flags(raw.strip())
         if not line:
             continue
