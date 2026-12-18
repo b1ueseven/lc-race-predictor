@@ -278,3 +278,86 @@ table.races th:nth-child(4), table.races td:nth-child(4) { padding-left: 28px; }
   table.races th { width: auto !important; }
   table.races th:nth-child(4), table.races td:nth-child(4) { padding-left: 10px; }
 }
+
+/* ---------- Team home page ---------- */
+.hero { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+/* Without a photo: the coach's accent with curved lane lines, like the bend of a track. */
+.hero-banner { position: relative; height: 220px; overflow: hidden;
+  background:
+    repeating-radial-gradient(circle at 108% 170%, transparent 0 46px, rgb(255 255 255 / .16) 46px 48px),
+    radial-gradient(120% 140% at 0% 0%, color-mix(in oklab, var(--accent) 70%, white), transparent 60%),
+    linear-gradient(135deg, var(--accent), color-mix(in oklab, var(--accent) 55%, black)); }
+.hero-banner.has-photo { background: var(--panel-2); }
+.hero-banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hero-banner::after { content: ""; position: absolute; inset: auto 0 0; height: 45%; pointer-events: none;
+  background: linear-gradient(to top, rgb(0 0 0 / .28), transparent); }
+.hero-edit { position: absolute; right: 14px; top: 14px; z-index: 1; padding: 6px 12px; font-size: 13px;
+  background: color-mix(in oklab, var(--panel) 88%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.hero-body { display: flex; align-items: flex-end; gap: 18px; padding: 0 24px; margin-top: -48px; position: relative; }
+.hero-logo { flex: none; width: 112px; height: 112px; border-radius: 26px; overflow: hidden; display: grid; place-items: center;
+  background: linear-gradient(140deg, color-mix(in oklab, var(--accent) 80%, white), var(--accent) 55%, color-mix(in oklab, var(--accent) 75%, black));
+  color: var(--accent-ink); font-size: 38px; font-weight: 750; letter-spacing: -.02em;
+  box-shadow: 0 0 0 5px var(--panel), var(--shadow-lg); }
+.hero-logo img { width: 100%; height: 100%; object-fit: cover; background: var(--panel); }
+.hero-title { padding-bottom: 6px; min-width: 0; }
+.hero-title h1 { font-size: 30px; margin: 0; overflow-wrap: anywhere; }
+.hero-stats { display: grid; grid-template-columns: repeat(6, 1fr); margin: 20px 24px 22px; border: 1px solid var(--line);
+  border-radius: var(--radius-sm); background: var(--panel-2); }
+.stat { padding: 10px 14px; }
+.stat + .stat { border-left: 1px solid var(--line); }
+.stat-value { font-size: 24px; font-weight: 680; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.stat-value.good { color: var(--good); }
+.stat-value.warn { color: var(--warn); }
+.stat-label { font-size: 12px; color: var(--muted); font-weight: 550; }
+.hero-editor { border-top: 1px solid var(--line); padding: 18px 24px 22px; background: color-mix(in oklab, var(--panel-2) 50%, var(--panel)); }
+.editor-images { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.editor-label { font-weight: 600; font-size: 14px; }
+input[type="range"] { padding: 0; border: none; box-shadow: none; accent-color: var(--accent); background: none; }
+
+.home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.home-card { position: relative; overflow: hidden; }
+.home-card.good::before, .home-card.warn::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; }
+.home-card.good::before { background: var(--good); }
+.home-card.warn::before { background: var(--warn); }
+.home-list { list-style: none; margin: 0; padding: 0; }
+.home-list li + li { border-top: 1px solid var(--line); }
+.home-item { display: flex; align-items: center; gap: 12px; padding: 9px 8px; margin: 0 -8px; border-radius: var(--radius-sm); color: var(--text); }
+.home-item:hover { text-decoration: none; background: var(--hover); }
+.home-item-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.home-item-main > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-item-side { display: flex; flex-direction: column; align-items: flex-end; }
+.mono { font-variant-numeric: tabular-nums; }
+.delta { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; min-width: 52px; text-align: right; }
+.delta.good { color: var(--good); }
+.badge.pr { background: color-mix(in oklab, var(--good) 14%, var(--panel)); color: var(--good); border-color: color-mix(in oklab, var(--good) 35%, var(--line)); }
+.spark { flex: none; width: 64px; height: 24px; overflow: visible; }
+.spark polyline { stroke: var(--accent); }
+.spark circle { fill: var(--accent); stroke: var(--panel); stroke-width: 2px; }
+.standards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin-top: 14px; }
+.standard { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px 14px; background: var(--panel); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); white-space: nowrap; }
+.chip:hover { text-decoration: none; background: var(--hover); }
+.chip.met { color: var(--good); border-color: color-mix(in oklab, var(--good) 35%, var(--line)); background: color-mix(in oklab, var(--good) 10%, var(--panel)); }
+.brand-logo { object-fit: cover; padding: 0; background: var(--panel); }
+@media (max-width: 900px) {
+  .home-grid { grid-template-columns: 1fr; }
+  .hero-stats { grid-template-columns: repeat(3, 1fr); }
+  .stat:nth-child(4) { border-left: none; }
+  .stat:nth-child(n+4) { border-top: 1px solid var(--line); }
+}
+@media (max-width: 700px) {
+  .hero-banner { height: 140px; }
+  .hero-body { flex-direction: column; align-items: flex-start; gap: 10px; padding: 0 14px; margin-top: -40px; }
+  .hero-logo { width: 80px; height: 80px; border-radius: 20px; font-size: 28px; box-shadow: 0 0 0 4px var(--panel), var(--shadow-lg); }
+  .hero-title h1 { font-size: 23px; }
+  .hero-stats { margin: 14px 14px 16px; }
+  .stat { padding: 8px 10px; }
+  .stat-value { font-size: 20px; }
+  .hero-editor { padding: 14px; }
+  .editor-images { grid-template-columns: 1fr; gap: 16px; }
+  .hero-edit { top: 10px; right: 10px; }
+}
+@media (max-width: 700px) {
+  .home-item-main > .small { white-space: normal; }
+}

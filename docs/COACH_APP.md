@@ -192,3 +192,28 @@ results sheet or plain notes (server/coach_api/athlete_import.py).
 feed are keyed by `(source="feed:<provider>", source_ref=<result id>)` and
 matched to athletes through `Athlete.external_ids`. Coach-entered marks
 are never changed by a feed. No provider is connected.
+
+## Team home page
+
+The landing page after login (`/`, `GET /team/home`, logic in
+`server/coach_api/team_home.py`). For the team's current season (or its
+latest season with races, when the current one has none yet):
+
+* **Improving**: season best in one of the athlete's last two races in their
+  main event (the event they raced most this season; XC courses count as
+  their own events), at least 0.5% faster than their best before the season
+  (or than their first race, with no earlier mark).
+* **Flat**: 3+ races in the main event and no season best in the last 3, or a
+  season best no faster than before the season.
+* **Closest to a PR**: Most Likely time (latest prediction snapshot) within
+  1.5% of the all-time best, events raced in the past year.
+* **New PRs**: races beating the athlete's earlier best, in the last 30 days
+  of team racing.
+* **Qualifying Marks**: the team's own standards (`team_standards`); met =
+  season best at or under the mark, close = Most Likely (or SB) within 4%.
+
+Banner photo and logo: the browser resizes them (`web/lib/images.ts`), the
+API checks the bytes are PNG, JPEG or WebP (max 2.5 MB) and stores them in
+the `team_profiles` table (Vercel has no lasting disk), served only to the
+team's own coaches at `/team/images/{banner|logo}?v=<version>`. Any coach
+on the team can edit the page; renaming the team stays head coach only.

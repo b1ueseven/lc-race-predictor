@@ -18,7 +18,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 
 from sqlalchemy import (
-    JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint,
+    JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -54,6 +54,38 @@ class CoachSettings(Base):
     coach_id: Mapped[int] = mapped_column(ForeignKey("coaches.id", ondelete="CASCADE"), primary_key=True)
     theme: Mapped[str | None] = mapped_column(Text)  # JSON: {"accent": "#6366f1", "mode": "system"}
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TeamProfile(Base):
+    """The team home page's look: banner photo, logo, and a short line under the team name.
+
+    Images are kept in the database (Vercel has no lasting disk), already
+    resized by the browser, and loaded only when an image is requested
+    (deferred), never with the home page data. Its own table, so the
+    start-up table creation adds it without changing `teams`.
+    """
+    __tablename__ = "team_profiles"
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True)
+    tagline: Mapped[str | None] = mapped_column(String(120))
+    location: Mapped[str | None] = mapped_column(String(120))
+    banner: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    banner_type: Mapped[str | None] = mapped_column(String(30))
+    banner_position: Mapped[int] = mapped_column(Integer, default=50)  # 0 top - 100 bottom: which part of the photo shows
+    logo: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    logo_type: Mapped[str | None] = mapped_column(String(30))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TeamStandard(Base):
+    """A qualifying or goal mark the team tracks on its home page, e.g. "District Qualifier" 800m 2:02.00 boys."""
+    __tablename__ = "team_standards"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    event: Mapped[str] = mapped_column(String(20))
+    sex: Mapped[str | None] = mapped_column(String(1))  # None: boys and girls
+    mark: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Membership(Base):

@@ -46,7 +46,7 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
 // ---- types ------------------------------------------------------------------
 
 export type Me = { coach_id: number; name: string; email: string; team_id: number; team_name: string; role: string; share_for_models: boolean;
-  theme?: { accent: string; mode: "system" | "light" | "dark" } | null };
+  theme?: { accent: string; mode: "system" | "light" | "dark" } | null; team_logo?: number | null };
 
 export type Summary = {
   predictions: Record<string, [number, number, number]>;
@@ -222,4 +222,47 @@ export type Meta = {
   workout_types: string[];
   prediction_types: string[];
   predicted_events: string[];
+};
+
+// ---- team home page -----------------------------------------------------------
+
+export type TeamProfile = {
+  name: string; tagline: string | null; location: string | null;
+  has_banner: boolean; has_logo: boolean; banner_position: number; version: number;
+};
+
+type Who = { athlete_id: number; name: string; sex: "M" | "F"; event_group: string | null };
+
+export type TrendRow = Who & {
+  event: string; event_name: string; season_best: number; season_best_date: string; baseline: number;
+  baseline_label: string; change: number; pct: number; races: number; races_since_best: number;
+  last_race: string; recent: number[]; reason?: string;
+};
+
+export type PrRow = Who & {
+  event: string; event_name: string; predicted: number; range_low: number; range_high: number;
+  pr: number; pr_date: string; gap: number; pct: number;
+};
+
+export type NewPr = Who & { event: string; event_name: string; mark: number; date: string; meet: string | null; improvement: number };
+
+export type Standard = { id: number; name: string; event: string; sex: "M" | "F" | null; mark: number };
+
+export type StandardView = Standard & {
+  event_name: string;
+  met: (Who & { season_best: number })[];
+  close: (Who & { season_best: number | null; predicted: number | null; gap: number; pct: number })[];
+};
+
+export type TeamHome = {
+  team: TeamProfile;
+  season: { id: number; label: string };
+  season_note: string | null;
+  stats: { athletes: number; races: number; racing: number; improving: number; flat: number; recent_prs: number };
+  improving: TrendRow[];
+  flat: TrendRow[];
+  closest_pr: PrRow[];
+  recent_prs: NewPr[];
+  standards: StandardView[];
+  definitions: { improving_pct: number; flat_races: number; pr_window_pct: number; standard_window_pct: number; recent_pr_days: number };
 };
