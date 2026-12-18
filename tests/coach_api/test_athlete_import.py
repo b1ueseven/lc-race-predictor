@@ -172,14 +172,14 @@ def test_club_results_with_time_and_date_on_separate_lines():
             "Alex Doe, Sam Roe, Pat Poe, Lee Loe\tClub F\n")
     races, warnings = parse(text, date(2026, 12, 18))
     assert [(r.event, r.mark, r.when, r.meet) for r in races] == [
-        ("800m", 145.53, date(2026, 6, 27), "Inland Junior Olympics"),
-        ("800m", 139.41, date(2026, 7, 12), "Region Junior Olympics"),
+        ("800m", 145.53, date(2026, 6, 27), "Inland Junior Olympics · 17-18 Final"),
+        ("800m", 139.41, date(2026, 7, 12), "Region Junior Olympics · 17-18 Final"),
     ]
     assert not any(r.estimated for r in races)
 
 
 def test_club_results_with_wind_and_round_codes():
-    # Wind after the time ("10.99 (1.4)") and a round/division cell ("1 P", "EE F", "17-18 P"). Synthetic names.
+    # Wind after the time ("10.99 (1.4)"); the division/round cell is kept, round spelled out. Synthetic names.
     text = ("2027 Indoor  EXAMPLE SPEED Club\n60 Meter\n4 \t\t\n7.00\nDec 13, 2026\tExample Speed Games\t1 P\n"
             "2026 Outdoor  EXAMPLE SPEED Club\n100 Meters\n52 \t\t\n10.99 (1.4)\n"
             "PB\tJun 19, 2026\tOutdoor Nationals\tEE P\n200 Meters\n1 \t\t\n22.72 (-2.5)\n"
@@ -187,8 +187,8 @@ def test_club_results_with_wind_and_round_codes():
             "Jul 31, 2026\tNational Junior Olympics\t17-18 P\n")
     races, _ = parse(text, date(2026, 12, 18))
     assert [(r.event, r.mark, r.when, r.venue, r.meet) for r in races] == [
-        ("60m", 7.00, date(2026, 12, 13), "indoor", "Example Speed Games"),
-        ("100m", 10.99, date(2026, 6, 19), "outdoor", "Outdoor Nationals"),
-        ("200m", 22.72, date(2026, 6, 26), "outdoor", "Inland Junior Olympics"),
-        ("400m", 49.70, date(2026, 7, 31), "outdoor", "National Junior Olympics"),
+        ("60m", 7.00, date(2026, 12, 13), "indoor", "Example Speed Games · 1 Prelim"),
+        ("100m", 10.99, date(2026, 6, 19), "outdoor", "Outdoor Nationals · EE Prelim"),
+        ("200m", 22.72, date(2026, 6, 26), "outdoor", "Inland Junior Olympics · 17-18 Final"),
+        ("400m", 49.70, date(2026, 7, 31), "outdoor", "National Junior Olympics · 17-18 Prelim"),
     ]

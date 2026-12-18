@@ -240,8 +240,14 @@ def _meet(line: str, spans: list[tuple[int, int]]) -> str | None:
     return text[:200] or None
 
 
-# Division or round cell at the end of a club/USATF result row: "17-18 F", "Club F", "U20 M", "1 P", "EE F".
-_DIVISION = re.compile(r"\t\s*(?:(?:\d{1,2}-\d{1,2}|\d{1,2}U|U\d{1,2}|Club|Open|Youth|Masters?)\s*[A-Z]?|[A-Z0-9]{1,4}\s+[PFSQ])\s*$", re.I)
+# Division and round cell at the end of a club/USATF result row: "17-18 F", "Club F", "EE P", "1 P".
+# Kept with the meet name, with the round letter spelled out: "Meet · 17-18 Final".
+_DIVISION = re.compile(r"\t\s*(?P<div>[\w-]{1,8})?\s+(?P<round>[PFSQ])\s*$")
+_ROUNDS = {"P": "Prelim", "F": "Final", "S": "Semifinal", "Q": "Quarterfinal"}
+
+
+def _division(m: re.Match) -> str:
+    return " · " + " ".join(x for x in (m["div"], _ROUNDS[m["round"]]) if x)
 _TIME_ONLY = re.compile(r"^\s*\d{1,2}(?::\d{2}){0,2}\.\d{1,3}[hH]?(?:\s*\([+-]?\d{1,2}(?:\.\d)?\))?\s*$")  # "10.99 (1.4)"
 
 
@@ -257,7 +263,7 @@ def _join_split_rows(lines: list[str]) -> list[tuple[int, str]]:
             while j < len(lines) and not lines[j].strip():
                 j += 1
             if j < len(lines):
-                nxt = _DIVISION.sub("", athletic.strip_flags(lines[j].strip()))
+                nxt = _DIVISION.sub(_division, athletic.strip_flags(lines[j].strip()))
                 if _TIME.search(nxt) is None and _find_date(nxt, None, date.max)[0] is not None:
                     out.append((i + 1, f"{line.strip()}\t{nxt}"))
                     i = j + 1
