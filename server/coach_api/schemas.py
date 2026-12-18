@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date as Date
 
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
@@ -74,6 +74,15 @@ class Me(BaseModel):
     team_name: str
     role: str
     share_for_models: bool = True
+    theme: "ThemeIn | None" = None
+
+
+class ThemeIn(BaseModel):
+    accent: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+    mode: Literal["system", "light", "dark"] = "system"
+
+
+Me.model_rebuild()
 
 
 class TeamPatch(BaseModel):

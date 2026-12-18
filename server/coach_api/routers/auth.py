@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hmac
+import json
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
@@ -10,8 +12,8 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import get_db
-from ..models import Coach, Membership, Team
-from ..schemas import CoachIn, Login, Me, Signup, TeamPatch
+from ..models import Coach, CoachSettings, Membership, Team
+from ..schemas import CoachIn, Login, Me, Signup, TeamPatch, ThemeIn
 from ..security import COOKIE, Ctx, current, hash_password, head_coach, make_token, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -22,10 +24,20 @@ def _set_cookie(response: Response, coach_id: int) -> None:
                         secure=settings.cookie_secure, max_age=settings.token_hours * 3600, path="/")
 
 
-def _me(ctx: Ctx) -> Me:
+def _theme(db: Session | None, coach_id: int) -> ThemeIn | None:
+    row = db.get(CoachSettings, coach_id) if db is not None else None
+    if row is None or not row.theme:
+        return None
+    try:
+        return ThemeIn(**json.loads(row.theme))
+    except (ValueError, TypeError):
+        return None
+
+
+def _me(ctx: Ctx, db: Session | None = None) -> Me:
     return Me(coach_id=ctx.coach.id, name=ctx.coach.name, email=ctx.coach.email, team_id=ctx.team_id,
               team_name=ctx.membership.team.name, role=ctx.membership.role,
-              share_for_models=ctx.membership.team.share_for_models)
+              share_for_models=ctx.membership.team.share_for_models, theme=_theme(db, ctx.coach.id))
 
 
 def _local_only():
@@ -76,8 +88,21 @@ def logout(response: Response):
 
 
 @router.get("/me", response_model=Me)
-def me(ctx: Ctx = Depends(current)):
-    return _me(ctx)
+def me(ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    return _me(ctx, db)
+
+
+@router.put("/theme", response_model=ThemeIn)
+def save_theme(body: ThemeIn, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    """The coach's accent color and light/dark mode, saved to their account so it follows them."""
+    row = db.get(CoachSettings, ctx.coach.id)
+    if row is None:
+        row = CoachSettings(coach_id=ctx.coach.id)
+        db.add(row)
+    row.theme = json.dumps(body.model_dump())
+    row.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return body
 
 
 @router.patch("/team", response_model=Me)
@@ -88,7 +113,7 @@ def update_team(body: TeamPatch, ctx: Ctx = Depends(head_coach), db: Session = D
             setattr(team, k, v)
     db.commit()
     db.refresh(ctx.membership)
-    return _me(ctx)
+    return _me(ctx, db)
 
 
 @router.get("/coaches")

@@ -177,6 +177,22 @@ def get_predictions(athlete_id: int, as_of: date | None = None, prediction_type:
         raise HTTPException(422, str(err)) from err
 
 
+@router.get("/athletes/{athlete_id}/races")
+def get_all_races(athlete_id: int, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    """Every race this athlete has, grouped by season (newest season first), with each season's bests."""
+    a = get_athlete(db, ctx.team_id, athlete_id)
+    marks = db.scalars(select(Mark).where(Mark.athlete_id == a.id).order_by(Mark.date.desc(), Mark.id.desc())).all()
+    by_season: dict[int, list[Mark]] = {}
+    for m in marks:
+        by_season.setdefault(m.season_id, []).append(m)
+    seasons = db.scalars(select(Season).where(Season.id.in_(list(by_season)))
+                         .order_by(Season.start_date.desc())).all() if by_season else []
+    return {"seasons": [{**_season(s),
+                         "marks": [MarkOut.model_validate(m).model_dump(mode="json") for m in by_season[s.id]],
+                         "season_bests": P.season_bests(by_season[s.id])}
+                        for s in seasons if s.team_id == ctx.team_id]}
+
+
 @router.get("/athletes/{athlete_id}/history")
 def get_history(athlete_id: int, season_id: int | None = None, ctx: Ctx = Depends(current),
                 db: Session = Depends(get_db)):

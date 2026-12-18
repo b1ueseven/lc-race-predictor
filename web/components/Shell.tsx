@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, Me } from "@/lib/api";
-import { ThemePicker } from "@/components/Theme";
+import { syncAccountTheme, ThemePicker } from "@/components/Theme";
 
 const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext);
@@ -27,7 +27,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     api<Me>("/auth/me")
-      .then(setMe)
+      .then((m) => { setMe(m); syncAccountTheme(m.theme); })
       .catch(() => (window.location.href = "/login"));
   }, []);
 

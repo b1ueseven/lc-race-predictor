@@ -7,10 +7,19 @@ import { OpportunityPanel, PredictionsPanel } from "@/components/Insights";
 import { RaceForm, WorkoutForm } from "@/components/LogForms";
 import { ImportRaces } from "@/components/ImportRaces";
 import { AccuracyTab, CoachPanel } from "@/components/CoachPanel";
-import { api, Athlete, CoachView, History, Meta, Predictions, Season } from "@/lib/api";
+import { api, Athlete, CoachView, History, Mark, Meta, Predictions, Season } from "@/lib/api";
 import { eventName, fmtTime, sexLabel, shortDate, usDate } from "@/lib/format";
 
 type ProfileResp = { athlete: Athlete; seasons: Season[]; current_season_id: number };
+type SeasonRaces = Season & { marks: Mark[]; season_bests: Record<string, number> };
+
+/** Meet name if there is one; otherwise where the race came from (imports have no meet name). */
+function meetText(m: Mark) {
+  if (m.meet) return m.meet;
+  if (m.source?.startsWith("athletic")) return <span className="muted">Athletic.net import</span>;
+  if (m.source && m.source !== "manual") return <span className="muted">Imported</span>;
+  return "";
+}
 
 function AthletePage() {
   const { id } = useParams<{ id: string }>();
@@ -21,6 +30,7 @@ function AthletePage() {
   const [type, setType] = useState("Current Fitness");
   const [seasonId, setSeasonId] = useState<number | null>(null);
   const [hist, setHist] = useState<History | null>(null);
+  const [allRaces, setAllRaces] = useState<SeasonRaces[] | null>(null);
   const [coachView, setCoachView] = useState<CoachView | null>(null);
   const [logTab, setLogTab] = useState<"race" | "workout" | "import">("race");
   const [histTab, setHistTab] = useState<"races" | "workouts" | "accuracy">("races");
@@ -37,10 +47,13 @@ function AthletePage() {
     if (seasonId) api<History>(`/athletes/${id}/history?season_id=${seasonId}`).then(setHist).catch((e) => setError(e.message));
   }, [id, seasonId]);
 
+  const loadRaces = useCallback(() => api<{ seasons: SeasonRaces[] }>(`/athletes/${id}/races`)
+    .then((r) => setAllRaces(r.seasons)).catch((e) => setError(e.message)), [id]);
+
   const loadCoach = useCallback(() => api<CoachView>(`/athletes/${id}/coach`).then(setCoachView)
     .catch((e) => setError(e.message)), [id]);
 
-  useEffect(() => { loadInfo(); loadCoach(); api<Meta>("/meta").then(setMeta); }, [loadInfo, loadCoach]);
+  useEffect(() => { loadInfo(); loadCoach(); loadRaces(); api<Meta>("/meta").then(setMeta); }, [loadInfo, loadCoach, loadRaces]);
   useEffect(() => { loadPreds(); }, [loadPreds]);
   useEffect(() => { loadHist(); }, [loadHist]);
 
@@ -48,6 +61,7 @@ function AthletePage() {
     if (type === "Current Fitness") setPreds(p); else loadPreds();
     loadInfo();
     loadHist();
+    loadRaces();
     loadCoach();
   }
 
@@ -71,7 +85,7 @@ function AthletePage() {
             {sexLabel(a.sex)}{a.grad_year ? ` · Class of ${a.grad_year}` : ""}{a.event_group ? ` · ${a.event_group}` : ""}{a.code ? ` · ID ${a.code}` : ""}
           </div>
         </div>
-        <div className="row">
+        <div className="row" style={{ alignItems: "flex-end" }}>
           <label>Season
             <select value={seasonId ?? ""} onChange={(e) => setSeasonId(Number(e.target.value))}>
               {info.seasons.map((s) => <option key={s.id} value={s.id}>{s.label}{s.races ? ` (${s.races})` : ""}</option>)}
@@ -86,7 +100,7 @@ function AthletePage() {
       <div className="grid2">
         <div className="stack">
           {preds && <PredictionsPanel data={preds} seasonBests={hist?.season_bests ?? {}} type={type} setType={setType} types={meta.prediction_types} />}
-          {coachView && <CoachPanel athleteId={a.id} preds={type === "Current Fitness" ? preds : null} view={coachView} meta={meta} onChange={() => { loadCoach(); loadHist(); }} />}
+          {coachView && <CoachPanel athleteId={a.id} view={coachView} meta={meta} onChange={() => { loadCoach(); loadHist(); }} />}
           {preds && <div className="show-mobile"><OpportunityPanel profile={preds.profile} /></div>}
           <div className="panel">
             <div className="tabs">
@@ -106,31 +120,45 @@ function AthletePage() {
 
       <div className="panel">
         <div className="row between">
-          <h2 style={{ margin: 0 }}>{hist?.season.label ?? ""}{isCurrent ? "" : <span className="muted"> (not the current season)</span>}</h2>
+          <h2 style={{ margin: 0 }}>History</h2>
         </div>
         <div className="tabs" style={{ marginTop: 10 }}>
-          <button className={histTab === "races" ? "active" : ""} onClick={() => setHistTab("races")}>Races ({hist?.marks.length ?? 0})</button>
+          <button className={histTab === "races" ? "active" : ""} onClick={() => setHistTab("races")}>All Races ({allRaces?.reduce((n, g) => n + g.marks.length, 0) ?? 0})</button>
           <button className={histTab === "workouts" ? "active" : ""} onClick={() => setHistTab("workouts")}>Workouts ({hist?.workouts.length ?? 0})</button>
           <button className={histTab === "accuracy" ? "active" : ""} onClick={() => setHistTab("accuracy")}><span className="hide-mobile">Prediction vs Result</span><span className="show-mobile-inline">Accuracy</span></button>
         </div>
-        {hist && histTab === "races" && (
-          hist.marks.length === 0 ? <p className="muted">No races this season.</p> : (
-            <div className="table-scroll"><table>
-              <thead><tr><th>Date</th><th>Event</th><th className="num">Time</th><th>Meet</th><th className="hide-mobile"></th><th></th></tr></thead>
-              <tbody>
-                {hist.marks.map((m) => (
-                  <tr key={m.id}>
-                    <td className="nowrap"><span className="hide-mobile">{usDate(m.date)}</span><span className="show-mobile-inline">{shortDate(m.date)}</span></td>
-                    <td>{eventName(m.venue === "xc" ? `xc:${m.event}` : m.event)}{m.kind === "relay_split" && " Split"}{m.venue === "indoor" && " (Indoor)"}</td>
-                    <td className="num nowrap">{fmtTime(m.mark)}{m.hand_timed && " h"}{m.wind !== null && <span className="muted small"> ({m.wind > 0 ? "+" : ""}{m.wind})</span>}</td>
-                    <td className="small">{m.meet}</td>
-                    <td className="small muted hide-mobile">{m.source === "manual" ? "" : m.source}</td>
-                    <td><button className="link small" onClick={() => del(`/marks/${m.id}`)} aria-label="Delete race"><span className="hide-mobile">Delete</span><span className="show-mobile-inline">✕</span></button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table></div>
-          )
+        {histTab !== "races" && hist && (
+          <p className="muted small" style={{ margin: "0 0 6px" }}>
+            {hist.season.label}{isCurrent ? "" : " (not the current season)"}. Change it with the Season box at the top.
+          </p>
+        )}
+        {allRaces && histTab === "races" && (
+          allRaces.length === 0 ? <p className="muted">No races yet.</p> : allRaces.map((g) => (
+            <section key={g.id} className="season-races">
+              <h3>
+                {g.label}
+                <span className="muted small"> · {g.marks.length} {g.marks.length === 1 ? "race" : "races"}{g.id === info.current_season_id ? " · Current Season" : ""}</span>
+              </h3>
+              <div className="table-scroll"><table className="races">
+                <thead><tr><th>Date</th><th>Event</th><th className="num">Time</th><th>Meet</th><th></th></tr></thead>
+                <tbody>
+                  {g.marks.map((m) => {
+                    const key = m.venue === "xc" ? `xc:${m.event}` : m.event;
+                    const pb = m.kind === "race" && g.season_bests[key] === m.mark;
+                    return (
+                      <tr key={m.id}>
+                        <td className="nowrap"><span className="hide-mobile">{usDate(m.date)}</span><span className="show-mobile-inline">{shortDate(m.date)}</span></td>
+                        <td>{eventName(key)}{m.kind === "relay_split" && " Split"}{m.venue === "indoor" && " (Indoor)"}</td>
+                        <td className="num nowrap">{fmtTime(m.mark)}{m.hand_timed && " h"}{m.wind !== null && <span className="muted small"> ({m.wind > 0 ? "+" : ""}{m.wind})</span>}{pb && <span className="badge sb">SB</span>}</td>
+                        <td className="small">{meetText(m)}</td>
+                        <td className="num"><button className="link small" onClick={() => del(`/marks/${m.id}`)} aria-label="Delete race"><span className="hide-mobile">Delete</span><span className="show-mobile-inline">✕</span></button></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table></div>
+            </section>
+          ))
         )}
         {hist && histTab === "workouts" && (
           hist.workouts.length === 0 ? <p className="muted">No workouts logged this season. Logging workouts is optional.</p> : (

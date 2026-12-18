@@ -137,6 +137,21 @@ def test_middle_distance_and_xc(coach):
     assert bad.status_code == 422
 
 
+def test_all_races_lists_every_season(coach):
+    a = add_athlete(coach, event_group="Distance")
+    coach.post(f"/athletes/{a['id']}/marks", json={"date": d(400), "event": "1600m", "mark": "5:01.0"})
+    coach.post(f"/athletes/{a['id']}/marks", json={"date": d(60), "event": "5000m", "mark": "17:30",
+                                                    "venue": "xc"})
+    coach.post(f"/athletes/{a['id']}/marks", json={"date": d(50), "event": "5000m", "mark": "17:10",
+                                                    "venue": "xc"})
+    groups = coach.get(f"/athletes/{a['id']}/races").json()["seasons"]
+    assert len(groups) == 2
+    assert sum(len(g["marks"]) for g in groups) == 3
+    assert groups[0]["start_date"] > groups[1]["start_date"]
+    xc = next(g for g in groups if any(m["venue"] == "xc" for m in g["marks"]))
+    assert xc["season_bests"]["xc:5000m"] == 17 * 60 + 10
+
+
 def test_season_history_is_kept(coach):
     a = add_athlete(coach)
     coach.post(f"/athletes/{a['id']}/marks", json={"date": d(400), "event": "400m", "mark": 54.0})
@@ -382,3 +397,15 @@ def test_invite_code_gates_new_teams(client, monkeypatch):
     assert client.post("/auth/signup", json=body).status_code == 403
     assert client.post("/auth/signup", json=body | {"invite_code": "wrong"}).status_code == 403
     assert client.post("/auth/signup", json=body | {"invite_code": " track-2027 "}).status_code == 200
+
+
+def test_theme_follows_the_coach(client):
+    signup(client)
+    assert client.get("/auth/me").json()["theme"] is None
+    r = client.put("/auth/theme", json={"accent": "#ea580c", "mode": "dark"})
+    assert r.status_code == 200, r.text
+    assert client.put("/auth/theme", json={"accent": "orange", "mode": "dark"}).status_code == 422
+    # Another browser: log in fresh and the saved theme comes with the account.
+    other = TestClient(app)
+    other.post("/auth/login", json={"email": "head@example.com", "password": "correct-horse-1"})
+    assert other.get("/auth/me").json()["theme"] == {"accent": "#ea580c", "mode": "dark"}

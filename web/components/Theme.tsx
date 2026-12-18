@@ -1,13 +1,46 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { api } from "@/lib/api";
 import { DEFAULT_THEME, KEY, PRESETS, inkFor, type Mode, type Theme } from "@/lib/theme";
 
 /*
- * Per-coach look: an accent color and light / dark / system mode, saved in
- * this browser (localStorage). THEME_SCRIPT runs in <head> before the page
- * paints so there's no flash of the default theme.
+ * Per-coach look: an accent color and light / dark / system mode. Saved to the
+ * coach's account (PUT /auth/theme) so it follows them to any computer, and
+ * cached in this browser (localStorage) so THEME_SCRIPT can apply it in <head>
+ * before the page paints, with no flash of the default theme.
  */
+
+const CHANGED = "coach-theme-changed";
+
+function valid(t: Partial<Theme> | null | undefined): t is Theme {
+  return !!t && /^#[0-9a-f]{6}$/i.test(t.accent || "") && ["system", "light", "dark"].includes(t.mode as string);
+}
+
+function store(t: Theme) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(t));
+  } catch {}
+}
+
+/**
+ * After login: use the theme saved on the account. If the account has none yet,
+ * save this browser's choice to it so the next computer gets it.
+ */
+export function syncAccountTheme(saved: Theme | null | undefined) {
+  if (valid(saved)) {
+    const local = load();
+    if (local.accent.toLowerCase() !== saved.accent.toLowerCase() || local.mode !== saved.mode) {
+      store(saved);
+      apply(saved);
+      window.dispatchEvent(new Event(CHANGED));
+    }
+    return;
+  }
+  let hasLocal = false;
+  try { hasLocal = !!localStorage.getItem(KEY); } catch {}
+  if (hasLocal) api("/auth/theme", { method: "PUT", json: load() }).catch(() => {});
+}
 
 function load(): Theme {
   try {
@@ -33,8 +66,14 @@ export function ThemePicker({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>(DEFAULT_THEME);
   const wrap = useRef<HTMLDivElement>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  useEffect(() => setTheme(load()), []);
+  useEffect(() => {
+    setTheme(load());
+    const on = () => setTheme(load());
+    window.addEventListener(CHANGED, on);
+    return () => window.removeEventListener(CHANGED, on);
+  }, []);
 
   // Follow the device when set to "system".
   useEffect(() => {
@@ -62,9 +101,10 @@ export function ThemePicker({ compact = false }: { compact?: boolean }) {
     const next = { ...theme, ...patch };
     setTheme(next);
     apply(next);
-    try {
-      localStorage.setItem(KEY, JSON.stringify(next));
-    } catch {}
+    store(next);
+    // Save to the account (quietly: the theme still works on this device if it fails).
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => api("/auth/theme", { method: "PUT", json: next }).catch(() => {}), 400);
   }
 
   const isPreset = PRESETS.some((p) => p.hex.toLowerCase() === theme.accent.toLowerCase());
@@ -103,7 +143,7 @@ export function ThemePicker({ compact = false }: { compact?: boolean }) {
             </div>
           </div>
           <div className="row between small muted">
-            <span>Saved on this device</span>
+            <span>Saved to your account</span>
             <button type="button" className="link small" onClick={() => update(DEFAULT_THEME)}>Reset</button>
           </div>
         </div>

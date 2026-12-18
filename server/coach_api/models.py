@@ -48,6 +48,14 @@ class Coach(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class CoachSettings(Base):
+    """Per-coach preferences that follow the coach to any device (for now, the app's theme)."""
+    __tablename__ = "coach_settings"
+    coach_id: Mapped[int] = mapped_column(ForeignKey("coaches.id", ondelete="CASCADE"), primary_key=True)
+    theme: Mapped[str | None] = mapped_column(Text)  # JSON: {"accent": "#6366f1", "mode": "system"}
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Membership(Base):
     """A coach's access to a team. role: "head" (can manage coaches) or "assistant"."""
     __tablename__ = "memberships"
