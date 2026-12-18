@@ -75,6 +75,8 @@ class Me(BaseModel):
     role: str
     share_for_models: bool = True
     theme: "ThemeIn | None" = None
+    # Version of the team's uploaded logo (GET /team/images/logo?v=...), or None for initials.
+    team_logo: int | None = None
 
 
 class ThemeIn(BaseModel):

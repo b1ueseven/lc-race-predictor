@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import get_db
-from ..models import Coach, CoachSettings, Membership, Team
+from ..models import Coach, CoachSettings, Membership, Team, TeamProfile
 from ..schemas import CoachIn, Login, Me, Signup, TeamPatch, ThemeIn
 from ..security import COOKIE, Ctx, current, hash_password, head_coach, make_token, verify_password
 
@@ -37,7 +37,15 @@ def _theme(db: Session | None, coach_id: int) -> ThemeIn | None:
 def _me(ctx: Ctx, db: Session | None = None) -> Me:
     return Me(coach_id=ctx.coach.id, name=ctx.coach.name, email=ctx.coach.email, team_id=ctx.team_id,
               team_name=ctx.membership.team.name, role=ctx.membership.role,
-              share_for_models=ctx.membership.team.share_for_models, theme=_theme(db, ctx.coach.id))
+              share_for_models=ctx.membership.team.share_for_models, theme=_theme(db, ctx.coach.id),
+              team_logo=_logo(db, ctx.team_id))
+
+
+def _logo(db: Session | None, team_id: int) -> int | None:
+    row = db.get(TeamProfile, team_id) if db is not None else None
+    if row is None or not row.logo_type:
+        return None
+    return int(row.updated_at.timestamp()) if row.updated_at else 1
 
 
 def _local_only():

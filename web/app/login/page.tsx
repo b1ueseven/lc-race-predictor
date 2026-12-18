@@ -26,7 +26,7 @@ export default function LoginPage() {
       } else {
         await api("/auth/signup", { method: "POST", json: form });
       }
-      window.location.href = "/roster";
+      window.location.href = "/";
     } catch (err) {
       setError((err as Error).message);
     } finally {

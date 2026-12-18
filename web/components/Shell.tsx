@@ -5,11 +5,13 @@ import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, Me } from "@/lib/api";
 import { syncAccountTheme, ThemePicker } from "@/components/Theme";
+import { imageUrl } from "@/lib/images";
 
 const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext);
 
-const LINKS = [
+const LINKS: { href: string; label: string; match?: string[]; exact?: boolean }[] = [
+  { href: "/", label: "Home", exact: true },
   { href: "/roster", label: "Roster", match: ["/roster", "/athletes"] },
   { href: "/formulas", label: "Formulas" },
   { href: "/import", label: "Import" },
@@ -29,6 +31,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     api<Me>("/auth/me")
       .then((m) => { setMe(m); syncAccountTheme(m.theme); })
       .catch(() => (window.location.href = "/login"));
+    // The home page's editor announces a new logo or team name.
+    const reload = () => api<Me>("/auth/me").then(setMe).catch(() => {});
+    window.addEventListener("team-logo", reload);
+    return () => window.removeEventListener("team-logo", reload);
   }, []);
 
   async function logout() {
@@ -41,8 +47,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     <MeContext.Provider value={me}>
       <nav className="nav">
         <div className="nav-top">
-          <Link href="/roster" className="brand">
-            <span className="brand-mark" aria-hidden>{initials(me.team_name)}</span>
+          <Link href="/" className="brand">
+            {me.team_logo
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img className="brand-mark brand-logo" src={imageUrl("logo", me.team_logo)} alt="" />
+              : <span className="brand-mark" aria-hidden>{initials(me.team_name)}</span>}
             <span className="brand-name">{me.team_name}</span>
           </Link>
           <span className="spacer" />
@@ -52,7 +61,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="nav-links">
           {LINKS.map((l) => {
-            const on = (l.match ?? [l.href]).some((m) => path === m || path.startsWith(m + "/"));
+            const on = l.exact ? path === l.href : (l.match ?? [l.href]).some((m) => path === m || path.startsWith(m + "/"));
             return (
               <Link key={l.href} href={l.href} className={on ? "active" : undefined} aria-current={on ? "page" : undefined}>
                 {l.label}
