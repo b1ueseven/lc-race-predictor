@@ -382,3 +382,15 @@ def test_invite_code_gates_new_teams(client, monkeypatch):
     assert client.post("/auth/signup", json=body).status_code == 403
     assert client.post("/auth/signup", json=body | {"invite_code": "wrong"}).status_code == 403
     assert client.post("/auth/signup", json=body | {"invite_code": " track-2027 "}).status_code == 200
+
+
+def test_theme_follows_the_coach(client):
+    signup(client)
+    assert client.get("/auth/me").json()["theme"] is None
+    r = client.put("/auth/theme", json={"accent": "#ea580c", "mode": "dark"})
+    assert r.status_code == 200, r.text
+    assert client.put("/auth/theme", json={"accent": "orange", "mode": "dark"}).status_code == 422
+    # Another browser: log in fresh and the saved theme comes with the account.
+    other = TestClient(app)
+    other.post("/auth/login", json={"email": "head@example.com", "password": "correct-horse-1"})
+    assert other.get("/auth/me").json()["theme"] == {"accent": "#ea580c", "mode": "dark"}
