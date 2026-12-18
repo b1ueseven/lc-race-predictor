@@ -1,60 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { AccuracyRow, api, CoachView, Meta, Pick, Predictions, TimelineRow } from "@/lib/api";
+import { AccuracyRow, api, CoachView, Meta, Pick, TimelineRow } from "@/lib/api";
 import { eventName, fmtTime, parseTime, shortDate, today } from "@/lib/format";
 
 const diff = (e: number) => `${e > 0 ? "+" : ""}${e.toFixed(2)}`;
 
-// Model, the team's formulas and the coach's own pick, side by side, plus the pick form and pick history.
-export function CoachPanel({ athleteId, preds, view, meta, onChange }: {
-  athleteId: number; preds: Predictions | null; view: CoachView; meta: Meta; onChange: () => void;
+// The coach's own pick for an upcoming race: the form and the pick history.
+export function CoachPanel({ athleteId, view, meta, onChange }: {
+  athleteId: number; view: CoachView; meta: Meta; onChange: () => void;
 }) {
-  const order = meta.events.map((e) => e.code);
-  const model = new Map((preds?.predictions ?? []).map((p) => [p.event, p]));
-  const upcoming = view.picks.filter((p) => !p.locked).sort((a, b) => a.race_date.localeCompare(b.race_date));
-  const nextPick = new Map<string, Pick>();
-  upcoming.forEach((p) => { if (!nextPick.has(p.event)) nextPick.set(p.event, p); });
-  const formulaEvents = view.formulas.map((f) => f.target_event);
-  const events = [...new Set([...model.keys(), ...formulaEvents, ...nextPick.keys()])]
-    .filter((e) => formulaEvents.includes(e) || nextPick.has(e))
-    .sort((a, b) => order.indexOf(a) - order.indexOf(b));
-
   return (
     <div className="panel">
-      <h2>App, Your Formulas and Your Pick</h2>
-      {events.length === 0 ? (
-        <p className="muted small">
-          Add your own conversions on the <a href="/formulas">Formulas</a> page, or lock in your own prediction for an upcoming race
-          below. They show here next to the app&apos;s prediction.
-        </p>
-      ) : (
-        <div className="table-scroll"><table>
-          <thead><tr><th>Event</th><th className="num">App Model</th><th>Your Formulas</th><th className="num">Your Pick</th></tr></thead>
-          <tbody>
-            {events.map((ev) => {
-              const m = model.get(ev);
-              const fs = view.formulas.filter((f) => f.target_event === ev);
-              const p = nextPick.get(ev);
-              return (
-                <tr key={ev}>
-                  <td><b>{eventName(ev)}</b></td>
-                  <td className="num">{m ? <b>{fmtTime(m.prediction)}</b> : <span className="muted small">none</span>}</td>
-                  <td className="small">
-                    {fs.length === 0 ? <span className="muted">none</span> : fs.map((f) => (
-                      <div key={f.formula_id} title={`${eventName(f.target_event)} = ${f.formula}`}>
-                        {f.predicted !== null ? <b>{fmtTime(f.predicted)}</b> : <span className="muted">–</span>}{" "}
-                        <span className="muted">{f.name}{f.source ? ` (from ${fmtTime(f.source.mark)} on ${shortDate(f.source.date)})` : f.missing ? `: ${f.missing}` : ""}</span>
-                      </div>
-                    ))}
-                  </td>
-                  <td className="num">{p ? <><b>{fmtTime(p.mark)}</b><div className="small muted">{shortDate(p.race_date)}</div></> : <span className="muted small">none</span>}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table></div>
-      )}
+      <h2>Lock In Your Pick</h2>
+      <p className="muted small" style={{ marginTop: -4 }}>Your own prediction for an upcoming race. It&apos;s scored against the result next to the app&apos;s in Prediction vs Result.</p>
       <PickForm athleteId={athleteId} meta={meta} onSaved={onChange} key={athleteId} picks={view.picks} />
     </div>
   );
@@ -85,7 +44,7 @@ function PickForm({ athleteId, meta, onSaved, picks }: { athleteId: number; meta
 
   return (
     <>
-      <h3>{f.id ? "Change Your Pick" : "Lock In Your Own Prediction"}</h3>
+      {f.id ? <h3>Change Your Pick</h3> : null}
       <form onSubmit={submit}>
         <div className="form">
           <label>Event

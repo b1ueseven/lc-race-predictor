@@ -100,7 +100,7 @@ function AthletePage() {
       <div className="grid2">
         <div className="stack">
           {preds && <PredictionsPanel data={preds} seasonBests={hist?.season_bests ?? {}} type={type} setType={setType} types={meta.prediction_types} />}
-          {coachView && <CoachPanel athleteId={a.id} preds={type === "Current Fitness" ? preds : null} view={coachView} meta={meta} onChange={() => { loadCoach(); loadHist(); }} />}
+          {coachView && <CoachPanel athleteId={a.id} view={coachView} meta={meta} onChange={() => { loadCoach(); loadHist(); }} />}
           {preds && <div className="show-mobile"><OpportunityPanel profile={preds.profile} /></div>}
           <div className="panel">
             <div className="tabs">
