@@ -6,14 +6,14 @@ import { eventName, fmtTime, parseTime, shortDate, today } from "@/lib/format";
 
 const diff = (e: number) => `${e > 0 ? "+" : ""}${e.toFixed(2)}`;
 
-// The coach's own pick for an upcoming race: the form and the pick history.
+// The coach's own locked-in prediction for an upcoming race: the form and its history.
 export function CoachPanel({ athleteId, view, meta, onChange }: {
   athleteId: number; view: CoachView; meta: Meta; onChange: () => void;
 }) {
   return (
     <div className="panel">
-      <h2>Lock In Your Pick</h2>
-      <p className="muted small" style={{ marginTop: -4 }}>Your own prediction for an upcoming race. It&apos;s scored against the result next to the app&apos;s in Prediction vs Result.</p>
+      <h2>Your Prediction</h2>
+      <p className="muted small" style={{ marginTop: -4 }}>Lock in your own time for an upcoming race. It&apos;s scored against the result next to the app&apos;s in Prediction vs Result.</p>
       <PickForm athleteId={athleteId} meta={meta} onSaved={onChange} key={athleteId} picks={view.picks} />
     </div>
   );
@@ -38,13 +38,13 @@ function PickForm({ athleteId, meta, onSaved, picks }: { athleteId: number; meta
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
   async function remove(p: Pick) {
-    if (!window.confirm(`Remove your ${eventName(p.event)} pick for ${shortDate(p.race_date)}?`)) return;
+    if (!window.confirm(`Remove your ${eventName(p.event)} prediction for ${shortDate(p.race_date)}?`)) return;
     try { await api(`/picks/${p.id}`, { method: "DELETE" }); onSaved(); } catch (err) { setError((err as Error).message); }
   }
 
   return (
     <>
-      {f.id ? <h3>Change Your Pick</h3> : null}
+      {f.id ? <h3>Change Your Prediction</h3> : null}
       <form onSubmit={submit}>
         <div className="form">
           <label>Event
@@ -53,7 +53,7 @@ function PickForm({ athleteId, meta, onSaved, picks }: { athleteId: number; meta
             </select>
           </label>
           <label>Race Day<input type="date" value={f.race_date} min={today()} onChange={(e) => setF({ ...f, race_date: e.target.value })} required /></label>
-          <label>Your Pick<input value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} placeholder="51.80" required /></label>
+          <label>Your Time<input value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} placeholder="51.80" required /></label>
           <label>Meet (Optional)<input value={f.meet} onChange={(e) => setF({ ...f, meet: e.target.value })} /></label>
           <button disabled={busy}>{f.id ? "Save" : "Lock In"}</button>
           {f.id ? <button type="button" className="secondary" onClick={() => setF(blank)}>Cancel</button> : null}
@@ -66,7 +66,7 @@ function PickForm({ athleteId, meta, onSaved, picks }: { athleteId: number; meta
       </p>
       {picks.length > 0 && (
         <div className="table-scroll"><table>
-          <thead><tr><th>Race Day</th><th>Event</th><th className="num">Your Pick</th><th className="num">Result</th><th className="num">Difference</th><th></th></tr></thead>
+          <thead><tr><th>Race Day</th><th>Event</th><th className="num">Your Prediction</th><th className="num">Result</th><th className="num">Difference</th><th></th></tr></thead>
           <tbody>
             {picks.map((p) => (
               <tr key={p.id}>
@@ -100,7 +100,7 @@ function tendency(bias: number): string {
 // "Prediction vs result": every source scored against each race this season.
 export function AccuracyTab({ rows, accuracy }: { rows: TimelineRow[]; accuracy: AccuracyRow[] }) {
   if (rows.length === 0) {
-    return <p className="muted">After two races in a predicted event (or a race you made a pick or formula for), this shows what each source said before each race and how the athlete did.</p>;
+    return <p className="muted">After two races in a predicted event (or a race you locked in a prediction or have a formula for), this shows what each source said before each race and how the athlete did.</p>;
   }
   const formulaCols = [...new Map(rows.flatMap((r) => r.formulas).map((f) => [f.formula_id, f.name])).entries()];
   const hasPick = rows.some((r) => r.pick);
@@ -130,7 +130,7 @@ export function AccuracyTab({ rows, accuracy }: { rows: TimelineRow[]; accuracy:
       <div className="table-scroll"><table>
         <thead><tr><th>Date</th><th>Event</th><th className="num">Result</th><th className="num">App Model</th>
           {formulaCols.map(([id, name]) => <th key={id} className="num">{name}</th>)}
-          {hasPick && <th className="num">Your Pick</th>}</tr></thead>
+          {hasPick && <th className="num">Your Prediction</th>}</tr></thead>
         <tbody>
           {rows.map((t, i) => (
             <tr key={i}>
@@ -145,7 +145,7 @@ export function AccuracyTab({ rows, accuracy }: { rows: TimelineRow[]; accuracy:
       </table></div>
       <p className="muted small">
         In brackets: result minus prediction (negative means faster than predicted). The app model and your formulas are replayed on the
-        marks logged before each race. Your picks are exactly what you locked in.
+        marks logged before each race. Your predictions are exactly what you locked in.
       </p>
     </>
   );
