@@ -32,6 +32,7 @@ function AthleticImport() {
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [fileKey, setFileKey] = useState(0);
 
   useEffect(() => {
     // A season page uploaded on the main Import screen arrives here.
@@ -64,6 +65,9 @@ function AthleticImport() {
 
   function reset() { setPreview(null); setResult(null); }
 
+  /** Empty the paste box and file picker; the next paste picks its own season again. */
+  function clearInput() { setText(""); setFileKey((k) => k + 1); setAutoSeason(true); setPreview(null); setError(""); }
+
   async function check() {
     setBusy(true); setError(""); setResult(null);
     try {
@@ -78,7 +82,7 @@ function AthleticImport() {
     setBusy(true); setError("");
     try {
       setResult(await api<Result>("/imports/athletic/commit", { method: "POST", json: body({ choices }) }));
-      setPreview(null);
+      clearInput();
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
 
@@ -128,13 +132,14 @@ function AthleticImport() {
           onChange={(e) => applyText(e.target.value)} style={{ width: "100%", fontFamily: "monospace" }} />
         <div className="row">
           <span className="muted small">Or from a file:</span>
-          <input type="file" accept=".txt,.csv,text/plain" onChange={async (e) => {
+          <input key={fileKey} type="file" accept=".txt,.csv,text/plain" onChange={async (e) => {
             const f = e.target.files?.[0];
             if (f) applyText(await f.text());
           }} />
         </div>
         <div className="row">
           <button disabled={!text.trim() || !season || busy} onClick={check}>Check Paste</button>
+          <button type="button" className="secondary" disabled={!text || busy} onClick={() => { clearInput(); setResult(null); }}>Clear</button>
         </div>
         {error && <div className="err">{error}</div>}
       </div>
