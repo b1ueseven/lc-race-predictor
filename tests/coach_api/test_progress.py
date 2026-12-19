@@ -45,3 +45,20 @@ def test_progress_by_event_and_season(coach):
 def test_progress_with_no_races(coach):
     a = add_athlete(coach)
     assert coach.get(f"/athletes/{a['id']}/progress").json()["events"] == []
+
+
+def test_progress_actual_vs_app(coach):
+    a = add_athlete(coach)
+    aid = a["id"]
+    for days, mark in [(60, 54.0), (50, 53.6), (40, 53.0), (30, 53.4)]:
+        coach.post(f"/athletes/{aid}/marks", json={"date": d(days), "event": "400m", "mark": mark})
+    e = coach.get(f"/athletes/{aid}/progress").json()["events"][0]
+    first, *rest = e["points"]
+    assert "predicted" not in first  # nothing logged before the first race
+    for p in rest:
+        assert p["diff"] == round(p["time"] - p["predicted"], 2)
+    vs = e["vs_app"]
+    assert vs["races"] == len(rest)
+    assert vs["faster"] == sum(p["diff"] < 0 for p in rest)
+    assert vs["avg_miss"] == round(sum(abs(p["diff"]) for p in rest) / len(rest), 2)
+    assert e["seasons"][-1]["vs_app"]["races"] >= 1

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, Progress, ProgressEvent, ProgressPoint, RangePoint } from "@/lib/api";
+import { api, Progress, ProgressEvent, ProgressPoint, RangePoint, VsApp } from "@/lib/api";
 import { eventName, fmtTime, usDate } from "@/lib/format";
 
 /*
@@ -56,6 +56,17 @@ function mainKind(ev: ProgressEvent) {
 
 const sbIdsOf = (ev: ProgressEvent) => new Set(ev.seasons.map((s) => s.best_id));
 
+/** "0.27 faster than the app" / "0.40 slower than the app" for diff = actual - predicted. */
+function vsText(diff: number) {
+  return diff === 0 ? "Right on the app's prediction" : `${fmtTime(Math.abs(diff))} ${diff < 0 ? "faster" : "slower"} than the app`;
+}
+
+function vsCell(v: VsApp | null) {
+  return v ? `Faster in ${v.faster} of ${v.races}` : "";
+}
+
+type View = "seasons" | "vs_app";
+
 type Hover = { kind: "race"; p: ProgressPoint } | { kind: "now"; r: RangePoint };
 
 export function ProgressPanel({ athleteId, version }: { athleteId: number; version: number }) {
@@ -101,6 +112,8 @@ export function ProgressPanel({ athleteId, version }: { athleteId: number; versi
 }
 
 function EventProgress({ ev }: { ev: ProgressEvent }) {
+  const [view, setView] = useState<View>("seasons");
+  const canCompare = ev.vs_app !== null;
   const best = ev.points.reduce((b, p) => (p.time < b.time ? p : b), ev.points[0]);
   const kind = mainKind(ev);
   const main = ev.seasons.filter((s) => s.kind === kind);
@@ -124,30 +137,48 @@ function EventProgress({ ev }: { ev: ProgressEvent }) {
             <div className="stat">{fmtTime(ev.now.low)}–{fmtTime(ev.now.high)}</div>
             <div className="muted small">Current Fitness {fmtTime(ev.now.predicted)}</div></div>
         )}
+        {ev.vs_app && (
+          <div><div className="muted small">Vs the app&apos;s prediction</div>
+            <div className="stat">Faster in {ev.vs_app.faster} of {ev.vs_app.races}</div>
+            <div className="muted small">Average miss {fmtTime(ev.vs_app.avg_miss)} · {ev.vs_app.in_range} inside the range</div></div>
+        )}
       </div>
 
+      {canCompare && (
+        <div className="segmented chart-view" role="group" aria-label="Chart view">
+          <button className={view === "seasons" ? "on" : ""} onClick={() => setView("seasons")}>Season by season</button>
+          <button className={view === "vs_app" ? "on" : ""} onClick={() => setView("vs_app")}>Actual vs app</button>
+        </div>
+      )}
+
       <div className="chart-legend small">
-        <span><svg width="22" height="10" aria-hidden><line x1="1" y1="5" x2="21" y2="5" className="pc-sb-line" /><circle cx="11" cy="5" r="3.5" className="pc-sb-dot" /></svg>{otherKinds.length ? `${KIND_WORD[kind][0].toUpperCase()}${KIND_WORD[kind].slice(1)} season best` : "Season best"}</span>
-        {otherKinds.map((k) => <span key={k}><svg width="12" height="10" aria-hidden><circle cx="6" cy="5" r="3.5" className="pc-sb-dot other" /></svg>{KIND_WORD[k][0].toUpperCase()}{KIND_WORD[k].slice(1)} season best</span>)}
-        <span><svg width="12" height="10" aria-hidden><circle cx="6" cy="5" r="3.5" className="pc-race" /></svg>Race</span>
-        {ev.points.some((p) => p.indoor && !sbIdsOf(ev).has(p.id)) && <span><svg width="12" height="10" aria-hidden><circle cx="6" cy="5" r="3.2" className="pc-race indoor" /></svg>Indoor</span>}
+        {view === "seasons" && <span><svg width="22" height="10" aria-hidden><line x1="1" y1="5" x2="21" y2="5" className="pc-sb-line" /><circle cx="11" cy="5" r="3.5" className="pc-sb-dot" /></svg>{otherKinds.length ? `${KIND_WORD[kind][0].toUpperCase()}${KIND_WORD[kind].slice(1)} season best` : "Season best"}</span>}
+        {view === "seasons" && otherKinds.map((k) => <span key={k}><svg width="12" height="10" aria-hidden><circle cx="6" cy="5" r="3.5" className="pc-sb-dot other" /></svg>{KIND_WORD[k][0].toUpperCase()}{KIND_WORD[k].slice(1)} season best</span>)}
+        {view === "seasons" && <span><svg width="12" height="10" aria-hidden><circle cx="6" cy="5" r="3.5" className="pc-race" /></svg>Race</span>}
+        {view === "seasons" && ev.points.some((p) => p.indoor && !sbIdsOf(ev).has(p.id)) && <span><svg width="12" height="10" aria-hidden><circle cx="6" cy="5" r="3.2" className="pc-race indoor" /></svg>Indoor</span>}
+        {view === "vs_app" && <>
+          <span><svg width="12" height="10" aria-hidden><circle cx="6" cy="5" r="3.5" className="pc-race actual" /></svg>Actual race</span>
+          <span><svg width="22" height="10" aria-hidden><line x1="1" y1="5" x2="21" y2="5" className="pc-pred-line" /></svg>App&apos;s prediction going in</span>
+          <span><svg width="10" height="14" aria-hidden><line x1="5" y1="1" x2="5" y2="13" className="pc-gap" /></svg>Difference</span>
+        </>}
         {hasBand && <span><svg width="16" height="10" aria-hidden><rect x="1" y="1" width="14" height="8" rx="2" className="pc-band" /></svg>App&apos;s range going into each race</span>}
       </div>
 
-      <Chart ev={ev} />
+      <Chart ev={ev} view={view} />
 
       {anyHand && <p className="muted small" style={{ margin: 0 }}>Hand times are plotted with the usual FAT adjustment added, so they line up with the app&apos;s range.</p>}
 
       <div className="table-scroll"><table>
-        <thead><tr><th>Season</th><th className="num">Season Best</th><th className="num">Change</th><th className="num">Races</th></tr></thead>
+        <thead><tr><th>Season</th><th className="num">Season Best</th><th className="num">Change</th>{canCompare && <th className="num">Vs App</th>}<th className="num">Races</th></tr></thead>
         <tbody>
           {[...ev.seasons].reverse().map((s) => (
             <tr key={s.season_id}>
-              <td>{s.label}</td>
+              <td><span className="hide-mobile">{s.label}</span><span className="show-mobile-inline">{shortSeason(s.label)}</span></td>
               <td className="num">{fmtTime(s.best)}</td>
               <td className={`num ${s.change !== null && s.change < 0 ? "good-text" : "muted"}`}>
                 {s.change === null ? (s.kind === kind ? "First season" : `First ${KIND_WORD[s.kind]} season`) : <>{s.change < 0 ? "▲ " : s.change > 0 ? "▼ " : ""}{changeText(s.change)}</>}
               </td>
+              {canCompare && <td className="num nowrap">{vsCell(s.vs_app)}</td>}
               <td className="num">{ev.points.filter((p) => p.season_id === s.season_id).length}</td>
             </tr>
           ))}
@@ -157,7 +188,7 @@ function EventProgress({ ev }: { ev: ProgressEvent }) {
   );
 }
 
-function Chart({ ev }: { ev: ProgressEvent }) {
+function Chart({ ev, view }: { ev: ProgressEvent; view: View }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(720);
   const [hover, setHover] = useState<Hover | null>(null);
@@ -238,6 +269,16 @@ function Chart({ ev }: { ev: ProgressEvent }) {
     return `${top}${bottom}Z`;
   })();
 
+  // The app's prediction as a step line (the middle of the range), for the Actual vs app view.
+  const predPath = (() => {
+    if (!ev.band.length) return "";
+    const end = ev.now ? toDay(ev.now.date) : toDay(ev.points[ev.points.length - 1].date) + 3;
+    return ev.band.map((b, i) => {
+      const a = toDay(b.date), bb = i + 1 < ev.band.length ? toDay(ev.band[i + 1].date) : end;
+      return `${i ? "L" : "M"}${x(a)},${y(b.predicted)}L${x(bb)},${y(b.predicted)}`;
+    }).join("") + (ev.now ? `L${x(end)},${y(ev.now.predicted)}` : "");
+  })();
+
   const sbIds = new Set(ev.seasons.map((s) => s.best_id));
   const kind = mainKind(ev);
   const sbPoints = ev.seasons.map((s) => ({ x: x(toDay(s.best_date)), y: y(s.best), main: s.kind === kind }));
@@ -312,13 +353,28 @@ function Chart({ ev }: { ev: ProgressEvent }) {
             <text x={x(toDay(ev.now.date))} y={m.top - 8} textAnchor="end" className="pc-season-label">Today</text>
           </g>
         )}
-        {/* races */}
-        {ev.points.filter((p) => !sbIds.has(p.id)).map((p) => (
-          <circle key={p.id} cx={x(toDay(p.date))} cy={y(p.time)} r={3.5} className={p.indoor ? "pc-race indoor" : "pc-race"} />
-        ))}
-        {/* season-by-season line */}
-        {linePoints.length > 1 && <polyline points={linePoints.map((p) => `${p.x},${p.y}`).join(" ")} className="pc-sb-line" />}
-        {sbPoints.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={4.5} className={p.main ? "pc-sb-dot" : "pc-sb-dot other"} />)}
+        {view === "seasons" ? (
+          <>
+            {/* races */}
+            {ev.points.filter((p) => !sbIds.has(p.id)).map((p) => (
+              <circle key={p.id} cx={x(toDay(p.date))} cy={y(p.time)} r={3.5} className={p.indoor ? "pc-race indoor" : "pc-race"} />
+            ))}
+            {/* season-by-season line */}
+            {linePoints.length > 1 && <polyline points={linePoints.map((p) => `${p.x},${p.y}`).join(" ")} className="pc-sb-line" />}
+            {sbPoints.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={4.5} className={p.main ? "pc-sb-dot" : "pc-sb-dot other"} />)}
+          </>
+        ) : (
+          <>
+            {/* actual vs the app's prediction going into each race */}
+            {predPath && <path d={predPath} className="pc-pred-line" />}
+            {ev.points.map((p) => p.predicted !== undefined && (
+              <line key={`g${p.id}`} x1={x(toDay(p.date))} x2={x(toDay(p.date))} y1={y(p.predicted)} y2={y(p.time)} className="pc-gap" />
+            ))}
+            {ev.points.map((p) => (
+              <circle key={p.id} cx={x(toDay(p.date))} cy={y(p.time)} r={4} className={p.indoor ? "pc-race actual indoor" : "pc-race actual"} />
+            ))}
+          </>
+        )}
         {/* hover */}
         {hover && (
           <g pointerEvents="none">
@@ -341,6 +397,9 @@ function Chart({ ev }: { ev: ProgressEvent }) {
                 {p.meet && <div className="pc-tip-meet">{p.meet}</div>}
                 <div className="pc-tip-time">{fmtTime(p.mark)}{p.hand_timed && " h"}{isSb && <span className="badge sb">SB</span>}</div>
                 {p.hand_timed && <div className="muted">Plotted as {fmtTime(p.time)} FAT</div>}
+                {p.predicted !== undefined && p.diff !== undefined && (
+                  <div className="pc-tip-vs">App predicted {fmtTime(p.predicted)}<br />{vsText(p.diff)}</div>
+                )}
                 {range && <div className="muted">App&apos;s range going in: {fmtTime(range.low)}–{fmtTime(range.high)}</div>}
               </>
             );

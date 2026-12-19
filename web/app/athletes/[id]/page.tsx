@@ -107,9 +107,9 @@ function AthletePage() {
           {preds && <div className="show-mobile"><OpportunityPanel profile={preds.profile} /></div>}
           <div className="panel">
             <div className="tabs">
-              <button className={logTab === "race" ? "active" : ""} onClick={() => setLogTab("race")}>Log a Race</button>
-              <button className={logTab === "import" ? "active" : ""} onClick={() => setLogTab("import")}>Import Races</button>
-              <button className={logTab === "workout" ? "active" : ""} onClick={() => setLogTab("workout")}>Log a Workout (Optional)</button>
+              <button className={logTab === "race" ? "active" : ""} onClick={() => setLogTab("race")}><span className="hide-mobile">Log a Race</span><span className="show-mobile-inline">Race</span></button>
+              <button className={logTab === "import" ? "active" : ""} onClick={() => setLogTab("import")}><span className="hide-mobile">Import Races</span><span className="show-mobile-inline">Import</span></button>
+              <button className={logTab === "workout" ? "active" : ""} onClick={() => setLogTab("workout")}><span className="hide-mobile">Log a Workout (Optional)</span><span className="show-mobile-inline">Workout</span></button>
             </div>
             {logTab === "race" && <RaceForm athleteId={a.id} meta={meta} onSaved={afterChange} />}
             {logTab === "import" && <ImportRaces athleteId={a.id} name={a.first_name} onSaved={afterChange} />}

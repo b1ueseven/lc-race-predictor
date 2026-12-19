@@ -22,6 +22,17 @@ def _key(m) -> str:
     return f"xc:{m.event}" if m.venue == "xc" else m.event
 
 
+def _vs_app(points: list[dict]) -> dict | None:
+    """How races compared with the app's prediction going in. diff = actual - predicted."""
+    if not points:
+        return None
+    diffs = [p["diff"] for p in points]
+    return {"races": len(points), "faster": sum(d < 0 for d in diffs),
+            "in_range": sum(bool(p["in_range"]) for p in points),
+            "avg_miss": round(sum(abs(d) for d in diffs) / len(diffs), 2),
+            "avg_diff": round(sum(diffs) / len(diffs), 2)}
+
+
 def build(rows: list, marks: list[P.MarkIn], workouts: list[P.WorkoutIn], sex: str,
           seasons_info: dict[int, tuple[str, str]], today: date) -> dict:
     """rows: the athlete's Mark rows (for meet names and ids). marks/workouts: engine inputs.
@@ -68,6 +79,18 @@ def build(rows: list, marks: list[P.MarkIn], workouts: list[P.WorkoutIn], sex: s
                             "best": sb["time"], "best_date": sb["date"], "best_id": sb["id"],
                             "change": None if kind not in prev else round(sb["time"] - prev[kind], 2)})
             prev[kind] = sb["time"]
+        # Actual vs the app: what the app predicted going into each race, and how the race compared.
+        if key in P.PREDICTED_EVENTS:
+            for pt in points:
+                p = model_at.get(date.fromisoformat(pt["date"]), {}).get(key)
+                if p is not None:
+                    pt["predicted"] = p["prediction"]
+                    pt["diff"] = round(pt["time"] - p["prediction"], 2)
+                    pt["in_range"] = p["range_low"] <= pt["time"] <= p["range_high"]
+        compared = [pt for pt in points if "diff" in pt]
+        for s in seasons:
+            sc = [pt for pt in compared if pt["season_id"] == s["season_id"]]
+            s["vs_app"] = _vs_app(sc)
         band = []
         if key in P.PREDICTED_EVENTS:
             first = evr[0].date  # the chart starts at the athlete's first race in this event
@@ -79,6 +102,7 @@ def build(rows: list, marks: list[P.MarkIn], workouts: list[P.WorkoutIn], sex: s
         now_p = now_by.get(key)
         events.append({
             "event": key, "races": len(points), "points": points, "seasons": seasons, "band": band,
+            "vs_app": _vs_app(compared),
             "now": None if now_p is None else {"date": today.isoformat(), "predicted": now_p["prediction"],
                                                "low": now_p["range_low"], "high": now_p["range_high"]},
         })

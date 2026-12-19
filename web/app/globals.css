@@ -111,7 +111,7 @@ td.range { white-space: nowrap; }
 .stack { display: flex; flex-direction: column; gap: 18px; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .between { justify-content: space-between; }
-@media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- Tables ---------- */
 table { width: 100%; border-collapse: collapse; }
@@ -308,3 +308,18 @@ table.races th:nth-child(4), table.races td:nth-child(4) { padding-left: 28px; }
 .pc-tip-time { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .good-text { color: var(--good); }
 .pc-sb-dot.other { fill: var(--panel); stroke: var(--accent); stroke-width: 2; }
+
+/* Phones: form fields and tab rows shrink to the screen instead of pushing the page sideways. */
+.form > * { min-width: 0; }
+.form input, .form select, .form textarea { width: 100%; }
+.tabs { overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { white-space: nowrap; flex: 0 0 auto; }
+.chart-view { align-self: flex-start; }
+.pc-race.actual { fill: var(--accent); fill-opacity: 1; stroke: var(--panel); stroke-width: 2; }
+.pc-race.actual.indoor { fill: var(--panel); stroke: var(--accent); }
+.pc-pred-line { fill: none; stroke: var(--text); stroke-opacity: .55; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.pc-gap { stroke: var(--muted); stroke-width: 1.5; stroke-opacity: .7; }
+.pc-tip-vs { margin: 2px 0; }
+.segmented.chart-view { grid-template-columns: repeat(2, auto); }
+.segmented.chart-view button { padding: 5px 14px; }

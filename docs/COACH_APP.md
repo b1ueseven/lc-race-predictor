@@ -114,6 +114,12 @@ Pick an event and it shows:
 
 Faster is higher on the chart, so improvement reads as a line going up.
 
+"Actual vs app" switches the chart to every race against the app's
+prediction going into it (a dashed step line, with a short line from each
+race to it). The summary and season table count how often the athlete ran
+faster than the app said, the average miss, and how many races landed
+inside the range.
+
 ## Student privacy
 
 * Coaches only; athletes have no logins. Every query is filtered by team,

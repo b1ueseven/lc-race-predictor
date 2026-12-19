@@ -229,12 +229,17 @@ export type RangePoint = { date: string; predicted: number; low: number; high: n
 export type ProgressPoint = {
   id: number; date: string; time: number; mark: number; hand_timed: boolean; indoor: boolean;
   meet: string | null; season_id: number;
+  /** The app's prediction going into this race (events the app predicts, with races logged before). */
+  predicted?: number; diff?: number; in_range?: boolean;
 };
+/** How races compared with the app's prediction going in. diff = actual - predicted (negative: faster). */
+export type VsApp = { races: number; faster: number; in_range: number; avg_miss: number; avg_diff: number };
 export type ProgressSeason = {
   season_id: number; label: string; kind: "xc" | "indoor" | "outdoor"; best: number; best_date: string; best_id: number; change: number | null;
+  vs_app: VsApp | null;
 };
 export type ProgressEvent = {
   event: string; races: number; points: ProgressPoint[]; seasons: ProgressSeason[];
-  band: RangePoint[]; now: RangePoint | null;
+  band: RangePoint[]; now: RangePoint | null; vs_app: VsApp | null;
 };
 export type Progress = { today: string; events: ProgressEvent[] };
