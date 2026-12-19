@@ -93,6 +93,27 @@ Decision support next to the app's model; neither ever changes the model.
   per event: average miss, which way it leans, and how often each was the
   closest.
 
+## Progress charts
+
+The athlete page has a Progress panel (`components/ProgressChart.tsx`, data
+from `GET /athletes/{id}/progress`, built in `server/coach_api/progress.py`).
+Pick an event and it shows:
+
+* every race in that event across every season (relay splits left out;
+  hand times plotted with the FAT adjustment so they line up with the range),
+* the season-by-season line joining each season's best, for the kind of
+  season most of the races are in (usually outdoor). Bests from the other
+  kind (say indoor) are hollow dots off the line,
+* the app's range shaded behind: going into each race day, what today's
+  models say from the marks logged before that day (the same replay as
+  "Prediction vs result"), held until the next race day, ending in today's
+  Current Fitness range. Cross country and events the app doesn't predict
+  have no range,
+* a season table: each season's best and the change from the last season of
+  the same kind (indoor against indoor, outdoor against outdoor).
+
+Faster is higher on the chart, so improvement reads as a line going up.
+
 ## Student privacy
 
 * Coaches only; athletes have no logins. Every query is filtered by team,

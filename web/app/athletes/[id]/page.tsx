@@ -7,6 +7,7 @@ import { OpportunityPanel, PredictionsPanel } from "@/components/Insights";
 import { RaceForm, WorkoutForm } from "@/components/LogForms";
 import { ImportRaces } from "@/components/ImportRaces";
 import { AccuracyTab, CoachPanel } from "@/components/CoachPanel";
+import { ProgressPanel } from "@/components/ProgressChart";
 import { api, Athlete, CoachView, History, Mark, Meta, Predictions, Season } from "@/lib/api";
 import { eventName, fmtTime, sexLabel, shortDate, usDate } from "@/lib/format";
 
@@ -35,6 +36,7 @@ function AthletePage() {
   const [logTab, setLogTab] = useState<"race" | "workout" | "import">("race");
   const [histTab, setHistTab] = useState<"races" | "workouts" | "accuracy">("races");
   const [editing, setEditing] = useState(false);
+  const [changes, setChanges] = useState(0); // bumps after every change so the progress chart reloads
   const [error, setError] = useState("");
 
   const loadInfo = useCallback(() => api<ProfileResp>(`/athletes/${id}`).then((r) => {
@@ -63,6 +65,7 @@ function AthletePage() {
     loadHist();
     loadRaces();
     loadCoach();
+    setChanges((n) => n + 1);
   }
 
   async function del(path: string) {
@@ -117,6 +120,8 @@ function AthletePage() {
           {preds && <OpportunityPanel profile={preds.profile} />}
         </div>
       </div>
+
+      <ProgressPanel athleteId={a.id} version={changes} />
 
       <div className="panel">
         <div className="row between">

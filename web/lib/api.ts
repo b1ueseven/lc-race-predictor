@@ -223,3 +223,18 @@ export type Meta = {
   prediction_types: string[];
   predicted_events: string[];
 };
+
+/** GET /athletes/{id}/progress: races per event across seasons, season bests and the app's range over time. */
+export type RangePoint = { date: string; predicted: number; low: number; high: number };
+export type ProgressPoint = {
+  id: number; date: string; time: number; mark: number; hand_timed: boolean; indoor: boolean;
+  meet: string | null; season_id: number;
+};
+export type ProgressSeason = {
+  season_id: number; label: string; kind: "xc" | "indoor" | "outdoor"; best: number; best_date: string; best_id: number; change: number | null;
+};
+export type ProgressEvent = {
+  event: string; races: number; points: ProgressPoint[]; seasons: ProgressSeason[];
+  band: RangePoint[]; now: RangePoint | null;
+};
+export type Progress = { today: string; events: ProgressEvent[] };
