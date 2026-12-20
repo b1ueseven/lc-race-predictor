@@ -125,8 +125,8 @@ def test_relay_fill_fastest_and_estimate(coach):
     assert legs == [b["id"] for b in boys[:4]]
 
     team = coach.get(f"/meets/{m['id']}").json()["relay_teams"][0]
-    assert team["running_start"] == 0.5 and team["leg_event"] == "100m"
-    est = team["legs"][0]["predicted"] + sum(l["predicted"] - 0.5 for l in team["legs"][1:])
+    assert team["running_start"] == 0.7 and team["leg_event"] == "100m"
+    est = team["legs"][0]["predicted"] + sum(l["predicted"] - 0.7 for l in team["legs"][1:])
     assert team["estimate"] == round(est, 2)
 
     # B squad skips the A squad's runners; a girl can't run a boys leg; no repeats.
@@ -156,6 +156,16 @@ def test_relay_fill_fastest_and_estimate(coach):
     assert counts[boys[0]["id"]] == 2
 
     assert coach.delete(f"/meets/{m['id']}/relays/{r2}").status_code == 200
+
+
+def test_4x800_default_adds_time(coach):
+    a = runner(coach, "Miler", e800=[125.0])
+    m = meet(coach)
+    rid = coach.post(f"/meets/{m['id']}/relays", json={"relay": "4x800", "sex": "M"}).json()["id"]
+    coach.patch(f"/meets/{m['id']}/relays/{rid}", json={"legs": [None, a["id"]]})
+    leg = coach.get(f"/meets/{m['id']}").json()["relay_teams"][0]["legs"][1]
+    assert leg["leg_estimate"] == round(leg["predicted"] + 1.0, 2)
+    assert coach.patch(f"/meets/{m['id']}/relays/{rid}", json={"running_start": -11}).status_code == 422
 
 
 def test_relay_split_shown_for_leg(coach):

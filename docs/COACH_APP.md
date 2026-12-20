@@ -107,8 +107,9 @@ The **Meets** page lists upcoming and past meets. On a meet:
 * **Relays.** 4x100, 4x200, 4x400 and 4x800, teams A to D. "Fill Fastest 4" puts the four fastest predicted athletes
   in the leg distance on the relay, fastest first, skipping anyone on another team in the same relay (and, if ticked,
   anyone on any other relay at the meet). The coach sets the order. The estimate is the sum of leg predictions with a
-  running-start allowance taken off legs 2 to 4 (defaults in `meets.RUNNING_START`: 4x100 0.5 s, 4x200 0.4 s, 4x400
-  0.6 s, 4x800 0.3 s; a starting guess, not fitted, editable per relay). Each leg also shows the athlete's last
+  running-start allowance taken off legs 2 to 4 (defaults in `meets.RUNNING_START`: 4x100 0.7 s, 4x200 0.5 s, 4x400
+  0.6 s, 4x800 -1.0 s, i.e. the 4x800 adds time; editable per relay). Measured on high school crews from the team
+  season pages: `python -m racepred.validation.relay_gain --raw <raw folder>`, results in `reports/relay_gain_v1.md`. Each leg also shows the athlete's last
   logged relay split.
 * An "N Events" badge counts individual events plus relays for an athlete at the meet. It does not enforce a limit.
 

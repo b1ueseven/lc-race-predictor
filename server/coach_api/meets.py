@@ -10,8 +10,10 @@ A championship meet uses Championship/Tapered where the model has it
 
 Relays: each leg's time is the athlete's prediction in the leg distance
 (4x100 -> 100m, 4x200 -> 200m, 4x400 -> 400m, 4x800 -> 800m). Legs 2-4 get
-a running-start allowance (seconds per leg, editable per relay; defaults in
-RUNNING_START are a starting guess, not fitted). "Fill fastest" picks the
+an adjustment for the running start (seconds per leg, editable per relay;
+negative means the relay runs slower than the open marks). The defaults in
+RUNNING_START are measured on high school crews: see
+racepred/validation/relay_gain.py and reports/relay_gain_v1.md. "Fill fastest" picks the
 four fastest predicted athletes of the relay's sex; the coach changes the
 order or any leg.
 
@@ -32,7 +34,9 @@ from .events import EVENTS
 from .models import Athlete, CoachPick, Mark, Meet, MeetEntry, MeetRelay, Workout
 
 RELAYS = {"4x100": "100m", "4x200": "200m", "4x400": "400m", "4x800": "800m"}
-RUNNING_START = {"4x100": 0.5, "4x200": 0.4, "4x400": 0.6, "4x800": 0.3}
+# Median gain per leg 2-4 for HS crews that raced together 2+ times (reports/relay_gain_v1.md):
+# 4x100 +0.71 (73 crews), 4x200 +0.51 (31), 4x400 +0.83 (23; A crews +0.58), 4x800 -0.96 (13).
+RUNNING_START = {"4x100": 0.7, "4x200": 0.5, "4x400": 0.6, "4x800": -1.0}
 LEGS = 4
 
 

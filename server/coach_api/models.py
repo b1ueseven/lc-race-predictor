@@ -267,7 +267,8 @@ class MeetRelay(Base):
     """A relay team at a meet: four legs in running order (athlete ids, None for an open leg).
 
     running_start: seconds taken off legs 2-4 for the flying start, so the
-    estimate isn't just the sum of open-race predictions. Coach-editable.
+    estimate isn't just the sum of open-race predictions (negative adds time,
+    as HS 4x800s run slower than open 800s). Coach-editable.
     """
     __tablename__ = "meet_relays"
     id: Mapped[int] = mapped_column(primary_key=True)

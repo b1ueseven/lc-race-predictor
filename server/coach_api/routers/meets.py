@@ -50,7 +50,7 @@ class RelayBody(BaseModel):
     relay: str
     sex: str
     squad: str = Field(default="A", min_length=1, max_length=10)
-    running_start: float | None = Field(default=None, ge=0, le=5)
+    running_start: float | None = Field(default=None, ge=-10, le=5)
 
     @field_validator("relay")
     @classmethod
@@ -65,7 +65,7 @@ class RelayBody(BaseModel):
 class RelayPatch(BaseModel):
     legs: list[int | None] | None = Field(default=None, max_length=M.LEGS)
     squad: str | None = Field(default=None, min_length=1, max_length=10)
-    running_start: float | None = Field(default=None, ge=0, le=5)
+    running_start: float | None = Field(default=None, ge=-10, le=5)
 
 
 def _meet(db: Session, ctx: Ctx, meet_id: int) -> Meet:

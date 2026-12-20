@@ -214,7 +214,7 @@ function RelayCard({ plan, team, options, reload }: { plan: MeetPlan; team: Rela
   };
   const saveStart = () => {
     const v = Number(start);
-    if (!(v >= 0 && v <= 5)) { setError("Running start must be 0 to 5 seconds."); return; }
+    if (start.trim() === "" || !(v >= -10 && v <= 5)) { setError("Legs 2–4 adjustment must be -10 to 5 seconds."); return; }
     if (v !== team.running_start) call(() => api(`/meets/${plan.id}/relays/${team.id}`, { method: "PATCH", json: { running_start: v } }));
   };
   const removeRelay = () => {
@@ -270,7 +270,7 @@ function RelayCard({ plan, team, options, reload }: { plan: MeetPlan; team: Rela
           Skip Athletes on Other Relays
         </label>
         <span className="spacer" />
-        <label className="inline small">Running Start (Sec/Leg)
+        <label className="inline small" title="Seconds taken off each of legs 2 to 4 for the running start. Negative adds time.">Legs 2–4 Faster By (Sec)
           <input value={start} onChange={(e) => setStart(e.target.value)} onBlur={saveStart} onKeyDown={(e) => e.key === "Enter" && saveStart()}
                  inputMode="decimal" style={{ width: 60 }} />
         </label>
@@ -332,7 +332,8 @@ function Relays({ plan, reload }: { plan: MeetPlan; reload: () => void }) {
         <p className="muted small" style={{ marginBottom: 0 }}>
           Legs are filled with the fastest predicted athletes in the leg distance, fastest first, skipping anyone already on
           another team in the same relay. The order is yours: change any leg or move it up and down. The estimate takes
-          a running-start allowance off legs 2 to 4 (starting guess: {Object.entries(plan.relay_defaults).map(([k, v]) => `${k} ${v}s`).join(", ")}); change it per relay to match what you see.
+          an allowance for the running start off legs 2 to 4: {Object.entries(plan.relay_defaults).map(([k, v]) => `${k} ${v > 0 ? "" : "+"}${Math.abs(v)}s`).join(", ")} per leg.
+          These are medians from high school crews in our data (the 4x800 is slower than open 800s, so it adds time). Change it per relay to match your team.
         </p>
       </form>
       {plan.relay_teams.map((t) => (
