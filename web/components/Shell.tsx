@@ -11,6 +11,7 @@ export const useMe = () => useContext(MeContext);
 
 const LINKS = [
   { href: "/roster", label: "Roster", match: ["/roster", "/athletes"] },
+  { href: "/meets", label: "Meets" },
   { href: "/formulas", label: "Formulas" },
   { href: "/import", label: "Import" },
   { href: "/team", label: "Coaches" },

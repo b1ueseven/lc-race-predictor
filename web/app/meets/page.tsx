@@ -1,0 +1,85 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import Shell from "@/components/Shell";
+import { blankMeet, MeetFields, MeetForm } from "@/components/MeetFields";
+import { api, MeetSummary } from "@/lib/api";
+import { today, usDate } from "@/lib/format";
+
+function MeetList({ meets }: { meets: MeetSummary[] }) {
+  return (
+    <ul className="cards">
+      {meets.map((m) => (
+        <li key={m.id}>
+          <Link href={`/meets/${m.id}`} className="card row between">
+            <span>
+              <b>{m.name}</b>
+              {m.championship && <span className="badge" style={{ marginLeft: 8 }}>Championship</span>}
+              <div className="small muted">{usDate(m.date)} · {m.venue === "indoor" ? "Indoor" : "Outdoor"}</div>
+            </span>
+            <span className="small muted nowrap">{m.entries} {m.entries === 1 ? "Entry" : "Entries"} · {m.relays} {m.relays === 1 ? "Relay" : "Relays"}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function MeetsPage() {
+  const router = useRouter();
+  const [data, setData] = useState<{ today: string; meets: MeetSummary[] } | null>(null);
+  const [f, setF] = useState<MeetForm>({ ...blankMeet, date: today() });
+  const [error, setError] = useState("");
+  useEffect(() => { api<{ today: string; meets: MeetSummary[] }>("/meets").then(setData).catch((e) => setError(e.message)); }, []);
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault(); setError("");
+    try {
+      const m = await api<MeetSummary>("/meets", { method: "POST", json: { ...f, notes: f.notes || null } });
+      router.push(`/meets/${m.id}`);
+    } catch (err) { setError((err as Error).message); }
+  }
+
+  const t = data?.today ?? today();
+  const upcoming = (data?.meets ?? []).filter((m) => m.date >= t).reverse();
+  const past = (data?.meets ?? []).filter((m) => m.date < t);
+  return (
+    <div className="stack">
+      <div>
+        <h1>Meets</h1>
+        <p className="muted small" style={{ margin: 0 }}>
+          Plan a meet: enter athletes and see each one&apos;s predicted time, and build relays from the fastest predicted legs.
+        </p>
+      </div>
+      <div className="grid2">
+        <div className="stack">
+          <div className="panel">
+            <h2>Upcoming</h2>
+            {!data ? <p className="muted">Loading…</p> : upcoming.length ? <MeetList meets={upcoming} /> : <p className="muted">No upcoming meets yet. Add one to start planning.</p>}
+          </div>
+          {past.length > 0 && (
+            <div className="panel">
+              <h2>Past Meets</h2>
+              <MeetList meets={past} />
+            </div>
+          )}
+        </div>
+        <form className="panel" onSubmit={add}>
+          <h2>Add a Meet</h2>
+          <MeetFields f={f} setF={setF} />
+          <div className="row" style={{ marginTop: 12 }}><button>Add Meet</button></div>
+          {error && <p className="err">{error}</p>}
+          <p className="muted small" style={{ marginBottom: 0 }}>
+            A championship meet uses Championship/Tapered predictions where the app has them (100m, 200m, 400m).
+          </p>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default function Page() {
+  return <Shell><MeetsPage /></Shell>;
+}
