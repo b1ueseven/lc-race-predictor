@@ -91,6 +91,7 @@ function AthletePage() {
               {info.seasons.map((s) => <option key={s.id} value={s.id}>{s.label}{s.races ? ` (${s.races})` : ""}</option>)}
             </select>
           </label>
+          <button className="secondary" onClick={() => router.push(`/athletes/${a.id}/report`)}>Share Report</button>
           <button className="secondary" onClick={() => setEditing(!editing)}>Edit Athlete</button>
         </div>
       </div>
