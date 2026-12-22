@@ -23,19 +23,19 @@ def profile_for(marks):
 
 
 def render_profile(prof):
-    """Biggest improvement opportunity (primary limiter) from the event profile, and how each event compares with the others."""
+    """The event furthest behind the others (primary limiter) from the event profile, and how each event compares with the others."""
     if prof is None:
         return
     biggest = prof["biggest_gap"]
     if biggest:
         row = next(r for r in prof["events"] if r["event"] == biggest)
         others = ", ".join(EVENT_LABELS[r["event"]] for r in prof["events"] if r["event"] != biggest)
-        st.metric("Biggest Improvement Opportunity", prof["limiter"], f"{EVENT_LABELS[biggest]} {row['gap']:+.2f} s vs other events",
+        st.metric("Furthest Behind Other Events", prof["limiter"], f"{EVENT_LABELS[biggest]} {row['gap']:+.2f} s vs other events",
                   delta_color="inverse")
         st.write(f"The {EVENT_LABELS[biggest]} is **{row['gap']:.2f} s** slower than the athlete's {others} "
                  f"suggest. If it matched them, it would be about **{row['expected']:.2f}**.")
     else:
-        st.metric("Biggest Improvement Opportunity", prof["limiter"])
+        st.metric("Furthest Behind Other Events", prof["limiter"])
     for note in prof["notes"]:
         st.caption(note)
     st.subheader("Event Profile")
@@ -43,9 +43,8 @@ def render_profile(prof):
         st.write(f"{EVENT_LABELS[r['event']]}: {r['mark']:.2f}, expected from other events "
                  f"{r['expected']:.2f} ({r['gap']:+.2f} s)")
     st.caption(
-        "Compares each event with what athletes with the same other marks typically run. On past high "
-        "school results, the event with the biggest gap tended to improve most the next season (a small "
-        "sample of 29 athletes); on college athletes it didn't. A place to look, not a diagnosis."
+        "Compares each event with what athletes with the same other marks typically run. This "
+        "describes the athlete's marks today. It doesn't forecast which event will improve most."
     )
 
 
@@ -366,7 +365,7 @@ if st.button("Predict 400m"):
         st.write(f"Prediction Type: {prediction_type}")
         if prediction_type == "Next Season Potential":
             st.caption(
-                "Next Season Potential assumes consistent training, healthy development, and improvement in the athlete's biggest improvement opportunity over roughly one year."
+                "Next Season Potential assumes consistent training, healthy development, and improvement in the event furthest behind the others over roughly one year."
             )
 
         st.write(f"Likely range: **{result['range_low']:.2f} - {result['range_high']:.2f}**")

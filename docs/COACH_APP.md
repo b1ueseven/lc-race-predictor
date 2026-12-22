@@ -2,7 +2,7 @@
 
 The coach-facing app: team login, roster with spreadsheet import, athlete
 profiles, race and workout logging, and predictions, ranges and the
-Biggest Improvement Opportunity that update on every new mark, with
+"Furthest Behind Other Events" comparison that update on every new mark, with
 history kept per season.
 
 ```

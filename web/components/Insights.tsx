@@ -91,7 +91,7 @@ export function OpportunityPanel({ profile }: { profile: Profile }) {
   if (!profile || !profile.limiter) {
     return (
       <div className="panel opportunity">
-        <h2>Biggest Improvement Opportunity</h2>
+        <h2>Furthest Behind Other Events</h2>
         <p className="muted" style={{ margin: 0 }}>{profile?.notes?.[0] ?? "Log marks in at least two events to compare them."}</p>
       </div>
     );
@@ -99,7 +99,7 @@ export function OpportunityPanel({ profile }: { profile: Profile }) {
   const max = Math.max(1.5, ...profile.events.map((r) => Math.abs(r.spreads)));
   return (
     <div className="panel opportunity">
-      <h2 style={{ marginBottom: 0 }}>Biggest Improvement Opportunity</h2>
+      <h2 style={{ marginBottom: 0 }}>Furthest Behind Other Events</h2>
       <div className="label">{profile.limiter}</div>
       {profile.biggest_gap ? (
         <p className="small" style={{ marginTop: 0 }}>
@@ -131,7 +131,8 @@ export function OpportunityPanel({ profile }: { profile: Profile }) {
       </table></div>
       <p className="muted small" style={{ marginBottom: 0 }}>
         Expected: the time the athlete&apos;s other events point to. Positive gap: slower than expected. An event is flagged
-        only when it is at least one typical spread behind.
+        only when it is at least one typical spread behind. This compares the athlete&apos;s marks today. It
+        doesn&apos;t forecast which event will improve most.
       </p>
       {profile.notes.map((n) => <p key={n} className="muted small" style={{ marginBottom: 0 }}>{n}</p>)}
     </div>

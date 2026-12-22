@@ -154,7 +154,7 @@ function Roster() {
             <thead>
               <tr>
                 <th>Name</th><th></th><th>Grad</th><th>Group</th>
-                <th>Biggest Improvement Opportunity</th><th>Predictions (Most Likely)</th>
+                <th>Furthest Behind Other Events</th><th>Predictions (Most Likely)</th>
                 <th title={seasonLabel}>Season Bests</th>
               </tr>
             </thead>

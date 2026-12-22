@@ -1,4 +1,4 @@
-"""Turn an athlete's logged marks into predictions and the Biggest Improvement Opportunity.
+"""Turn an athlete's logged marks into predictions and the "Furthest Behind Other Events" comparison.
 
 This is the only place the web app talks to the prediction engine
 (racepred). Everything is computed "as of" a date from the marks before
