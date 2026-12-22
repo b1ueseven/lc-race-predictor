@@ -286,3 +286,32 @@ export type ProgressEvent = {
   band: RangePoint[]; now: RangePoint | null; vs_app: VsApp | null;
 };
 export type Progress = { today: string; events: ProgressEvent[] };
+
+export type MeetSummary = {
+  id: number; name: string; date: string; venue: "outdoor" | "indoor"; championship: boolean; notes: string | null;
+  entries: number; relays: number;
+};
+
+export type Candidate = {
+  athlete_id: number; name: string; sex: "M" | "F"; grad_year: number | null; event_group: string | null;
+  predicted: number | null; range_low: number | null; range_high: number | null; prediction_type: string | null;
+  has_own_mark: boolean | null; season_best: number | null; year_best: number | null; entered?: boolean;
+};
+
+export type MeetEntryRow = Candidate & {
+  id: number; event: string; events_at_meet: number;
+  pick: { id: number; mark: number; locked: boolean } | null;
+  result: number | null; error: number | null; in_range: boolean | null;
+};
+
+export type RelayLeg = Candidate & { leg_estimate: number | null; last_split: { mark: number; date: string } | null; events_at_meet: number };
+
+export type RelayTeam = {
+  id: number; relay: string; leg_event: string; sex: "M" | "F"; squad: string; running_start: number;
+  legs: (RelayLeg | null)[]; estimate: number | null;
+};
+
+export type MeetPlan = MeetSummary & {
+  as_of: string; today: string; upcoming: boolean; entries: MeetEntryRow[]; relay_teams: RelayTeam[];
+  relay_defaults: Record<string, number>;
+};

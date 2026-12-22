@@ -13,6 +13,7 @@ export const useMe = () => useContext(MeContext);
 const LINKS: { href: string; label: string; match?: string[]; exact?: boolean }[] = [
   { href: "/", label: "Home", exact: true },
   { href: "/roster", label: "Roster", match: ["/roster", "/athletes"] },
+  { href: "/meets", label: "Meets" },
   { href: "/formulas", label: "Formulas" },
   { href: "/import", label: "Import" },
   { href: "/team", label: "Coaches" },

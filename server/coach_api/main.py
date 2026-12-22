@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 
 from .config import settings
 from .db import init_db
-from .routers import athletes, auth, coach, imports, seasons, team
+from .routers import athletes, auth, coach, imports, meets, seasons, team
 
 log = logging.getLogger("coach_api")
 # A setup problem found at startup. The server keeps running so /health can
@@ -66,6 +66,7 @@ app.include_router(imports.router)
 app.include_router(coach.router)
 app.include_router(seasons.router)
 app.include_router(team.router)
+app.include_router(meets.router)
 
 
 RETRY_SECONDS = 15

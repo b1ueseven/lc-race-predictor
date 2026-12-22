@@ -266,3 +266,47 @@ class CoachPick(Base):
     entered_by: Mapped[int | None] = mapped_column(ForeignKey("coaches.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Meet(Base):
+    """An upcoming (or past) meet a team plans entries and relays for (meets.py).
+
+    championship: use Championship/Tapered predictions where the model has them.
+    """
+    __tablename__ = "meets"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    date: Mapped[date] = mapped_column(Date, index=True)
+    venue: Mapped[str] = mapped_column(String(10), default="outdoor")  # outdoor or indoor
+    championship: Mapped[bool] = mapped_column(Boolean, default=False)
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("coaches.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MeetEntry(Base):
+    """One athlete entered in one individual event at a meet."""
+    __tablename__ = "meet_entries"
+    __table_args__ = (UniqueConstraint("meet_id", "athlete_id", "event"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    meet_id: Mapped[int] = mapped_column(ForeignKey("meets.id", ondelete="CASCADE"), index=True)
+    athlete_id: Mapped[int] = mapped_column(ForeignKey("athletes.id", ondelete="CASCADE"), index=True)
+    event: Mapped[str] = mapped_column(String(20))
+
+
+class MeetRelay(Base):
+    """A relay team at a meet: four legs in running order (athlete ids, None for an open leg).
+
+    running_start: seconds taken off legs 2-4 for the flying start, so the
+    estimate isn't just the sum of open-race predictions (negative adds time,
+    as HS 4x800s run slower than open 800s). Coach-editable.
+    """
+    __tablename__ = "meet_relays"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    meet_id: Mapped[int] = mapped_column(ForeignKey("meets.id", ondelete="CASCADE"), index=True)
+    relay: Mapped[str] = mapped_column(String(10))  # 4x100, 4x200, 4x400, 4x800
+    sex: Mapped[str] = mapped_column(String(1))
+    squad: Mapped[str] = mapped_column(String(10), default="A")
+    legs: Mapped[list] = mapped_column(JSON, default=list)
+    running_start: Mapped[float] = mapped_column(Float, default=0.0)

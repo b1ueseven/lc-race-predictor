@@ -120,6 +120,29 @@ race to it). The summary and season table count how often the athlete ran
 faster than the app said, the average miss, and how many races landed
 inside the range.
 
+## Meet planner
+
+The **Meets** page lists upcoming and past meets. On a meet:
+
+* **Entries.** Pick an event and Boys or Girls to see every active athlete ranked by predicted time (events without a
+  model, such as hurdles or the 3200, are ranked by season best, then best of the past year). Tick athletes to enter
+  them. Each entry shows the app's Expected time and range, the coach's own prediction (Lock In right on the meet page;
+  it is the same record as on the athlete page and locks the same way), season best and best of the past year.
+* **Upcoming vs past.** An upcoming meet predicts from today's marks. Once the meet day comes, predictions use only
+  races logged before it, and the page adds each result and how far it was from Expected.
+* **Championship meet.** Uses Championship/Tapered for 100/200/400 and Current Fitness for 800/1600.
+* **Relays.** 4x100, 4x200, 4x400 and 4x800, teams A to D. "Fill Fastest 4" puts the four fastest predicted athletes
+  in the leg distance on the relay, fastest first, skipping anyone on another team in the same relay (and, if ticked,
+  anyone on any other relay at the meet). The coach sets the order. The estimate is the sum of leg predictions with a
+  running-start allowance taken off legs 2 to 4 (defaults in `meets.RUNNING_START`: 4x100 0.7 s, 4x200 0.5 s, 4x400
+  0.6 s, 4x800 -1.0 s, i.e. the 4x800 adds time; editable per relay). Measured on high school crews from the team
+  season pages: `python -m racepred.validation.relay_gain --raw <raw folder>`, results in `reports/relay_gain_v1.md`. Each leg also shows the athlete's last
+  logged relay split.
+* An "N Events" badge counts individual events plus relays for an athlete at the meet. It does not enforce a limit.
+
+Code: `server/coach_api/meets.py`, `routers/meets.py` (tables `meets`, `meet_entries`, `meet_relays`), web
+`app/meets/`.
+
 ## Student privacy
 
 * Coaches only; athletes have no logins. Every query is filtered by team,
