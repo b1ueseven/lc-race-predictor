@@ -27,7 +27,7 @@ function TeamPage() {
     e.preventDefault(); setError(""); setMsg("");
     try {
       await api("/auth/coaches", { method: "POST", json: f });
-      setMsg(`Added ${f.name}. Share the temporary password with them directly.`);
+      setMsg(`Added ${f.name}. Give them the temporary password directly.`);
       setF({ name: "", email: "", password: "", role: "assistant" });
       load();
     } catch (err) { setError((err as Error).message); }
@@ -46,7 +46,7 @@ function TeamPage() {
           <thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
           <tbody>
             {coaches.map((c) => (
-              <tr key={c.id}><td>{c.name}</td><td>{c.email}</td><td>{c.role === "head" ? "Head Coach" : "Assistant"}</td>
+              <tr key={c.id}><td>{c.name}</td><td>{c.email}</td><td>{c.role === "head" ? "Head Coach" : "Assistant Coach"}</td>
                 <td>{isHead && c.id !== me?.coach_id && <button className="link small" onClick={() => remove(c)}>Remove</button>}</td></tr>
             ))}
           </tbody>
@@ -59,7 +59,7 @@ function TeamPage() {
             <label>Name<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></label>
             <label>Email<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></label>
             <label>Temporary Password<input value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} minLength={10} required /></label>
-            <label>Role<select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="assistant">Assistant</option><option value="head">Head Coach</option></select></label>
+            <label>Role<select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="assistant">Assistant Coach</option><option value="head">Head Coach</option></select></label>
             <button>Add Coach</button>
           </div>
           {msg && <p className="ok">{msg}</p>}
@@ -67,21 +67,36 @@ function TeamPage() {
         </form>
       )}
       <SharedReports />
-      <div className="panel small muted">
-        <b>Student privacy.</b> Only coaches on this team can see its roster and athletes. Athletes don&apos;t log in. The app stores name,
-        Boys/Girls, grad year, event group and the marks you log; no birthdates, contact details or school IDs are needed. Each athlete&apos;s
-        page has &ldquo;Download all data&rdquo; and &ldquo;Delete athlete&rdquo; for family requests. A shared athlete report shows only what
-        the coach chose, works only until it expires or is turned off, and is hidden from search engines.
-        <p style={{ marginBottom: 0 }}>
-          <b>Better models for everyone.</b> Every team&apos;s marks and workouts, with names, IDs, meets and team removed, are pooled to
-          refine the prediction models. Other teams never see your roster or your athletes.
-          {isHead && me && (
-            <label className="check" style={{ marginTop: 8 }}>
-              <input type="checkbox" checked={share} onChange={(e) => toggleShare(e.target.checked)} />
-              Include this team&apos;s data (without names) in model training
-            </label>
-          )}
+      <div className="panel">
+        <h2>Student Privacy</h2>
+        <p className="small muted">
+          Only coaches on this team can see its roster and athlete pages. Athletes don&apos;t log in.
         </p>
+        <p className="small muted">
+          The app stores each athlete&apos;s name, Boys/Girls, grad year, event group, and the races, workouts, and mileage that coaches log.
+          Coaches can also add a team athlete ID and notes. The app doesn&apos;t ask for birthdates, contact details, or school IDs.
+        </p>
+        <p className="small muted">
+          If a family asks for an athlete&apos;s data or wants it removed, open the athlete&apos;s page, choose Edit Athlete, and use
+          &ldquo;Download All Data&rdquo; or &ldquo;Delete Athlete.&rdquo;
+        </p>
+        <p className="small muted" style={{ marginBottom: 0 }}>
+          A shared athlete report shows only what the coach chose to include. Its link stops working when it expires or when a coach turns it
+          off, and the page tells search engines not to list it.
+        </p>
+      </div>
+      <div className="panel">
+        <h2>Better Models for Everyone</h2>
+        <p className="small muted" style={{ marginBottom: 0 }}>
+          Races and workouts from participating teams are combined to improve the prediction models. Names, athlete IDs, notes, meet names, and
+          team names are removed first. Other teams never see your roster or your athletes. A head coach can opt the team out at any time.
+        </p>
+        {isHead && me && (
+          <label className="check" style={{ marginTop: 12 }}>
+            <input type="checkbox" checked={share} onChange={(e) => toggleShare(e.target.checked)} />
+            Include This Team&apos;s Data in Model Training
+          </label>
+        )}
       </div>
     </div>
   );
@@ -100,7 +115,7 @@ function SharedReports() {
     load();
   }
   async function turnOffAll() {
-    if (!window.confirm(`Turn off all ${on.length} shared report links? Nobody will be able to open them. Coaches can make new ones later.`)) return;
+    if (!window.confirm(`${on.length === 1 ? "Turn off the 1 shared report link" : `Turn off all ${on.length} shared report links`}? Nobody will be able to open ${on.length === 1 ? "it" : "them"}. Coaches can create new links later.`)) return;
     await api("/shares/turn-off-all", { method: "POST" });
     load();
   }
@@ -112,10 +127,10 @@ function SharedReports() {
         {on.length > 0 && <button className="danger" onClick={turnOffAll}>Turn Off All ({on.length})</button>}
       </div>
       {links.length === 0 ? (
-        <p className="muted small" style={{ marginBottom: 0 }}>No report links yet. Make one from an athlete&apos;s page with Share Report.</p>
+        <p className="muted small" style={{ marginBottom: 0 }}>No report links yet. To create one, open an athlete&apos;s page and choose Share Report.</p>
       ) : (
         <div className="table-scroll"><table style={{ marginTop: 10 }}>
-          <thead><tr><th>Athlete</th><th>For</th><th className="hide-mobile">Made</th><th>Until</th><th className="num">Views</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Athlete</th><th>For</th><th className="hide-mobile">Created</th><th>Expires</th><th className="num">Views</th><th>Status</th><th></th></tr></thead>
           <tbody>
             {links.map((l) => (
               <tr key={l.id} className={l.status === "on" ? undefined : "dim"}>
