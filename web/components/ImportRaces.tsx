@@ -74,8 +74,8 @@ export function ImportRaces({ athleteId, name, onSaved }: { athleteId: number; n
             <ul className="small muted" style={{ margin: 0 }}>{preview.warnings.slice(0, 8).map((w) => <li key={w}>{w}</li>)}</ul>
           )}
           {preview.races.length > 0 && (
-            <div className="table-scroll"><table>
-              <thead><tr><th></th><th>Date</th><th>Event</th><th className="num">Time</th><th className="hide-mobile">Meet</th><th className="hide-mobile">Season</th><th></th></tr></thead>
+            <div className="table-scroll"><table className="import-preview">
+              <thead><tr><th></th><th>Date</th><th>Event</th><th className="num">Time</th><th className="hide-mobile">Meet and Season</th><th></th></tr></thead>
               <tbody>
                 {preview.races.map((r) => {
                   const already = r.status === "already";
@@ -85,11 +85,10 @@ export function ImportRaces({ athleteId, name, onSaved }: { athleteId: number; n
                       <td><input type="checkbox" disabled={already} checked={!off} aria-label="Import this race"
                         onChange={() => { const s = new Set(skip); if (s.has(r.line)) s.delete(r.line); else s.add(r.line); setSkip(s); }} /></td>
                       <td className="nowrap">{shortDate(r.date)}{r.estimated && <span className="muted small" title="No date given: estimated from race order"> est.</span>}</td>
-                      <td>{eventName(r.venue === "xc" ? `xc:${r.event}` : r.event)}{r.relay && " Split"}{r.venue === "indoor" && " (Indoor)"}</td>
+                      <td className="nowrap">{eventName(r.venue === "xc" ? `xc:${r.event}` : r.event)}{r.relay && " Split"}{r.venue === "indoor" && " (Indoor)"}</td>
                       <td className="num nowrap">{fmtTime(r.mark)}{r.hand_timed && " h"}</td>
-                      <td className="small hide-mobile">{r.meet}</td>
-                      <td className="small muted hide-mobile nowrap">{r.season}</td>
-                      <td><span className={`badge${r.status === "new" ? "" : " grey"}`}>{STATUS[r.status]}</span></td>
+                      <td className="small hide-mobile meet-cell">{r.meet}<div className="muted">{r.season}</div></td>
+                      <td className="num"><span className={`badge${r.status === "new" ? "" : " grey"}`}>{STATUS[r.status]}</span></td>
                     </tr>
                   );
                 })}
@@ -97,7 +96,7 @@ export function ImportRaces({ athleteId, name, onSaved }: { athleteId: number; n
             </table></div>
           )}
           <div className="row">
-            <button type="button" onClick={commit} disabled={busy || toImport === 0}>Import {toImport} race{toImport === 1 ? "" : "s"}</button>
+            <button type="button" onClick={commit} disabled={busy || toImport === 0}>Import {toImport} {toImport === 1 ? "Race" : "Races"}</button>
           </div>
         </>
       )}

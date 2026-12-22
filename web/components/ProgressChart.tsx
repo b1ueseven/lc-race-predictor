@@ -1,30 +1,29 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { api, Progress, ProgressEvent, ProgressPoint, RangePoint, VsApp } from "@/lib/api";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { api, Progress, ProgressEvent, ProgressPoint, ProgressSeason, RangePoint } from "@/lib/api";
 import { eventName, fmtTime, usDate } from "@/lib/format";
 
 /*
- * Progress chart for one athlete: pick an event, see every race across every season,
- * the season-best line joining each season's best, and the app's range shaded behind,
- * as it stood going into each race day, ending in today's range.
- * Faster is higher, so improvement reads as a line going up.
+ * Progress for one athlete and event, race by race.
+ *
+ * Each race gets its own evenly spaced slot (so a summer with no races takes no room),
+ * grouped by season. In each slot: the app's range going into that race (shaded bar),
+ * the app's prediction (short line) and the actual time (dot), joined by a thin line,
+ * so prediction and result sit side by side. The last slot is Current Fitness today.
+ * Faster is higher.
  */
 
+const KIND_WORD = { xc: "Cross Country", indoor: "Indoor", outdoor: "Outdoor" } as const;
 const DAY = 86_400_000;
-const toDay = (iso: string) => {
-  const [y, m, d] = iso.split("-").map(Number);
-  return Date.UTC(y, m - 1, d) / DAY;
-};
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
 
-/** Axis label for a time: "52", "52.5", "4:30", "4:30.5", with as many decimals as the tick step needs. */
+/** Axis label for a time: "52", "52.5", "2:10", with as many decimals as the tick step needs. */
 function fmtTick(t: number, decimals: number) {
   if (t < 60) return t.toFixed(decimals);
   const m = Math.floor(t / 60);
-  const s = t - m * 60;
-  const ss = s.toFixed(decimals);
-  return `${m}:${ss.padStart(decimals ? 3 + decimals : 2, "0")}`;
+  const s = (t - m * 60).toFixed(decimals);
+  return `${m}:${s.padStart(decimals ? 3 + decimals : 2, "0")}`;
 }
 
 function niceStep(span: number, target: number) {
@@ -36,38 +35,24 @@ function shortSeason(label: string) {
   return label.replace(/ Track$/, "").replace(" Cross Country", " XC");
 }
 
+/** "3/28" from "2026-03-28". */
+function monthDay(iso: string) {
+  const [, mo, d] = iso.split("-");
+  return `${Number(mo)}/${Number(d)}`;
+}
+
 /** "2.60 faster" / "0.30 slower" for a change in seconds (negative = faster). */
 function changeText(change: number) {
   const v = fmtTime(Math.abs(change));
   return change < 0 ? `${v} faster` : change > 0 ? `${v} slower` : "Same";
 }
 
-const KIND_WORD = { xc: "cross country", indoor: "indoor", outdoor: "outdoor" } as const;
-
-/** The kind of season most of this event's races are in: its season bests make the line. */
-function mainKind(ev: ProgressEvent) {
+/** The kind of season most of this event's races are in; season-to-season change compares those. */
+function mainKind(ev: ProgressEvent): ProgressSeason["kind"] {
   const n: Record<string, number> = {};
-  for (const p of ev.points) {
-    const k = ev.seasons.find((s) => s.season_id === p.season_id)?.kind ?? "outdoor";
-    n[k] = (n[k] ?? 0) + 1;
-  }
-  return (Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "outdoor") as ProgressEvent["seasons"][number]["kind"];
+  for (const s of ev.seasons) n[s.kind] = (n[s.kind] ?? 0) + ev.points.filter((p) => p.season_id === s.season_id).length;
+  return (Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "outdoor") as ProgressSeason["kind"];
 }
-
-const sbIdsOf = (ev: ProgressEvent) => new Set(ev.seasons.map((s) => s.best_id));
-
-/** "0.27 faster than the app" / "0.40 slower than the app" for diff = actual - predicted. */
-function vsText(diff: number) {
-  return diff === 0 ? "Right on the app's prediction" : `${fmtTime(Math.abs(diff))} ${diff < 0 ? "faster" : "slower"} than the app`;
-}
-
-function vsCell(v: VsApp | null) {
-  return v ? `Faster in ${v.faster} of ${v.races}` : "";
-}
-
-type View = "seasons" | "vs_app";
-
-type Hover = { kind: "race"; p: ProgressPoint } | { kind: "now"; r: RangePoint };
 
 export function ProgressPanel({ athleteId, version }: { athleteId: number; version: number }) {
   const [data, setData] = useState<Progress | null>(null);
@@ -86,17 +71,15 @@ export function ProgressPanel({ athleteId, version }: { athleteId: number; versi
   const ev = data.events.find((e) => e.event === event) ?? null;
 
   return (
-    <div className="panel">
-      <div className="row between" style={{ alignItems: "flex-start" }}>
+    <div className="panel progress">
+      <div className="progress-head">
         <div>
-          <h2 style={{ margin: 0 }}>Progress</h2>
-          <p className="muted small" style={{ margin: "2px 0 0" }}>Every season&apos;s races, with the app&apos;s range shaded behind. Faster is higher. Hover or tap a race for details.</p>
+          <h2>Progress</h2>
+          <p className="muted small">Each race next to what the app predicted going into it. Faster is higher.</p>
         </div>
-      </div>
-      {data.events.length === 0 ? <p className="muted">No races yet. Log or import races to see progress.</p> : (
-        <>
-          <div className="table-scroll" style={{ marginTop: 12 }}>
-            <div className="tabs" style={{ marginBottom: 10 }}>
+        {data.events.length > 0 && (
+          <div className="table-scroll">
+            <div className="tabs">
               {data.events.map((e) => (
                 <button key={e.event} className={e.event === event ? "active" : ""} onClick={() => setEvent(e.event)}>
                   {eventName(e.event)}
@@ -104,314 +87,291 @@ export function ProgressPanel({ athleteId, version }: { athleteId: number; versi
               ))}
             </div>
           </div>
-          {ev && <EventProgress ev={ev} />}
-        </>
-      )}
+        )}
+      </div>
+      {data.events.length === 0
+        ? <p className="muted small">No races yet. Log or import races to see progress.</p>
+        : ev && <EventProgress key={ev.event} ev={ev} today={data.today} />}
     </div>
   );
 }
 
-function EventProgress({ ev }: { ev: ProgressEvent }) {
-  const [view, setView] = useState<View>("seasons");
-  const canCompare = ev.vs_app !== null;
+function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
   const best = ev.points.reduce((b, p) => (p.time < b.time ? p : b), ev.points[0]);
   const kind = mainKind(ev);
   const main = ev.seasons.filter((s) => s.kind === kind);
-  const first = main[0];
-  const last = main[main.length - 1];
-  const otherKinds = [...new Set(ev.seasons.filter((s) => s.kind !== kind).map((s) => s.kind))];
+  const last = ev.points[ev.points.length - 1];
+  const idle = daysBetween(last.date, today);
   const anyHand = ev.points.some((p) => p.hand_timed);
-  const hasBand = ev.band.length > 0 || ev.now !== null;
+  const hasModel = ev.vs_app !== null || ev.now !== null;
 
   return (
-    <div className="stack" style={{ gap: 12 }}>
-      <div className="progress-summary">
-        <div><div className="muted small">Best</div><div className="stat">{fmtTime(best.time)}</div><div className="muted small">{usDate(best.date)}</div></div>
+    <>
+      <div className="progress-stats">
+        <Stat label="Best" value={fmtTime(best.time)} sub={usDate(best.date)} />
         {main.length > 1 && (
-          <div><div className="muted small">Since {shortSeason(first.label)}</div>
-            <div className="stat">{changeText(last.best - first.best)}</div>
-            <div className="muted small">{KIND_WORD[kind]} season bests</div></div>
-        )}
-        {ev.now && (
-          <div><div className="muted small">App&apos;s range today</div>
-            <div className="stat">{fmtTime(ev.now.low)}–{fmtTime(ev.now.high)}</div>
-            <div className="muted small">Current Fitness {fmtTime(ev.now.predicted)}</div></div>
+          <Stat label={`Since ${shortSeason(main[0].label)}`} value={changeText(main[main.length - 1].best - main[0].best)}
+            sub={`${KIND_WORD[kind]} season bests`} />
         )}
         {ev.vs_app && (
-          <div><div className="muted small">Vs the app&apos;s prediction</div>
-            <div className="stat">Faster in {ev.vs_app.faster} of {ev.vs_app.races}</div>
-            <div className="muted small">Average miss {fmtTime(ev.vs_app.avg_miss)} · {ev.vs_app.in_range} inside the range</div></div>
+          <Stat label="Vs App" value={`Faster in ${ev.vs_app.faster} of ${ev.vs_app.races}`}
+            sub={`Average miss ${fmtTime(ev.vs_app.avg_miss)} · ${ev.vs_app.in_range} of ${ev.vs_app.races} in range`} />
+        )}
+        {ev.now && (
+          <Stat label="Current Fitness" value={fmtTime(ev.now.predicted)} sub={`Range ${fmtTime(ev.now.low)}–${fmtTime(ev.now.high)}`} />
         )}
       </div>
 
-      {canCompare && (
-        <div className="segmented chart-view" role="group" aria-label="Chart view">
-          <button className={view === "seasons" ? "on" : ""} onClick={() => setView("seasons")}>Season by season</button>
-          <button className={view === "vs_app" ? "on" : ""} onClick={() => setView("vs_app")}>Actual vs app</button>
+      <div className="chart-legend small" aria-hidden>
+        <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" className="pc-dot" /></svg>Actual Race</span>
+        {hasModel && <>
+          <span><svg width="16" height="12"><line x1="1" y1="6" x2="15" y2="6" className="pc-tick" /></svg>App&apos;s Prediction</span>
+          <span><svg width="12" height="14"><rect x="2" y="1" width="8" height="12" rx="3" className="pc-range" /></svg>App&apos;s Range</span>
+        </>}
+      </div>
+
+      <Chart ev={ev} idle={idle} />
+
+      {(anyHand || (ev.now && idle > 60)) && (
+        <div className="progress-notes muted small">
+          {ev.now && idle > 60 && (
+            <p>Current Fitness is the app&apos;s guess for racing the {eventName(ev.event)} today, {Math.round(idle / 30.4)} months after the last one, so it allows for time off. For next season, use Next Season Potential at the top of the page.</p>
+          )}
+          {anyHand && <p>Hand times are plotted with the usual FAT adjustment added, so they line up with the app.</p>}
         </div>
       )}
 
-      <div className="chart-legend small">
-        {view === "seasons" && <span><svg width="22" height="10" aria-hidden><line x1="1" y1="5" x2="21" y2="5" className="pc-sb-line" /><circle cx="11" cy="5" r="3.5" className="pc-sb-dot" /></svg>{otherKinds.length ? `${KIND_WORD[kind][0].toUpperCase()}${KIND_WORD[kind].slice(1)} season best` : "Season best"}</span>}
-        {view === "seasons" && otherKinds.map((k) => <span key={k}><svg width="12" height="10" aria-hidden><circle cx="6" cy="5" r="3.5" className="pc-sb-dot other" /></svg>{KIND_WORD[k][0].toUpperCase()}{KIND_WORD[k].slice(1)} season best</span>)}
-        {view === "seasons" && <span><svg width="12" height="10" aria-hidden><circle cx="6" cy="5" r="3.5" className="pc-race" /></svg>Race</span>}
-        {view === "seasons" && ev.points.some((p) => p.indoor && !sbIdsOf(ev).has(p.id)) && <span><svg width="12" height="10" aria-hidden><circle cx="6" cy="5" r="3.2" className="pc-race indoor" /></svg>Indoor</span>}
-        {view === "vs_app" && <>
-          <span><svg width="12" height="10" aria-hidden><circle cx="6" cy="5" r="3.5" className="pc-race actual" /></svg>Actual race</span>
-          <span><svg width="22" height="10" aria-hidden><line x1="1" y1="5" x2="21" y2="5" className="pc-pred-line" /></svg>App&apos;s prediction going in</span>
-          <span><svg width="10" height="14" aria-hidden><line x1="5" y1="1" x2="5" y2="13" className="pc-gap" /></svg>Difference</span>
-        </>}
-        {hasBand && <span><svg width="16" height="10" aria-hidden><rect x="1" y="1" width="14" height="8" rx="2" className="pc-band" /></svg>App&apos;s range going into each race</span>}
-      </div>
-
-      <Chart ev={ev} view={view} />
-
-      {anyHand && <p className="muted small" style={{ margin: 0 }}>Hand times are plotted with the usual FAT adjustment added, so they line up with the app&apos;s range.</p>}
-
-      <div className="table-scroll"><table>
-        <thead><tr><th>Season</th><th className="num">Season Best</th><th className="num">Change</th>{canCompare && <th className="num">Vs App</th>}<th className="num">Races</th></tr></thead>
+      <div className="table-scroll"><table className="progress-table">
+        <thead><tr><th>Season</th><th className="num">Season Best</th><th className="num">Change</th>
+          {ev.vs_app && <th className="num hide-mobile">Vs App</th>}<th className="num">Races</th></tr></thead>
         <tbody>
           {[...ev.seasons].reverse().map((s) => (
             <tr key={s.season_id}>
               <td><span className="hide-mobile">{s.label}</span><span className="show-mobile-inline">{shortSeason(s.label)}</span></td>
               <td className="num">{fmtTime(s.best)}</td>
-              <td className={`num ${s.change !== null && s.change < 0 ? "good-text" : "muted"}`}>
-                {s.change === null ? (s.kind === kind ? "First season" : `First ${KIND_WORD[s.kind]} season`) : <>{s.change < 0 ? "▲ " : s.change > 0 ? "▼ " : ""}{changeText(s.change)}</>}
+              <td className={`num nowrap ${s.change !== null && s.change < 0 ? "good-text" : "muted"}`}>
+                {s.change === null ? "First Season" : <>{s.change < 0 ? "▲ " : s.change > 0 ? "▼ " : ""}{changeText(s.change)}</>}
               </td>
-              {canCompare && <td className="num nowrap">{vsCell(s.vs_app)}</td>}
+              {ev.vs_app && <td className="num nowrap hide-mobile">{s.vs_app ? `${s.vs_app.faster} of ${s.vs_app.races} faster` : ""}</td>}
               <td className="num">{ev.points.filter((p) => p.season_id === s.season_id).length}</td>
             </tr>
           ))}
         </tbody>
       </table></div>
+    </>
+  );
+}
+
+function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="stat-block">
+      <div className="stat-label">{label}</div>
+      <div className="stat-value">{value}</div>
+      {sub && <div className="stat-sub">{sub}</div>}
     </div>
   );
 }
 
-function Chart({ ev, view }: { ev: ProgressEvent; view: View }) {
-  const wrap = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(720);
-  const [hover, setHover] = useState<Hover | null>(null);
+type Slot = { kind: "race"; p: ProgressPoint; i: number } | { kind: "now"; r: RangePoint; i: number };
+
+function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
+  const outer = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState(720);
+  const [hover, setHover] = useState<number | null>(null);
 
   useEffect(() => {
-    const el = wrap.current;
+    const el = outer.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.max(280, Math.round(e.contentRect.width))));
+    const ro = new ResizeObserver(([e]) => setBox(Math.max(260, Math.round(e.contentRect.width))));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  useEffect(() => setHover(null), [ev.event]);
 
-  const narrow = width < 560;
-  const height = narrow ? 240 : 320;
-  const m = { top: 26, right: ev.now ? (narrow ? 20 : 28) : 14, bottom: 26, left: narrow ? 44 : 52 };
-  const W = width - m.left - m.right;
+  const slots: Slot[] = ev.points.map((p, i) => ({ kind: "race", p, i }) as Slot);
+  if (ev.now) slots.push({ kind: "now", r: ev.now, i: slots.length });
+
+  const narrow = box < 560;
+  const height = narrow ? 260 : 300;
+  const m = { top: 30, right: 12, bottom: 30, left: narrow ? 42 : 50 };
+  const gap = 14; // extra room between seasons, and before Now
+  const breaks = ev.points.reduce((n, p, i) => n + (i > 0 && p.season_id !== ev.points[i - 1].season_id ? 1 : 0), 0)
+    + (ev.now ? 1 : 0);
+  const minSlot = narrow ? 26 : 30;
+  const fitSlot = (box - m.left - m.right - breaks * gap) / slots.length;
+  const slotW = Math.min(140, Math.max(minSlot, fitSlot));
+  const used = m.left + m.right + slots.length * slotW + breaks * gap;
+  const width = Math.max(box, Math.round(used));
   const H = height - m.top - m.bottom;
 
-  const g = useMemo(() => {
-    const days = ev.points.map((p) => toDay(p.date));
-    let x0 = Math.min(...days);
-    let x1 = Math.max(...days, ...(ev.now ? [toDay(ev.now.date)] : []));
-    const padX = Math.max(10, (x1 - x0) * 0.03);
-    x0 -= padX; x1 += padX;
-    const times = [
-      ...ev.points.map((p) => p.time),
-      ...ev.band.flatMap((b) => [b.low, b.high]),
-      ...(ev.now ? [ev.now.low, ev.now.high] : []),
-    ];
-    let y0 = Math.min(...times);
-    let y1 = Math.max(...times);
-    const span = Math.max(y1 - y0, y0 * 0.01, 0.2);
-    y0 -= span * 0.08; y1 += span * 0.08;
-    const step = niceStep(y1 - y0, 6);
-    const decimals = step < 0.25 ? 1 : step < 1 ? (step === 0.25 ? 2 : 1) : 0;
-    const ticks: number[] = [];
-    for (let t = Math.ceil(y0 / step) * step; t <= y1 + 1e-9; t += step) ticks.push(Math.round(t * 100) / 100);
-    return { x0, x1, y0, y1, ticks, decimals };
-  }, [ev, narrow]);
+  // Start scrolled to the latest races when the chart is wider than the screen.
+  useLayoutEffect(() => {
+    const el = outer.current;
+    if (el && width > box) el.scrollLeft = el.scrollWidth;
+  }, [width, box, ev.event]);
 
-  const x = (day: number) => m.left + ((day - g.x0) / (g.x1 - g.x0)) * W;
-  const y = (t: number) => m.top + ((t - g.y0) / (g.y1 - g.y0)) * H; // smaller time (faster) is higher
+  // x position of each slot's centre (left-aligned; a few races don't stretch across the whole width).
+  const xs: number[] = [];
+  let cursor = m.left;
+  slots.forEach((s, k) => {
+    const prev = slots[k - 1];
+    if (k > 0 && (s.kind === "now" || (prev.kind === "race" && s.kind === "race" && s.p.season_id !== prev.p.season_id))) cursor += gap;
+    xs.push(cursor + slotW / 2);
+    cursor += slotW;
+  });
+  const plotRight = Math.min(width - m.right, cursor);
 
-  // Month ticks along the bottom.
-  const xTicks = useMemo(() => {
-    const maxTicks = Math.max(2, Math.floor(W / (narrow ? 70 : 90)));
-    const start = new Date(g.x0 * DAY);
-    const monthsSpan = (g.x1 - g.x0) / 30.4;
-    const stepM = [1, 2, 3, 4, 6, 12, 24].find((s) => monthsSpan / s <= maxTicks) ?? 36;
-    const out: { day: number; label: string }[] = [];
-    let yy = start.getUTCFullYear(), mm = start.getUTCMonth() + 1;
-    if (mm > 11) { mm = 0; yy += 1; }
-    while (mm % stepM !== 0 && stepM <= 12) { mm += 1; if (mm > 11) { mm = 0; yy += 1; } }
-    for (let i = 0; i < 60; i++) {
-      const day = Date.UTC(yy, mm, 1) / DAY;
-      if (day > g.x1) break;
-      if (day >= g.x0) out.push({ day, label: stepM >= 12 ? String(yy) : `${MONTHS[mm]} '${String(yy).slice(2)}` });
-      mm += stepM;
-      while (mm > 11) { mm -= 12; yy += 1; }
-    }
-    return out;
-  }, [g, W, narrow]);
+  const values = [
+    ...ev.points.flatMap((p) => [p.time, p.pred_low ?? p.time, p.pred_high ?? p.time]),
+    ...(ev.now ? [ev.now.low, ev.now.high] : []),
+  ];
+  let y0 = Math.min(...values), y1 = Math.max(...values);
+  const span = Math.max(y1 - y0, y0 * 0.01, 0.2);
+  y0 -= span * 0.06; y1 += span * 0.06;
+  const step = niceStep(y1 - y0, 6);
+  const decimals = step < 0.25 ? 1 : step < 1 ? (step === 0.25 ? 2 : 1) : 0;
+  const ticks: number[] = [];
+  for (let t = Math.ceil(y0 / step) * step; t <= y1 + 1e-9; t += step) ticks.push(Math.round(t * 100) / 100);
+  const y = (t: number) => m.top + ((t - y0) / (y1 - y0)) * H; // faster (smaller) is higher
 
-  // Season backgrounds: the span of this event's races in each season.
-  const seasonSpans = ev.seasons.map((s) => {
-    const ds = ev.points.filter((p) => p.season_id === s.season_id).map((p) => toDay(p.date));
-    return { ...s, a: x(Math.min(...ds) - 6), b: x(Math.max(...ds) + 6) };
+  const barW = Math.max(6, Math.min(14, slotW * 0.4));
+  const tickW = barW + 8;
+
+  // Season groups for the background bands and labels.
+  const groups: { id: number; label: string; a: number; b: number }[] = [];
+  ev.points.forEach((p, i) => {
+    const g = groups[groups.length - 1];
+    if (g && g.id === p.season_id) g.b = xs[i];
+    else groups.push({ id: p.season_id, label: ev.seasons.find((s) => s.season_id === p.season_id)?.label ?? "", a: xs[i], b: xs[i] });
   });
 
-  // The range holds from one race day to the next (nothing changes in between), then to today.
-  const bandPath = (() => {
-    if (!ev.band.length) return "";
-    const end = ev.now ? toDay(ev.now.date) : toDay(ev.points[ev.points.length - 1].date) + 3;
-    const steps = ev.band.map((b, i) => ({ a: toDay(b.date), b: i + 1 < ev.band.length ? toDay(ev.band[i + 1].date) : end, lo: b.low, hi: b.high }));
-    const top = steps.map((s, i) => `${i ? "L" : "M"}${x(s.a)},${y(s.lo)}L${x(s.b)},${y(s.lo)}`).join("");
-    const bottom = [...steps].reverse().map((s) => `L${x(s.b)},${y(s.hi)}L${x(s.a)},${y(s.hi)}`).join("");
-    return `${top}${bottom}Z`;
-  })();
+  // Date labels: every race when there is room, otherwise every k-th.
+  const every = Math.max(1, Math.ceil((narrow ? 40 : 46) / slotW));
 
-  // The app's prediction as a step line (the middle of the range), for the Actual vs app view.
-  const predPath = (() => {
-    if (!ev.band.length) return "";
-    const end = ev.now ? toDay(ev.now.date) : toDay(ev.points[ev.points.length - 1].date) + 3;
-    return ev.band.map((b, i) => {
-      const a = toDay(b.date), bb = i + 1 < ev.band.length ? toDay(ev.band[i + 1].date) : end;
-      return `${i ? "L" : "M"}${x(a)},${y(b.predicted)}L${x(bb)},${y(b.predicted)}`;
-    }).join("") + (ev.now ? `L${x(end)},${y(ev.now.predicted)}` : "");
-  })();
-
-  const sbIds = new Set(ev.seasons.map((s) => s.best_id));
-  const kind = mainKind(ev);
-  const sbPoints = ev.seasons.map((s) => ({ x: x(toDay(s.best_date)), y: y(s.best), main: s.kind === kind }));
-  const linePoints = sbPoints.filter((p) => p.main);
-  const bandOn = new Map(ev.band.map((b) => [b.date, b]));
-
-  function onMove(e: React.PointerEvent<SVGRectElement>) {
-    const r = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
-    const px = e.clientX - r.left, py = e.clientY - r.top;
-    let bestD = Infinity;
-    let h: Hover | null = null;
-    for (const p of ev.points) {
-      const d = Math.abs(x(toDay(p.date)) - px) * 3 + Math.abs(y(p.time) - py) * 0.5;
-      if (d < bestD) { bestD = d; h = { kind: "race", p }; }
-    }
-    if (ev.now) {
-      const d = Math.abs(x(toDay(ev.now.date)) - px) * 3 + Math.abs(y(ev.now.predicted) - py) * 0.5;
-      if (d < bestD) h = { kind: "now", r: ev.now };
-    }
-    setHover(h);
+  const hs = hover !== null ? slots[hover] : null;
+  function pick(clientX: number, svg: SVGSVGElement) {
+    const px = clientX - svg.getBoundingClientRect().left;
+    let best = 0;
+    xs.forEach((x, k) => { if (Math.abs(x - px) < Math.abs(xs[best] - px)) best = k; });
+    setHover(Math.abs(xs[best] - px) <= slotW ? best : null);
   }
-
-  // Keyboard: arrow keys step through races (and today).
-  const order: Hover[] = [...ev.points.map((p) => ({ kind: "race", p }) as Hover), ...(ev.now ? [{ kind: "now", r: ev.now } as Hover] : [])];
   function onKey(e: React.KeyboardEvent) {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
-    const i = hover ? order.findIndex((o) => (o.kind === "race" && hover.kind === "race" ? o.p.id === hover.p.id : o.kind === hover.kind)) : -1;
-    const next = e.key === "ArrowRight" ? Math.min(order.length - 1, i + 1) : Math.max(0, i < 0 ? order.length - 1 : i - 1);
-    setHover(order[next]);
+    setHover((h) => (h === null ? slots.length - 1 : Math.max(0, Math.min(slots.length - 1, h + (e.key === "ArrowRight" ? 1 : -1)))));
   }
 
-  const hx = hover ? x(toDay(hover.kind === "race" ? hover.p.date : hover.r.date)) : 0;
-  const hy = hover ? y(hover.kind === "race" ? hover.p.time : hover.r.predicted) : 0;
-  const tipLeft = hx > width * 0.6;
+  const summary = `${eventName(ev.event)}: ${ev.points.length} races. `
+    + ev.points.map((p) => `${usDate(p.date)} ${fmtTime(p.time)}${p.predicted !== undefined ? `, app predicted ${fmtTime(p.predicted)}` : ""}`).join("; ") + ".";
 
-  const summary = `${eventName(ev.event)} progress: ${ev.seasons.map((s) => `${s.label} best ${fmtTime(s.best)}`).join("; ")}.`
-    + (ev.now ? ` App's range today ${fmtTime(ev.now.low)} to ${fmtTime(ev.now.high)}.` : "");
+  const tipX = hs ? xs[hs.i] : 0;
+  const tipLeftSide = tipX > width - 240;
 
   return (
-    <div ref={wrap} className="progress-chart" style={{ height }}>
-      <svg width={width} height={height} role="img" aria-label={summary} tabIndex={0} onKeyDown={onKey}
-        onBlur={() => setHover(null)}>
-        {/* seasons */}
-        {seasonSpans.map((s, i) => {
-          const w = s.b - s.a;
-          const full = s.label, short = shortSeason(s.label);
-          const text = full.length * 6.2 < w ? full : short.length * 6.2 < w ? short : short.slice(0, 4).length * 6.2 < w ? short.slice(0, 4) : "";
-          return (
-            <g key={s.season_id}>
-              <rect x={s.a} y={m.top} width={w} height={H} rx={6} className={i % 2 ? "pc-season alt" : "pc-season"} />
-              {text && <text x={s.a + 6} y={m.top - 8} className="pc-season-label">{text}</text>}
-            </g>
-          );
-        })}
-        {/* grid + y axis */}
-        {g.ticks.map((t) => (
-          <g key={t}>
-            <line x1={m.left} x2={m.left + W} y1={y(t)} y2={y(t)} className="pc-grid" />
-            <text x={m.left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="pc-axis">{fmtTick(t, g.decimals)}</text>
-          </g>
-        ))}
-        {xTicks.map((t) => (
-          <text key={t.day} x={x(t.day)} y={height - 6} textAnchor="middle" className="pc-axis">{t.label}</text>
-        ))}
-        {/* the app's range */}
-        {bandPath && <path d={bandPath} className="pc-band" />}
-        {ev.now && (
-          <g>
-            <rect x={x(toDay(ev.now.date)) - 5} y={y(ev.now.low)} width={10} height={Math.max(2, y(ev.now.high) - y(ev.now.low))} rx={4} className="pc-now" />
-            <line x1={x(toDay(ev.now.date)) - 7} x2={x(toDay(ev.now.date)) + 7} y1={y(ev.now.predicted)} y2={y(ev.now.predicted)} className="pc-now-mid" />
-            <text x={x(toDay(ev.now.date))} y={m.top - 8} textAnchor="end" className="pc-season-label">Today</text>
-          </g>
-        )}
-        {view === "seasons" ? (
-          <>
-            {/* races */}
-            {ev.points.filter((p) => !sbIds.has(p.id)).map((p) => (
-              <circle key={p.id} cx={x(toDay(p.date))} cy={y(p.time)} r={3.5} className={p.indoor ? "pc-race indoor" : "pc-race"} />
-            ))}
-            {/* season-by-season line */}
-            {linePoints.length > 1 && <polyline points={linePoints.map((p) => `${p.x},${p.y}`).join(" ")} className="pc-sb-line" />}
-            {sbPoints.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={4.5} className={p.main ? "pc-sb-dot" : "pc-sb-dot other"} />)}
-          </>
-        ) : (
-          <>
-            {/* actual vs the app's prediction going into each race */}
-            {predPath && <path d={predPath} className="pc-pred-line" />}
-            {ev.points.map((p) => p.predicted !== undefined && (
-              <line key={`g${p.id}`} x1={x(toDay(p.date))} x2={x(toDay(p.date))} y1={y(p.predicted)} y2={y(p.time)} className="pc-gap" />
-            ))}
-            {ev.points.map((p) => (
-              <circle key={p.id} cx={x(toDay(p.date))} cy={y(p.time)} r={4} className={p.indoor ? "pc-race actual indoor" : "pc-race actual"} />
-            ))}
-          </>
-        )}
-        {/* hover */}
-        {hover && (
-          <g pointerEvents="none">
-            <line x1={hx} x2={hx} y1={m.top} y2={m.top + H} className="pc-cross" />
-            <circle cx={hx} cy={hy} r={6} className="pc-focus" />
-          </g>
-        )}
-        <rect x={m.left} y={0} width={W + m.right} height={height} fill="transparent"
-          onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)} />
-      </svg>
-      {hover && (
-        <div className="pc-tip small" style={{ left: tipLeft ? undefined : hx + 12, right: tipLeft ? width - hx + 12 : undefined, top: Math.max(4, Math.min(hy - 30, height - 110)) }}>
-          {hover.kind === "race" ? (() => {
-            const p = hover.p;
-            const range = bandOn.get(p.date);
-            const isSb = sbIds.has(p.id);
+    <div className="progress-chart-wrap" style={{ height }}>
+    <div ref={outer} className="progress-chart">
+      <div style={{ width, height, position: "relative" }}>
+        <svg width={width} height={height} role="img" aria-label={summary} tabIndex={0} onKeyDown={onKey} onBlur={() => setHover(null)}>
+          {/* season bands */}
+          {groups.map((g, k) => {
+            const w = g.b - g.a + slotW - 4;
             return (
-              <>
-                <div className="muted">{usDate(p.date)}{p.indoor ? " · Indoor" : ""}</div>
-                {p.meet && <div className="pc-tip-meet">{p.meet}</div>}
-                <div className="pc-tip-time">{fmtTime(p.mark)}{p.hand_timed && " h"}{isSb && <span className="badge sb">SB</span>}</div>
-                {p.hand_timed && <div className="muted">Plotted as {fmtTime(p.time)} FAT</div>}
-                {p.predicted !== undefined && p.diff !== undefined && (
-                  <div className="pc-tip-vs">App predicted {fmtTime(p.predicted)}<br />{vsText(p.diff)}</div>
-                )}
-                {range && <div className="muted">App&apos;s range going in: {fmtTime(range.low)}–{fmtTime(range.high)}</div>}
-              </>
+              <g key={`${g.id}-${k}`}>
+                <rect x={g.a - slotW / 2 + 2} y={m.top - 4} width={w} height={H + 8} rx={8} className="pc-season" />
+                <text x={g.a - slotW / 2 + 6} y={m.top - 12} className="pc-label">
+                  {w > g.label.length * 6.6 + 8 ? g.label : w > shortSeason(g.label).length * 6.6 ? shortSeason(g.label) : ""}
+                </text>
+              </g>
             );
-          })() : (
-            <>
-              <div className="muted">Today · Current Fitness</div>
-              <div className="pc-tip-time">{fmtTime(hover.r.predicted)}</div>
-              <div className="muted">Range {fmtTime(hover.r.low)}–{fmtTime(hover.r.high)}</div>
-            </>
-          )}
-        </div>
-      )}
+          })}
+          {ev.now && <text x={xs[xs.length - 1]} y={m.top - 12} textAnchor="middle" className="pc-label">Now</text>}
+
+          {/* grid (the y-axis labels sit in their own layer, so they stay put when the chart scrolls) */}
+          {ticks.map((t) => <line key={t} x1={m.left} x2={plotRight} y1={y(t)} y2={y(t)} className="pc-grid" />)}
+
+          {/* the athlete's line, race to race within a season */}
+          {groups.map((g, k) => {
+            const pts = ev.points.map((p, i) => ({ p, i })).filter(({ p }) => p.season_id === g.id);
+            return pts.length > 1 && (
+              <polyline key={`l${k}`} points={pts.map(({ p, i }) => `${xs[i]},${y(p.time)}`).join(" ")} className="pc-path" />
+            );
+          })}
+
+          {/* each slot: range, prediction, actual */}
+          {slots.map((s, k) => {
+            const x = xs[k];
+            if (s.kind === "now") {
+              return (
+                <g key="now">
+                  <rect x={x - barW / 2} y={y(s.r.low)} width={barW} height={Math.max(2, y(s.r.high) - y(s.r.low))} rx={barW / 2.5} className="pc-range" />
+                  <line x1={x - tickW / 2} x2={x + tickW / 2} y1={y(s.r.predicted)} y2={y(s.r.predicted)} className="pc-tick" />
+                </g>
+              );
+            }
+            const p = s.p;
+            return (
+              <g key={p.id}>
+                {p.pred_low !== undefined && p.pred_high !== undefined && (
+                  <rect x={x - barW / 2} y={y(p.pred_low)} width={barW} height={Math.max(2, y(p.pred_high) - y(p.pred_low))} rx={barW / 2.5} className="pc-range" />
+                )}
+                {p.predicted !== undefined && <>
+                  <line x1={x} x2={x} y1={y(p.predicted)} y2={y(p.time)} className="pc-gap" />
+                  <line x1={x - tickW / 2} x2={x + tickW / 2} y1={y(p.predicted)} y2={y(p.predicted)} className="pc-tick" />
+                </>}
+                <circle cx={x} cy={y(p.time)} r={5} className={p.indoor ? "pc-dot indoor" : "pc-dot"} />
+              </g>
+            );
+          })}
+
+          {/* x labels: race dates */}
+          {ev.points.map((p, k) => k % every === 0 && (
+            <text key={`d${k}`} x={xs[k]} y={height - 10} textAnchor="middle" className="pc-axis">{monthDay(p.date)}</text>
+          ))}
+
+          {hs && <line x1={xs[hs.i]} x2={xs[hs.i]} y1={m.top - 4} y2={m.top + H + 4} className="pc-cross" />}
+          <rect x={m.left} y={0} width={Math.max(0, plotRight - m.left)} height={height} fill="transparent"
+            onPointerMove={(e) => pick(e.clientX, e.currentTarget.ownerSVGElement as SVGSVGElement)}
+            onPointerDown={(e) => pick(e.clientX, e.currentTarget.ownerSVGElement as SVGSVGElement)}
+            onPointerLeave={() => setHover(null)} />
+        </svg>
+
+        {hs && (
+          <div className="pc-tip small" style={{ left: tipLeftSide ? undefined : tipX + 14, right: tipLeftSide ? width - tipX + 14 : undefined, top: 6 }}>
+            {hs.kind === "race" ? (() => {
+              const p = hs.p;
+              return (
+                <>
+                  <div className="muted">{usDate(p.date)}{p.indoor ? " · Indoor" : ""}</div>
+                  {p.meet && <div className="pc-tip-meet">{p.meet}</div>}
+                  <div className="pc-tip-row"><span>Actual</span><b>{fmtTime(p.mark)}{p.hand_timed && " h"}</b></div>
+                  {p.predicted !== undefined && p.diff !== undefined ? <>
+                    <div className="pc-tip-row"><span>App Predicted</span><b>{fmtTime(p.predicted)}</b></div>
+                    {p.pred_low !== undefined && p.pred_high !== undefined && (
+                      <div className="pc-tip-row muted"><span>App&apos;s Range</span><span>{fmtTime(p.pred_low)}–{fmtTime(p.pred_high)}</span></div>
+                    )}
+                    <div className="pc-tip-note">{p.diff === 0 ? "Right on the prediction." : `${fmtTime(Math.abs(p.diff))} ${p.diff < 0 ? "faster" : "slower"} than predicted${p.in_range ? "" : ", outside the range"}.`}</div>
+                  </> : (ev.now !== null || ev.vs_app !== null)
+                    ? <div className="pc-tip-note muted">No prediction: nothing was logged before this race.</div> : null}
+                  {p.hand_timed && <div className="pc-tip-note muted">Plotted as {fmtTime(p.time)} FAT.</div>}
+                </>
+              );
+            })() : (
+              <>
+                <div className="muted">Today</div>
+                <div className="pc-tip-row"><span>Current Fitness</span><b>{fmtTime(hs.r.predicted)}</b></div>
+                <div className="pc-tip-row muted"><span>App&apos;s Range</span><span>{fmtTime(hs.r.low)}–{fmtTime(hs.r.high)}</span></div>
+                {idle > 60 && <div className="pc-tip-note muted">Allows for {Math.round(idle / 30.4)} months since the last race.</div>}
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+      <svg className="pc-yaxis" width={m.left} height={height} aria-hidden>
+        <rect x={0} y={0} width={m.left} height={height} className="pc-yaxis-bg" />
+        {ticks.map((t) => (
+          <text key={t} x={m.left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="pc-axis">{fmtTick(t, decimals)}</text>
+        ))}
+      </svg>
     </div>
   );
 }

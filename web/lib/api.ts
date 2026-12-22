@@ -275,7 +275,7 @@ export type ProgressPoint = {
   id: number; date: string; time: number; mark: number; hand_timed: boolean; indoor: boolean;
   meet: string | null; season_id: number;
   /** The app's prediction going into this race (events the app predicts, with races logged before). */
-  predicted?: number; diff?: number; in_range?: boolean;
+  predicted?: number; pred_low?: number; pred_high?: number; diff?: number; in_range?: boolean;
 };
 /** How races compared with the app's prediction going in. diff = actual - predicted (negative: faster). */
 export type VsApp = { races: number; faster: number; in_range: number; avg_miss: number; avg_diff: number };
