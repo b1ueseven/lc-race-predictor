@@ -367,7 +367,7 @@ input[type="range"] { padding: 0; border: none; box-shadow: none; accent-color: 
 
 /* Phones: form fields and tab rows shrink to the screen instead of pushing the page sideways. */
 .form > * { min-width: 0; }
-.form input, .form select, .form textarea { width: 100%; }
+.form input:not([type="checkbox"]):not([type="radio"]), .form select, .form textarea { width: 100%; }
 .tabs { overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs button { white-space: nowrap; flex: 0 0 auto; }

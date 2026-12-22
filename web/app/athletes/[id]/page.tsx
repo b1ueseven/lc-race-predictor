@@ -101,21 +101,12 @@ function AthletePage() {
 
       {editing && <EditAthlete athlete={a} onDone={(deleted) => { if (deleted) router.push("/roster"); else { setEditing(false); loadInfo(); loadPreds(); } }} />}
 
+      {/* Top: predictions with Your Prediction under them, Furthest Behind beside them (phones: predictions, furthest behind, Your Prediction). */}
       <div className="grid2">
         <div className="stack">
           {preds && <PredictionsPanel data={preds} seasonBests={hist?.season_bests ?? {}} type={type} setType={setType} types={meta.prediction_types} />}
-          {coachView && <CoachPanel athleteId={a.id} view={coachView} meta={meta} onChange={() => { loadCoach(); loadHist(); }} />}
           {preds && <div className="show-mobile"><OpportunityPanel profile={preds.profile} /></div>}
-          <div className="panel">
-            <div className="tabs">
-              <button className={logTab === "race" ? "active" : ""} onClick={() => setLogTab("race")}><span className="hide-mobile">Log a Race</span><span className="show-mobile-inline">Race</span></button>
-              <button className={logTab === "import" ? "active" : ""} onClick={() => setLogTab("import")}><span className="hide-mobile">Import Races</span><span className="show-mobile-inline">Import</span></button>
-              <button className={logTab === "workout" ? "active" : ""} onClick={() => setLogTab("workout")}><span className="hide-mobile">Log a Workout (Optional)</span><span className="show-mobile-inline">Workout</span></button>
-            </div>
-            {logTab === "race" && <RaceForm athleteId={a.id} meta={meta} onSaved={afterChange} />}
-            {logTab === "import" && <ImportRaces athleteId={a.id} name={a.first_name} onSaved={afterChange} />}
-            {logTab === "workout" && <WorkoutForm athleteId={a.id} meta={meta} onSaved={afterChange} />}
-          </div>
+          {coachView && <CoachPanel athleteId={a.id} view={coachView} meta={meta} onChange={() => { loadCoach(); loadHist(); }} />}
         </div>
         <div className="stack hide-mobile">
           {preds && <OpportunityPanel profile={preds.profile} />}
@@ -123,6 +114,17 @@ function AthletePage() {
       </div>
 
       <ProgressPanel athleteId={a.id} version={changes} />
+
+      <div className="panel">
+        <div className="tabs">
+          <button className={logTab === "race" ? "active" : ""} onClick={() => setLogTab("race")}><span className="hide-mobile">Log a Race</span><span className="show-mobile-inline">Race</span></button>
+          <button className={logTab === "import" ? "active" : ""} onClick={() => setLogTab("import")}><span className="hide-mobile">Import Races</span><span className="show-mobile-inline">Import</span></button>
+          <button className={logTab === "workout" ? "active" : ""} onClick={() => setLogTab("workout")}><span className="hide-mobile">Log a Workout (Optional)</span><span className="show-mobile-inline">Workout</span></button>
+        </div>
+        {logTab === "race" && <RaceForm athleteId={a.id} meta={meta} onSaved={afterChange} />}
+        {logTab === "import" && <ImportRaces athleteId={a.id} name={a.first_name} onSaved={afterChange} />}
+        {logTab === "workout" && <WorkoutForm athleteId={a.id} meta={meta} onSaved={afterChange} />}
+      </div>
 
       <div className="panel">
         <div className="row between">
