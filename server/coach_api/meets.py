@@ -17,6 +17,12 @@ racepred/validation/relay_gain.py and reports/relay_gain_v1.md. "Fill fastest" p
 four fastest predicted athletes of the relay's sex; the coach changes the
 order or any leg.
 
+Event limit: an athlete may run at most EVENT_LIMIT events at a meet,
+individual and relays together (NFHS and WIAA rule; a team can change it).
+Going over is a warning, never an error, because rules allow listing more
+relay names than will run. "Fill fastest" passes over athletes already at the
+limit, so the app never puts anyone over it by itself.
+
 Events without a model (hurdles, 3200, ...) show the season best and the
 best mark of the past year instead of a prediction.
 """
@@ -30,14 +36,15 @@ from sqlalchemy.orm import Session
 
 from . import coach_inputs as C
 from . import predictions as P
-from .events import EVENTS
-from .models import Athlete, CoachPick, Mark, Meet, MeetEntry, MeetRelay, Workout
+from .events import EVENTS, event_name
+from .models import Athlete, CoachPick, Mark, Meet, MeetEntry, MeetRelay, MeetRules, Workout
 
 RELAYS = {"4x100": "100m", "4x200": "200m", "4x400": "400m", "4x800": "800m"}
 # Median gain per leg 2-4 for HS crews that raced together 2+ times (reports/relay_gain_v1.md):
 # 4x100 +0.71 (73 crews), 4x200 +0.51 (31), 4x400 +0.83 (23; A crews +0.58), 4x800 -0.96 (13).
 RUNNING_START = {"4x100": 0.7, "4x200": 0.5, "4x400": 0.6, "4x800": -1.0}
 LEGS = 4
+EVENT_LIMIT = 4  # WIAA (Washington) and NFHS: four events, individual and/or relays, in total
 
 
 def as_of(meet: Meet, today: date | None = None) -> date:
@@ -202,12 +209,27 @@ def fastest_legs(plan: Planner, relay: MeetRelay, skip: set[int]) -> list[int | 
     return picked + [None] * (LEGS - len(picked))
 
 
-def event_counts(entries: list[MeetEntry], relays: list[MeetRelay]) -> dict[int, int]:
-    """How many events (individual + relays) each athlete is in at the meet."""
-    counts: dict[int, int] = {}
-    for e in entries:
-        counts[e.athlete_id] = counts.get(e.athlete_id, 0) + 1
+def events_by_athlete(entries: list[MeetEntry], relays: list[MeetRelay]) -> dict[int, list[str]]:
+    """The events (individual, then relays) each athlete is in at the meet."""
+    order = {code: i for i, code in enumerate(EVENTS)}
+    out: dict[int, list[str]] = {}
+    for e in sorted(entries, key=lambda e: order.get(e.event, 99)):
+        out.setdefault(e.athlete_id, []).append(event_name(e.event))
     for r in relays:
         for aid in {a for a in legs_of(r) if a is not None}:
-            counts[aid] = counts.get(aid, 0) + 1
-    return counts
+            out.setdefault(aid, []).append(f"{r.relay} {r.squad}")
+    return out
+
+
+def event_limit(db: Session, team_id: int) -> int | None:
+    rules = db.get(MeetRules, team_id)
+    return EVENT_LIMIT if rules is None else rules.event_limit
+
+
+def over_limit(plan: Planner, events: dict[int, list[str]], limit: int | None) -> list[dict]:
+    """Athletes in more events than the limit, most events first."""
+    if limit is None:
+        return []
+    rows = [{"athlete_id": aid, "name": plan.athletes[aid].name, "events": evs}
+            for aid, evs in events.items() if len(evs) > limit and aid in plan.athletes]
+    return sorted(rows, key=lambda r: (-len(r["events"]), r["name"]))

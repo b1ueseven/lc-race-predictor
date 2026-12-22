@@ -273,6 +273,7 @@ table.races th:nth-child(2) { width: 18%; }
 table.races th:nth-child(3) { width: 16%; }
 table.races th:nth-child(5) { width: 12%; }
 table.races th:nth-child(4), table.races td:nth-child(4) { padding-left: 28px; }
+.badge.warn { background: var(--warn-soft); color: var(--warn); border-color: color-mix(in oklab, var(--warn) 30%, var(--line)); }
 .badge.sb { margin-left: 8px; font-size: 11px; padding: 1px 7px; vertical-align: 1px; }
 @media (max-width: 720px) {
   table.races { table-layout: auto; }
@@ -304,8 +305,8 @@ table.races th:nth-child(4), table.races td:nth-child(4) { padding-left: 28px; }
 .hero-title h1 { font-size: 30px; margin: 0; overflow-wrap: anywhere; }
 .hero-stats { display: grid; grid-template-columns: repeat(6, 1fr); margin: 20px 24px 22px; border: 1px solid var(--line);
   border-radius: var(--radius-sm); background: var(--panel-2); }
-.stat { padding: 10px 14px; }
-.stat + .stat { border-left: 1px solid var(--line); }
+.hero-stats .stat { padding: 10px 14px; }
+.hero-stats .stat + .stat { border-left: 1px solid var(--line); }
 .stat-value { font-size: 24px; font-weight: 680; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .stat-value.good { color: var(--good); }
 .stat-value.warn { color: var(--warn); }
@@ -344,8 +345,8 @@ input[type="range"] { padding: 0; border: none; box-shadow: none; accent-color: 
 @media (max-width: 900px) {
   .home-grid { grid-template-columns: 1fr; }
   .hero-stats { grid-template-columns: repeat(3, 1fr); }
-  .stat:nth-child(4) { border-left: none; }
-  .stat:nth-child(n+4) { border-top: 1px solid var(--line); }
+  .hero-stats .stat:nth-child(4) { border-left: none; }
+  .hero-stats .stat:nth-child(n+4) { border-top: 1px solid var(--line); }
 }
 @media (max-width: 700px) {
   .hero-banner { height: 140px; }
@@ -353,7 +354,7 @@ input[type="range"] { padding: 0; border: none; box-shadow: none; accent-color: 
   .hero-logo { width: 80px; height: 80px; border-radius: 20px; font-size: 28px; box-shadow: 0 0 0 4px var(--panel), var(--shadow-lg); }
   .hero-title h1 { font-size: 23px; }
   .hero-stats { margin: 14px 14px 16px; }
-  .stat { padding: 8px 10px; }
+  .hero-stats .stat { padding: 8px 10px; }
   .stat-value { font-size: 20px; }
   .hero-editor { padding: 14px; }
   .editor-images { grid-template-columns: 1fr; gap: 16px; }

@@ -187,3 +187,50 @@ def test_deleting_athlete_clears_entries_and_legs(coach):
     assert coach.delete(f"/athletes/{a['id']}").status_code == 200
     plan = coach.get(f"/meets/{m['id']}").json()
     assert plan["entries"] == [] and plan["relay_teams"][0]["legs"] == [None] * 4
+
+
+def test_event_limit_warns_and_fill_passes_over(coach):
+    boys = [runner(coach, f"B{i}", e100=11.0 + 0.2 * i, e200=22.5 + 0.4 * i) for i in range(6)]
+    m = meet(coach)
+    url = f"/meets/{m['id']}"
+    star = boys[0]["id"]
+    for ev in ("100m", "200m", "400m", "800m"):
+        assert coach.post(f"{url}/entries", json={"event": ev, "athlete_ids": [star]}).status_code == 200
+    plan = coach.get(url).json()
+    assert plan["event_limit"] == 4 and plan["over_limit"] == []  # at the limit is fine
+
+    # Filling a relay leaves out the athlete who already has four events, and says who.
+    rid = coach.post(f"{url}/relays", json={"relay": "4x100", "sex": "M"}).json()["id"]
+    got = coach.post(f"{url}/relays/{rid}/fill").json()
+    assert got["legs"] == [b["id"] for b in boys[1:5]]
+    assert got["at_limit"] == [boys[0]["first_name"] + " " + boys[0]["last_name"]]
+
+    # The coach can still choose to go over; it warns with the events.
+    coach.patch(f"{url}/relays/{rid}", json={"legs": [star]})
+    over = coach.get(url).json()["over_limit"]
+    assert [(o["athlete_id"], o["events"]) for o in over] == [(star, ["100m", "200m", "400m", "800m", "4x100 A"])]
+    coach.patch(f"{url}/relays/{rid}", json={"legs": []})
+
+    assert coach.put("/event-limit", json={"event_limit": 3}).json()["event_limit"] == 3
+    assert [o["athlete_id"] for o in coach.get(url).json()["over_limit"]] == [star]
+    assert coach.put("/event-limit", json={"event_limit": None}).status_code == 200
+    plan = coach.get(url).json()
+    assert plan["event_limit"] is None and plan["over_limit"] == []
+    assert coach.post(f"{url}/relays/{rid}/fill").json()["legs"][0] == star
+    assert coach.put("/event-limit", json={"event_limit": 0}).status_code == 422
+
+    other = TestClient(app)
+    signup(other, email="other@example.com", team="Other HS")
+    assert other.get(f"/meets/{meet(other)['id']}").json()["event_limit"] == 4  # each team has its own
+
+
+def test_refill_ignores_the_relay_being_filled(coach):
+    boys = [runner(coach, f"B{i}", e100=11.0 + 0.2 * i) for i in range(5)]
+    m = meet(coach)
+    url = f"/meets/{m['id']}"
+    for ev in ("200m", "400m", "800m"):
+        coach.post(f"{url}/entries", json={"event": ev, "athlete_ids": [boys[0]["id"]]})
+    rid = coach.post(f"{url}/relays", json={"relay": "4x100", "sex": "M"}).json()["id"]
+    for _ in range(2):  # the relay is the fourth event both times
+        got = coach.post(f"{url}/relays/{rid}/fill").json()
+        assert got["legs"][0] == boys[0]["id"] and got["at_limit"] == []

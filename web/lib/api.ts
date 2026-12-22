@@ -236,12 +236,14 @@ type Who = { athlete_id: number; name: string; sex: "M" | "F"; event_group: stri
 export type TrendRow = Who & {
   event: string; event_name: string; season_best: number; season_best_date: string; baseline: number;
   baseline_label: string; change: number; pct: number; races: number; races_since_best: number;
-  last_race: string; recent: number[]; reason?: string;
+  last_race: string; recent: number[]; note?: string;
 };
 
 export type PrRow = Who & {
   event: string; event_name: string; predicted: number; range_low: number; range_high: number;
   pr: number; pr_date: string; gap: number; pct: number;
+  /** Whether the predicted edge stands clear of the model's usual miss. */
+  chance: "likely" | "possible" | null;
 };
 
 export type NewPr = Who & { event: string; event_name: string; mark: number; date: string; meet: string | null; improvement: number };
@@ -314,6 +316,9 @@ export type RelayTeam = {
 export type MeetPlan = MeetSummary & {
   as_of: string; today: string; upcoming: boolean; entries: MeetEntryRow[]; relay_teams: RelayTeam[];
   relay_defaults: Record<string, number>;
+  /** Most events one athlete may run at a meet (individual and relays); null: no limit. */
+  event_limit: number | null;
+  over_limit: { athlete_id: number; name: string; events: string[] }[];
 };
 
 // ---- shareable athlete reports ---------------------------------------------------

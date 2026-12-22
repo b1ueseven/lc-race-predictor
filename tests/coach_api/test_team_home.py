@@ -7,6 +7,7 @@ from datetime import date
 import pytest
 
 from coach_api.routers import team as team_router
+from coach_api.team_home import pr_chance
 
 from .conftest import signup
 from .test_api import add_athlete
@@ -56,12 +57,41 @@ def test_improving_flat_and_recent_prs(home_coach):
     assert imp["event"] == "400m" and imp["baseline_label"] == "Pre-Season Best" and imp["baseline"] == 62.0
     assert imp["pct"] < -1.5
     assert [r["name"] for r in h["flat"]] == ["Ben Runner"]
-    assert h["flat"][0]["reason"] == "No season best in 3 races"
+    assert h["flat"][0]["pct"] == 0 and h["flat"][0]["baseline_label"] == "First Race"
     assert h["stats"]["athletes"] == 2 and h["stats"]["races"] == 7 and h["stats"]["racing"] == 2
     # Ava's 61.5 and 60.8 both beat her earlier best
     assert [(r["name"], r["mark"]) for r in h["recent_prs"]] == [("Ava Runner", 60.8), ("Ava Runner", 61.5)]
     for row in h["closest_pr"]:
         assert row["pct"] <= 1.5
+
+
+def test_same_change_always_gets_the_same_label(home_coach):
+    """The change shown decides the list, however long ago the season best was."""
+    c = home_coach
+
+    def athlete(first, before, *season):
+        aid = add_athlete(c, first_name=first)["id"]
+        race(c, aid, "2025-05-10", "400m", before)
+        for i, t in enumerate(season):
+            race(c, aid, f"2026-04-{3 + 7 * i:02d}", "400m", t)
+
+    athlete("Early", 55.0, 54.4, 54.9, 55.1, 54.8)   # -1.1%, then three races without a new best
+    athlete("Fresh", 55.0, 55.3, 54.9, 54.56)        # -0.8%, best in the latest race
+    athlete("Edge", 55.0, 55.3, 55.1, 54.75)         # -0.45%: shows as -0.5%, so it counts
+    athlete("Level", 55.0, 55.3, 55.1, 54.8)         # -0.4%
+    athlete("Slower", 55.0, 56.0, 55.8, 55.9)
+    athlete("New", 55.0, 55.4, 55.3)                 # only two races: too early to call
+    h = c.get("/team/home").json()
+    assert [(r["name"].split()[0], r["pct"]) for r in h["improving"]] == [("Early", -1.1), ("Fresh", -0.8), ("Edge", -0.5)]
+    assert h["improving"][0]["note"] == "No new best in last 3 races" and "note" not in h["improving"][1]
+    assert [r["name"].split()[0] for r in h["flat"]] == ["Slower", "Level"]
+
+
+def test_pr_label_needs_more_than_the_usual_miss():
+    # Predicted 23.10 with a range up to 23.70: the usual miss is 0.30.
+    assert pr_chance(23.10, 23.70, 23.12) == "possible"   # 0.02 under the PR is a coin flip
+    assert pr_chance(23.10, 23.70, 23.45) == "likely"
+    assert pr_chance(23.10, 23.70, 23.05) is None         # predicted slower: the gap is shown instead
 
 
 def test_falls_back_to_latest_season_with_races(coach, monkeypatch):

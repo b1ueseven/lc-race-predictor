@@ -12,7 +12,7 @@ Contents
                  FAT basis, shown as run), with date and meet
 * Season Bests   the athlete's best in each event, season by season (the
                  latest SEASONS_SHOWN seasons with races)
-* Projections    optional: today's Current Fitness and Championship/Tapered
+* Projections    optional, off unless the coach turns it on: today's Current Fitness and Championship/Tapered
                  predictions with the likely range, for the events the athlete
                  has raced in the past year
 * Improvement    optional: the Biggest Improvement Opportunity
@@ -40,7 +40,7 @@ NOTE_MAX = 600
 OPTIONS = {
     "name": "full",          # "full" or "initial" (first name and last initial)
     "meets": True,           # meet names next to personal records
-    "projections": True,     # today's predicted times and ranges
+    "projections": False,    # today's predicted times and ranges (can be slower than the athlete's PR)
     "opportunity": False,    # Biggest Improvement Opportunity (some coaches keep this in-house)
 }
 EVENT_ORDER = {code: i for i, code in enumerate(EVENTS)}

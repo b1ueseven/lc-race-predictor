@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from .. import meets as M
 from ..db import get_db
 from ..events import EVENTS
-from ..models import Athlete, Meet, MeetEntry, MeetRelay
+from ..models import Athlete, Meet, MeetEntry, MeetRelay, MeetRules
 from ..schemas import _sex
 from ..security import Ctx, current
 
@@ -60,6 +60,10 @@ class RelayBody(BaseModel):
         return v
 
     _v_sex = field_validator("sex")(classmethod(lambda cls, v: _sex(v)))
+
+
+class EventLimitBody(BaseModel):
+    event_limit: int | None = Field(ge=1, le=20)  # null: no limit
 
 
 class RelayPatch(BaseModel):
@@ -124,6 +128,18 @@ def update_meet(meet_id: int, body: MeetBody, ctx: Ctx = Depends(current), db: S
     return _meet_out(m)
 
 
+@router.put("/event-limit")
+def set_event_limit(body: EventLimitBody, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    """The team's limit on events per athlete at a meet, for every meet."""
+    rules = db.get(MeetRules, ctx.team_id)
+    if rules is None:
+        rules = MeetRules(team_id=ctx.team_id)
+        db.add(rules)
+    rules.event_limit = body.event_limit
+    db.commit()
+    return {"event_limit": rules.event_limit}
+
+
 @router.delete("/meets/{meet_id}")
 def delete_meet(meet_id: int, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
     m = _meet(db, ctx, meet_id)
@@ -147,19 +163,21 @@ def meet_plan(meet_id: int, ctx: Ctx = Depends(current), db: Session = Depends(g
     entries = db.scalars(select(MeetEntry).where(MeetEntry.meet_id == m.id)).all()
     relays = db.scalars(select(MeetRelay).where(MeetRelay.meet_id == m.id)
                         .order_by(MeetRelay.relay, MeetRelay.sex.desc(), MeetRelay.squad, MeetRelay.id)).all()
-    counts = M.event_counts(entries, relays)
+    events = M.events_by_athlete(entries, relays)
+    limit = M.event_limit(db, ctx.team_id)
     rows = M.entry_rows(db, plan, entries)
     for r in rows:
-        r["events_at_meet"] = counts.get(r["athlete_id"], 0)
+        r["events_at_meet"] = len(events.get(r["athlete_id"], []))
     relay_rows = [M.relay_row(plan, r) for r in relays]
     for r in relay_rows:
         for leg in r["legs"]:
             if leg:
-                leg["events_at_meet"] = counts.get(leg["athlete_id"], 0)
+                leg["events_at_meet"] = len(events.get(leg["athlete_id"], []))
     return {**_meet_out(m, len(entries), len(relays)), "as_of": plan.as_of.isoformat(),
             "today": plan.today.isoformat(), "upcoming": m.date >= plan.today,
             "entries": rows, "relay_teams": relay_rows,
-            "relay_defaults": M.RUNNING_START}
+            "relay_defaults": M.RUNNING_START, "event_limit": limit,
+            "over_limit": M.over_limit(plan, events, limit)}
 
 
 @router.get("/meets/{meet_id}/candidates")
@@ -246,16 +264,24 @@ def fill_relay(meet_id: int, relay_id: int, skip_other_relays: bool = False, ctx
     """Put the four fastest predicted athletes on the relay, fastest first.
 
     Always skips athletes on another squad of the same relay (they can't run it twice);
-    skip_other_relays also skips athletes on any other relay at this meet.
+    skip_other_relays also skips athletes on any other relay at this meet. Athletes
+    already in the team's limit of other events are passed over and named in `at_limit`.
     """
     m = _meet(db, ctx, meet_id)
     r = _relay(db, m, relay_id)
     others = db.scalars(select(MeetRelay).where(MeetRelay.meet_id == m.id, MeetRelay.id != r.id)).all()
     skip = {a for o in others if skip_other_relays or (o.relay == r.relay and o.sex == r.sex)
             for a in M.legs_of(o) if a is not None}
-    r.legs = M.fastest_legs(_plan(db, ctx, m), r, skip)
+    plan = _plan(db, ctx, m)
+    limit = M.event_limit(db, ctx.team_id)
+    entries = db.scalars(select(MeetEntry).where(MeetEntry.meet_id == m.id)).all()
+    full = {a for a, evs in M.events_by_athlete(entries, others).items() if limit is not None and len(evs) >= limit}
+    r.legs = M.fastest_legs(plan, r, skip | full)
     db.commit()
-    return {"legs": r.legs}
+    # Only name athletes who would have made this relay without the limit.
+    fastest = M.fastest_legs(plan, r, skip)
+    return {"legs": r.legs, "event_limit": limit,
+            "at_limit": [plan.athletes[a].name for a in fastest if a in full]}
 
 
 @router.delete("/meets/{meet_id}/relays/{relay_id}")

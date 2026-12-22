@@ -27,7 +27,7 @@ def setup_athlete(c):
 
 def test_preview_contents(coach):
     a = setup_athlete(coach)
-    r = coach.get(f"/athletes/{a['id']}/report")
+    r = coach.get(f"/athletes/{a['id']}/report?projections=true")
     assert r.status_code == 200, r.text
     rep = r.json()
     assert rep["athlete"]["name"] == "Jordan Lee"
@@ -41,10 +41,10 @@ def test_preview_contents(coach):
     text = r.text
     assert "S-0042" not in text and "private note" not in text
 
-    rep = coach.get(f"/athletes/{a['id']}/report?name=initial&meets=false&projections=false&opportunity=true").json()
+    rep = coach.get(f"/athletes/{a['id']}/report?name=initial&meets=false&opportunity=true").json()
     assert rep["athlete"]["name"] == "Jordan L."
     assert all(p["meet"] is None for p in rep["personal_records"])
-    assert rep["projections"] is None
+    assert rep["projections"] is None  # off by default
 
 
 def test_share_link_lifecycle(coach):
@@ -61,6 +61,7 @@ def test_share_link_lifecycle(coach):
     assert r.headers["x-robots-tag"].startswith("noindex")
     rep = r.json()
     assert rep["athlete"]["name"] == "Jordan L." and rep["note"] == "Great season!"
+    assert rep["projections"] is None  # a link made without choosing leaves them off
     assert "S-0042" not in r.text and "private note" not in r.text and "Head Coach" not in r.text
     assert coach.get(f"/athletes/{a['id']}/shares").json()[0]["views"] == 1
 

@@ -12,7 +12,7 @@ const EXPIRY = [{ days: 7, label: "1 week" }, { days: 30, label: "30 days" }, { 
 
 function ReportPage() {
   const { id } = useParams<{ id: string }>();
-  const [opts, setOpts] = useState<ReportOptions>({ name: "full", meets: true, projections: true, opportunity: false });
+  const [opts, setOpts] = useState<ReportOptions>({ name: "full", meets: true, projections: false, opportunity: false });
   const [note, setNote] = useState("");
   const [report, setReport] = useState<Report | null>(null);
   const [links, setLinks] = useState<ShareLink[]>([]);
@@ -81,6 +81,7 @@ function ReportPage() {
                 </label>
                 <label className="check"><input type="checkbox" checked={opts.meets} onChange={(e) => set({ meets: e.target.checked })} />Meet names</label>
                 <label className="check"><input type="checkbox" checked={opts.projections} onChange={(e) => set({ projections: e.target.checked })} />Projected times</label>
+                {opts.projections && <p className="muted small" style={{ margin: 0 }}>These are today&apos;s fitness, so they can be slower than a PR. Check them before sending to recruiters.</p>}
                 <label className="check"><input type="checkbox" checked={opts.opportunity} onChange={(e) => set({ opportunity: e.target.checked })} />Biggest Improvement Opportunity</label>
                 <label>Note from the Coach (Optional)
                   <textarea rows={4} maxLength={600} value={note} onChange={(e) => setNote(e.target.value)}

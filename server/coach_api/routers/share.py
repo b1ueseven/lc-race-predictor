@@ -71,7 +71,7 @@ def _out(link: ShareLink, athlete: Athlete, db: Session, now: datetime | None = 
 class ReportOptions(BaseModel):
     name: str = "full"
     meets: bool = True
-    projections: bool = True
+    projections: bool = False
     opportunity: bool = False
 
 
@@ -85,7 +85,7 @@ class ShareIn(BaseModel):
 # ---- coaches ----------------------------------------------------------------
 
 @router.get("/athletes/{athlete_id}/report")
-def preview(athlete_id: int, name: str = "full", meets: bool = True, projections: bool = True,
+def preview(athlete_id: int, name: str = "full", meets: bool = True, projections: bool = False,
             opportunity: bool = False, note: str = "", ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
     a = get_athlete(db, ctx.team_id, athlete_id)
     return R.build(db, a, {"name": name, "meets": meets, "projections": projections,

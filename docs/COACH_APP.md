@@ -138,7 +138,10 @@ The **Meets** page lists upcoming and past meets. On a meet:
   0.6 s, 4x800 -1.0 s, i.e. the 4x800 adds time; editable per relay). Measured on high school crews from the team
   season pages: `python -m racepred.validation.relay_gain --raw <raw folder>`, results in `reports/relay_gain_v1.md`. Each leg also shows the athlete's last
   logged relay split.
-* An "N Events" badge counts individual events plus relays for an athlete at the meet. It does not enforce a limit.
+* **Event limit.** Individual events plus relays per athlete, 4 by default (NFHS and WIAA: "may not compete in more than
+  four events (individual and/or relays) total"). Any coach can change it for the team on a meet page (table
+  `meet_rules`). Athletes over it are listed at the top of the meet with their events. It warns and never blocks, since
+  alternates may be listed on relays. "Fill Fastest 4" passes over anyone already at the limit and names them.
 
 Code: `server/coach_api/meets.py`, `routers/meets.py` (tables `meets`, `meet_entries`, `meet_relays`), web
 `app/meets/`.
@@ -167,7 +170,8 @@ only for events raced in the past year), optional Biggest Improvement Opportunit
 and an optional coach's note. **Print / Save PDF** prints it on one US Letter page.
 
 The coach chooses what it shows: full name or first name and last initial, meet
-names, projected times, Biggest Improvement Opportunity (off by default). It never
+names, projected times (off by default, since they can be slower than a PR), Biggest
+Improvement Opportunity (off by default). It never
 shows the athlete ID, notes, workouts, mileage or coach picks.
 
 **Share links** (`routers/share.py`, table `share_links`) open the report at
@@ -274,14 +278,18 @@ The landing page after login (`/`, `GET /team/home`, logic in
 `server/coach_api/team_home.py`). For the team's current season (or its
 latest season with races, when the current one has none yet):
 
-* **Improving**: season best in one of the athlete's last two races in their
-  main event (the event they raced most this season; XC courses count as
-  their own events), at least 0.5% faster than their best before the season
-  (or than their first race, with no earlier mark).
-* **Flat**: 3+ races in the main event and no season best in the last 3, or a
-  season best no faster than before the season.
+* **Improving**: season best in the athlete's main event (the event they
+  raced most this season; XC courses count as their own events) at least
+  0.5% faster than their best before the season (or than their first race,
+  with no earlier mark). With no new season best in the last 3 races, the row
+  says so.
+* **Flat**: 3+ races in the main event and less than 0.5% faster on that same
+  measure. The percentage shown decides both lists.
 * **Closest to a PR**: Most Likely time (latest prediction snapshot) within
-  1.5% of the all-time best, events raced in the past year.
+  1.5% of the all-time best, events raced in the past year. **PR Likely** =
+  predicted under the PR by more than the model's usual miss (half the distance
+  from the prediction to the end of its 80% range); **PR Possible** =
+  predicted at or under the PR by less than that; otherwise the gap is shown.
 * **New PRs**: races beating the athlete's earlier best, in the last 30 days
   of team racing.
 * **Qualifying Marks**: the team's own standards (`team_standards`); met =

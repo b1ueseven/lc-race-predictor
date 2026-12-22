@@ -8,16 +8,22 @@ Definitions (shown to coaches on the page, keep them in step):
 * An athlete's **main event** this season is the event they raced most in
   it (latest race breaks a tie). Cross country races count as their own
   events ("5K XC"), since course times don't compare with the track.
-* **Improving**: their season best was set in one of their last two races
-  in that event, and it is at least IMPROVING_PCT faster than their best
-  before the season (or, with no earlier mark, than their first race of
-  the season).
-* **Flat**: three or more races in that event this season, and either no
-  season best in their last three races, or a season best no faster than
-  their best before the season.
+* **Change**: their season best against their best before the season (or,
+  with no earlier mark, against their first race of the season), as the
+  percentage shown on the page. This one number decides both lists, so an
+  athlete with a bigger drop is never "Flat" next to a smaller one that is
+  "Improving".
+* **Improving**: the change is at least IMPROVING_PCT faster. When the last
+  STALL_RACES races brought no new season best, the row says so.
+* **Flat**: FLAT_RACES or more races in that event this season, and the
+  change is less than that.
 * **Closest to a PR**: the app's most likely time (Current Fitness, latest
   snapshot) against their all-time best, in events they raced in the past
-  year. Within PR_WINDOW_PCT, or predicted faster.
+  year. Within PR_WINDOW_PCT, or predicted faster. The label compares the
+  gap with the model's usual miss for that prediction (see pr_chance):
+  "likely" when it is predicted under the PR by more than the usual miss,
+  "possible" when it is at or under the PR by less than that, otherwise just
+  the gap.
 * **Standards**: the team's own qualifying or goal marks. Met means a
   season best at or under the mark; otherwise athletes are ranked by how
   far their most likely time (or season best, without one) is from it.
@@ -36,7 +42,8 @@ from .models import Athlete, Mark, PredictionSnapshot, Season, TeamStandard
 from .seasons import current_season, label
 
 IMPROVING_PCT = 0.5   # season best at least this % faster than the baseline
-FLAT_RACES = 3        # races without a season best before an athlete counts as flat
+FLAT_RACES = 3        # races in the event before an athlete can count as flat
+STALL_RACES = 3       # races without a new season best before an improving athlete's row says so
 PR_WINDOW_PCT = 1.5   # predicted within this % of the PR
 STANDARD_WINDOW_PCT = 4.0
 LIST_SIZE = 8
@@ -72,6 +79,18 @@ def _pct(new: float, base: float) -> float:
     return round((new - base) / base * 100, 2)
 
 
+def pr_chance(pred: float, high: float, pr: float) -> str | None:
+    """"likely", "possible" or None: does the predicted edge over the PR stand clear of the usual miss?
+
+    The likely range holds 80% of results. For a bell-shaped miss, half of all
+    results land within about half the distance from the prediction to the end
+    of that range, so half that distance is the usual miss.
+    """
+    if pr - pred > (high - pred) / 2:
+        return "likely"
+    return "possible" if pred <= pr else None
+
+
 def season_trends(athletes: dict[int, Athlete], marks: list[Mark], season: Season) -> tuple[list, list]:
     """Improving and flat lists for one season (see the module docstring)."""
     by_athlete: dict[int, list[Mark]] = defaultdict(list)
@@ -99,24 +118,20 @@ def season_trends(athletes: dict[int, Athlete], marks: list[Mark], season: Seaso
             base, base_label = races[0].mark, "First Race"
         else:
             continue
-        pct = _pct(sb_race.mark, base)
+        pct = round(_pct(sb_race.mark, base), 1)  # as shown, so the label always matches the number
         row = {**_athlete(a), "event": key, "event_name": key_name(key), "season_best": sb_race.mark,
                "season_best_date": sb_race.date, "baseline": base, "baseline_label": base_label,
                "change": round(sb_race.mark - base, 2), "pct": pct, "races": len(races),
                "races_since_best": since_sb, "last_race": races[-1].date,
                "recent": [m.mark for m in races[-6:]]}
-        if since_sb <= 1 and pct <= -IMPROVING_PCT:
+        if pct <= -IMPROVING_PCT:
+            if since_sb >= STALL_RACES:
+                row["note"] = f"No new best in last {since_sb} races"
             improving.append(row)
-        elif len(races) >= FLAT_RACES and (since_sb >= FLAT_RACES or (before and pct > -IMPROVING_PCT)):
-            if since_sb >= FLAT_RACES:
-                row["reason"] = f"No season best in {since_sb} races"
-            elif pct > 0:
-                row["reason"] = f"{pct:.1f}% off pre-season best"
-            else:
-                row["reason"] = "Even with pre-season best"
+        elif len(races) >= FLAT_RACES:
             flat.append(row)
     improving.sort(key=lambda r: r["pct"])
-    flat.sort(key=lambda r: (-r["races_since_best"], -r["pct"]))
+    flat.sort(key=lambda r: (-r["pct"], -r["races_since_best"]))
     return improving, flat
 
 
@@ -151,10 +166,12 @@ def closest_to_pr(athletes: dict[int, Athlete], marks: list[Mark], snaps: dict[i
             if best is None or pct < best["pct"]:
                 best = {**_athlete(a), "event": event, "event_name": key_name(event), "predicted": pred[0],
                         "range_low": pred[1], "range_high": pred[2], "pr": pr.mark, "pr_date": pr.date,
-                        "gap": round(pred[0] - pr.mark, 2), "pct": pct}
+                        "gap": round(pred[0] - pr.mark, 2), "pct": pct,
+                        "chance": pr_chance(pred[0], pred[2], pr.mark)}
         if best is not None and best["pct"] <= PR_WINDOW_PCT:
             out.append(best)
-    out.sort(key=lambda r: r["pct"])
+    order = {"likely": 0, "possible": 1, None: 2}
+    out.sort(key=lambda r: (order[r["chance"]], r["pct"]))
     return out
 
 

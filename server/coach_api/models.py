@@ -285,6 +285,17 @@ class Meet(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class MeetRules(Base):
+    """A team's meet rules. Its own table, so start-up table creation adds it without changing `teams`.
+
+    event_limit: most events one athlete may run at a meet, individual and
+    relays together; None for no limit. No row means the default (meets.EVENT_LIMIT).
+    """
+    __tablename__ = "meet_rules"
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True)
+    event_limit: Mapped[int | None] = mapped_column(Integer)
+
+
 class MeetEntry(Base):
     """One athlete entered in one individual event at a meet."""
     __tablename__ = "meet_entries"

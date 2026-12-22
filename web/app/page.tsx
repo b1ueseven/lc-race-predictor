@@ -7,7 +7,7 @@ import { TeamHero } from "@/components/TeamHero";
 import { api, Meta, Standard, StandardView, TeamHome, TrendRow } from "@/lib/api";
 import { fmtTime, parseTime, sexLabel, shortDate } from "@/lib/format";
 
-const pct = (p: number) => `${p > 0 ? "+" : "−"}${Math.abs(p).toFixed(1)}%`;
+const pct = (p: number) => `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p).toFixed(1)}%`;
 const secs = (s: number) => `${s > 0 ? "+" : "−"}${fmtTime(Math.abs(s))}`;
 
 function Home() {
@@ -46,17 +46,17 @@ function Home() {
         <>
           <div className="home-grid">
             <Card title="Improving" tone="good" count={data.stats.improving}
-              hint={`New season best in one of their last two races, at least ${d.improving_pct}% faster than before the season.`}
-              empty="Nobody has a fresh season best yet.">
+              hint={`Season best at least ${d.improving_pct}% faster than before the season, in their main event.`}
+              empty="Nobody is ahead of their pre-season best yet.">
               {data.improving.map((r) => <TrendItem key={r.athlete_id} r={r} tone="good" />)}
             </Card>
             <Card title="Flat" tone="warn" count={data.stats.flat}
-              hint={`${d.flat_races}+ races in their main event and no season best in the last ${d.flat_races}, or no faster than before the season.`}
+              hint={`${d.flat_races}+ races in their main event, and less than ${d.improving_pct}% faster than before the season.`}
               empty="Nobody looks flat right now.">
               {data.flat.map((r) => <TrendItem key={r.athlete_id} r={r} tone="warn" />)}
             </Card>
             <Card title="Closest to a PR" count={data.closest_pr.length}
-              hint={`Most Likely time within ${d.pr_window_pct}% of their all-time best, in events raced in the past year.`}
+              hint={`Most Likely time within ${d.pr_window_pct}% of their all-time best. PR Likely means it beats the PR by more than the app's usual miss; PR Possible means it beats it by less than that.`}
               empty="Nobody's predicted time is near their PR yet.">
               {data.closest_pr.map((r) => (
                 <li key={r.athlete_id}>
@@ -65,8 +65,8 @@ function Home() {
                       <b>{r.name}</b>
                       <span className="muted small">{r.event_name} · PR {fmtTime(r.pr)} · Most Likely {fmtTime(r.predicted)}</span>
                     </div>
-                    {r.gap <= 0
-                      ? <span className="badge pr">PR Likely</span>
+                    {r.chance === "likely" ? <span className="badge pr">PR Likely</span>
+                      : r.chance === "possible" ? <span className="badge grey">PR Possible</span>
                       : <span className="delta">{secs(r.gap)}</span>}
                   </Link>
                 </li>
@@ -121,8 +121,9 @@ function TrendItem({ r, tone }: { r: TrendRow; tone: "good" | "warn" }) {
         <div className="home-item-main">
           <b>{r.name}</b>
           <span className="muted small">
-            {r.event_name} · SB {fmtTime(r.season_best)} · {r.reason ?? `${r.baseline_label} ${fmtTime(r.baseline)}`}
+            {r.event_name} · SB {fmtTime(r.season_best)} · {r.baseline_label} {fmtTime(r.baseline)}
           </span>
+          {r.note && <span className="muted small">{r.note}</span>}
         </div>
         <Spark values={r.recent} tone={tone} label={`${r.event_name} races: ${r.recent.map(fmtTime).join(", ")}`} />
         <span className={`delta ${tone === "good" ? "good" : ""}`} title={`Season best vs ${r.baseline_label}`}>{pct(r.pct)}</span>
