@@ -75,7 +75,7 @@ export function ProgressPanel({ athleteId, version }: { athleteId: number; versi
       <div className="progress-head">
         <div>
           <h2>Progress</h2>
-          <p className="muted small">Each race next to what the app predicted going into it. Faster is higher.</p>
+          <p className="muted small">Each race next to what the app predicted going into it.</p>
         </div>
         {data.events.length > 0 && (
           <div className="table-scroll">
@@ -108,25 +108,29 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
   return (
     <>
       <div className="progress-stats">
-        <Stat label="Best" value={fmtTime(best.time)} sub={usDate(best.date)} />
+        <Stat label={`${eventName(ev.event)} PR`} value={fmtTime(best.time)} sub={[usDate(best.date), best.meet].filter(Boolean).join(" · ")} />
         {main.length > 1 && (
-          <Stat label={`Since ${shortSeason(main[0].label)}`} value={changeText(main[main.length - 1].best - main[0].best)}
-            sub={`${KIND_WORD[kind]} season bests`} />
+          <Stat label={`Improvement Since ${shortSeason(main[0].label)}`} value={changeText(main[main.length - 1].best - main[0].best)}
+            sub={`${KIND_WORD[kind]} season best to season best`} />
         )}
         {ev.vs_app && (
-          <Stat label="Vs App" value={`Faster in ${ev.vs_app.faster} of ${ev.vs_app.races}`}
-            sub={`Average miss ${fmtTime(ev.vs_app.avg_miss)} · ${ev.vs_app.in_range} of ${ev.vs_app.races} in range`} />
+          <Stat label="Beat the App's Prediction" value={`${ev.vs_app.faster} of ${ev.vs_app.races} Races`}
+            sub={`Average miss ${fmtTime(ev.vs_app.avg_miss)} · ${ev.vs_app.in_range} of ${ev.vs_app.races} inside the range`} />
         )}
         {ev.now && (
-          <Stat label="Current Fitness" value={fmtTime(ev.now.predicted)} sub={`Range ${fmtTime(ev.now.low)}–${fmtTime(ev.now.high)}`} />
+          <Stat label="If Raced Today" value={fmtTime(ev.now.predicted)} sub={`Current Fitness · likely ${fmtTime(ev.now.low)}–${fmtTime(ev.now.high)}`} />
         )}
       </div>
 
-      <div className="chart-legend small" aria-hidden>
-        <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" className="pc-dot" /></svg>Actual Race</span>
+      <div className="chart-title">
+        <h3>{eventName(ev.event)} Race Times</h3>
+        <span className="muted small">Faster is higher</span>
+      </div>
+      <div className="chart-legend" aria-hidden>
+        <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" className="pc-dot" /></svg>Actual Race Time</span>
         {hasModel && <>
-          <span><svg width="16" height="12"><line x1="1" y1="6" x2="15" y2="6" className="pc-tick" /></svg>App&apos;s Prediction</span>
-          <span><svg width="12" height="14"><rect x="2" y="1" width="8" height="12" rx="3" className="pc-range" /></svg>App&apos;s Range</span>
+          <span><svg width="16" height="12"><line x1="1" y1="6" x2="15" y2="6" className="pc-tick" /></svg>App&apos;s Predicted Time</span>
+          <span><svg width="12" height="14"><rect x="2" y="1" width="8" height="12" rx="3" className="pc-range" /></svg>App&apos;s Likely Range</span>
         </>}
       </div>
 
@@ -143,7 +147,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
 
       <div className="table-scroll"><table className="progress-table">
         <thead><tr><th>Season</th><th className="num">Season Best</th><th className="num">Change</th>
-          {ev.vs_app && <th className="num hide-mobile">Vs App</th>}<th className="num">Races</th></tr></thead>
+          {ev.vs_app && <th className="num hide-mobile">Beat the App</th>}<th className="num">Races</th></tr></thead>
         <tbody>
           {[...ev.seasons].reverse().map((s) => (
             <tr key={s.season_id}>
@@ -152,7 +156,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
               <td className={`num nowrap ${s.change !== null && s.change < 0 ? "good-text" : "muted"}`}>
                 {s.change === null ? "First Season" : <>{s.change < 0 ? "▲ " : s.change > 0 ? "▼ " : ""}{changeText(s.change)}</>}
               </td>
-              {ev.vs_app && <td className="num nowrap hide-mobile">{s.vs_app ? `${s.vs_app.faster} of ${s.vs_app.races} faster` : ""}</td>}
+              {ev.vs_app && <td className="num nowrap hide-mobile">{s.vs_app ? `${s.vs_app.faster} of ${s.vs_app.races}` : ""}</td>}
               <td className="num">{ev.points.filter((p) => p.season_id === s.season_id).length}</td>
             </tr>
           ))}
@@ -283,7 +287,7 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
               </g>
             );
           })}
-          {ev.now && <text x={xs[xs.length - 1]} y={m.top - 12} textAnchor="middle" className="pc-label">Now</text>}
+          {ev.now && <text x={xs[xs.length - 1] + slotW / 2 - 2} y={m.top - 12} textAnchor="end" className="pc-label">If Raced Today</text>}
 
           {/* grid (the y-axis labels sit in their own layer, so they stay put when the chart scrolls) */}
           {ticks.map((t) => <line key={t} x1={m.left} x2={plotRight} y1={y(t)} y2={y(t)} className="pc-grid" />)}
@@ -346,7 +350,7 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
                   {p.predicted !== undefined && p.diff !== undefined ? <>
                     <div className="pc-tip-row"><span>App Predicted</span><b>{fmtTime(p.predicted)}</b></div>
                     {p.pred_low !== undefined && p.pred_high !== undefined && (
-                      <div className="pc-tip-row muted"><span>App&apos;s Range</span><span>{fmtTime(p.pred_low)}–{fmtTime(p.pred_high)}</span></div>
+                      <div className="pc-tip-row muted"><span>Likely Range</span><span>{fmtTime(p.pred_low)}–{fmtTime(p.pred_high)}</span></div>
                     )}
                     <div className="pc-tip-note">{p.diff === 0 ? "Right on the prediction." : `${fmtTime(Math.abs(p.diff))} ${p.diff < 0 ? "faster" : "slower"} than predicted${p.in_range ? "" : ", outside the range"}.`}</div>
                   </> : (ev.now !== null || ev.vs_app !== null)
@@ -356,9 +360,9 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
               );
             })() : (
               <>
-                <div className="muted">Today</div>
+                <div className="muted">If raced today</div>
                 <div className="pc-tip-row"><span>Current Fitness</span><b>{fmtTime(hs.r.predicted)}</b></div>
-                <div className="pc-tip-row muted"><span>App&apos;s Range</span><span>{fmtTime(hs.r.low)}–{fmtTime(hs.r.high)}</span></div>
+                <div className="pc-tip-row muted"><span>Likely Range</span><span>{fmtTime(hs.r.low)}–{fmtTime(hs.r.high)}</span></div>
                 {idle > 60 && <div className="pc-tip-note muted">Allows for {Math.round(idle / 30.4)} months since the last race.</div>}
               </>
             )}
