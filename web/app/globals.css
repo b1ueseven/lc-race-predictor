@@ -267,6 +267,22 @@ select option:disabled { color: var(--muted); }
 /* Athlete page: every season's races, one table per season with the same column widths so they line up. */
 .season-races + .season-races { margin-top: 18px; }
 .season-races h3 { margin: 14px 0 4px; }
+
+/* Collapsible panel header (History): the whole row toggles. */
+.collapse-head {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  background: none; border: 0; box-shadow: none; border-radius: 0; padding: 0; margin: 0; color: var(--text);
+  text-align: left; cursor: pointer; font: inherit;
+}
+.collapse-head:hover:not(:disabled) { background: none; filter: none; }
+.collapse-head:active:not(:disabled) { transform: none; }
+.collapse-head h2 { flex: 0 0 auto; }
+.collapse-head .muted { flex: 1; }
+.collapse-head .chevron { font-size: 18px; color: var(--muted); transition: transform .15s ease; transform: rotate(-90deg); }
+.collapse-head[aria-expanded="true"] .chevron { transform: none; }
+.year-races + .year-races { margin-top: 22px; }
+.year-races .year-head { font-size: 18px; margin: 18px 0 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.more-years { margin-top: 18px; width: 100%; }
 table.races { table-layout: fixed; width: 100%; }
 table.races th:nth-child(1) { width: 22%; }
 table.races th:nth-child(2) { width: 18%; }

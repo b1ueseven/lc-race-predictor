@@ -152,6 +152,22 @@ def test_all_races_lists_every_season(coach):
     assert xc["season_bests"]["xc:5000m"] == 17 * 60 + 10
 
 
+def test_races_load_one_year_at_a_time(coach):
+    a = add_athlete(coach, event_group="Distance")
+    for day, mark in ((400, "5:01.0"), (390, "4:58.0"), (10, "4:55.0")):
+        coach.post(f"/athletes/{a['id']}/marks", json={"date": d(day), "event": "1600m", "mark": mark})
+    r = coach.get(f"/athletes/{a['id']}/races").json()
+    years = r["years"]
+    assert sum(y["races"] for y in years) == 3
+    assert [y["year"] for y in years] == sorted({y["year"] for y in years}, reverse=True)
+    newest = coach.get(f"/athletes/{a['id']}/races?year={years[0]['year']}").json()
+    assert all(m["date"].startswith(str(years[0]["year"])) for g in newest["seasons"] for m in g["marks"])
+    assert sum(len(g["marks"]) for g in newest["seasons"]) == years[0]["races"]
+    assert newest["years"] == years
+    empty = coach.get(f"/athletes/{a['id']}/races?year=1990").json()
+    assert empty["seasons"] == []
+
+
 def test_season_history_is_kept(coach):
     a = add_athlete(coach)
     coach.post(f"/athletes/{a['id']}/marks", json={"date": d(400), "event": "400m", "mark": 54.0})

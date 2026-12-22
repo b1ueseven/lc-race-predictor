@@ -179,18 +179,40 @@ def get_predictions(athlete_id: int, as_of: date | None = None, prediction_type:
 
 
 @router.get("/athletes/{athlete_id}/races")
-def get_all_races(athlete_id: int, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
-    """Every race this athlete has, grouped by season (newest season first), with each season's bests."""
+def get_all_races(athlete_id: int, year: int | None = None, latest: bool = False, ctx: Ctx = Depends(current),
+                  db: Session = Depends(get_db)):
+    """Races grouped by season (newest season first), with each season's bests.
+
+    With ``year``, only races dated in that calendar year are returned, so History can load one year at a time.
+    ``latest=true`` means the newest year with races. ``years`` always lists every year with races (newest first) and how many, so the page can offer "More".
+    A season that crosses New Year (indoor) shows up under both years; its bests still cover the whole season.
+    """
     a = get_athlete(db, ctx.team_id, athlete_id)
-    marks = db.scalars(select(Mark).where(Mark.athlete_id == a.id).order_by(Mark.date.desc(), Mark.id.desc())).all()
+    counts: dict[int, int] = {}
+    for d in db.scalars(select(Mark.date).where(Mark.athlete_id == a.id)):
+        counts[d.year] = counts.get(d.year, 0) + 1
+    if latest:
+        year = max(counts) if counts else None
+        if year is None:
+            return {"year": None, "years": [], "seasons": []}
+    q = select(Mark).where(Mark.athlete_id == a.id)
+    if year is not None:
+        q = q.where(Mark.date >= date(year, 1, 1), Mark.date <= date(year, 12, 31))
+    marks = db.scalars(q.order_by(Mark.date.desc(), Mark.id.desc())).all()
     by_season: dict[int, list[Mark]] = {}
     for m in marks:
         by_season.setdefault(m.season_id, []).append(m)
     seasons = db.scalars(select(Season).where(Season.id.in_(list(by_season)))
                          .order_by(Season.start_date.desc())).all() if by_season else []
-    return {"seasons": [{**_season(s),
+    whole: dict[int, list[Mark]] = by_season
+    if year is not None and by_season:  # bests over the whole season, not just this year's part of it
+        whole = {}
+        for m in db.scalars(select(Mark).where(Mark.athlete_id == a.id, Mark.season_id.in_(list(by_season)))):
+            whole.setdefault(m.season_id, []).append(m)
+    return {"year": year, "years": [{"year": y, "races": counts[y]} for y in sorted(counts, reverse=True)],
+            "seasons": [{**_season(s),
                          "marks": [MarkOut.model_validate(m).model_dump(mode="json") for m in by_season[s.id]],
-                         "season_bests": P.season_bests(by_season[s.id])}
+                         "season_bests": P.season_bests(whole[s.id])}
                         for s in seasons if s.team_id == ctx.team_id]}
 
 
