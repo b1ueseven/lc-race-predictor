@@ -315,3 +315,46 @@ export type MeetPlan = MeetSummary & {
   as_of: string; today: string; upcoming: boolean; entries: MeetEntryRow[]; relay_teams: RelayTeam[];
   relay_defaults: Record<string, number>;
 };
+
+// ---- shareable athlete reports ---------------------------------------------------
+
+export type ReportOptions = { name: "full" | "initial"; meets: boolean; projections: boolean; opportunity: boolean };
+
+export type Report = {
+  athlete: { name: string; sex: string; grad_year: number | null; event_group: string | null };
+  team: string;
+  as_of: string;
+  options: ReportOptions;
+  races: number;
+  first_race: string | null;
+  personal_records: { event: string; label: string; mark: number; hand_timed: boolean; wind: number | null; indoor: boolean; date: string; meet: string | null }[];
+  season_bests: { season: string; kind: string; races: number; bests: { event: string; label: string; mark: number; hand_timed: boolean }[] }[];
+  projections: { event: string; label: string; prediction: number; range_low: number; range_high: number; tapered: number | null }[] | null;
+  opportunity: { limiter: string; event: string | null; behind: string | null } | null;
+  note: string | null;
+  expires_at?: string | null;
+};
+
+export type ShareLink = {
+  id: number;
+  athlete_id: number;
+  athlete_name: string;
+  token: string;
+  path: string;
+  label: string | null;
+  options: ReportOptions;
+  note: string | null;
+  created_by: string | null;
+  created_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+  views: number;
+  last_viewed_at: string | null;
+  status: "on" | "off" | "expired" | "inactive";
+};
+
+export const SHARE_STATUS: Record<ShareLink["status"], string> = { on: "On", off: "Turned Off", expired: "Expired", inactive: "Athlete Inactive" };
+
+export function shareUrl(l: ShareLink) {
+  return typeof window === "undefined" ? l.path : `${window.location.origin}${l.path}`;
+}

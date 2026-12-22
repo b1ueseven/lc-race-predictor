@@ -310,3 +310,26 @@ class MeetRelay(Base):
     squad: Mapped[str] = mapped_column(String(10), default="A")
     legs: Mapped[list] = mapped_column(JSON, default=list)
     running_start: Mapped[float] = mapped_column(Float, default=0.0)
+class ShareLink(Base):
+    """A read-only link to one athlete's report, for the athlete, family or a college coach.
+
+    Anyone with the link can open the report without logging in, so it shows
+    only what the coach chose (`options`) and stops working when a coach turns
+    it off, when it expires, or when the athlete is made inactive or deleted.
+    The token is long and random (secrets.token_urlsafe) and is never listed
+    anywhere a search engine could find it.
+    """
+    __tablename__ = "share_links"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
+    athlete_id: Mapped[int] = mapped_column(ForeignKey("athletes.id", ondelete="CASCADE"), index=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    label: Mapped[str | None] = mapped_column(String(100))  # who it's for, e.g. "Family" or "College coaches"
+    options: Mapped[dict] = mapped_column(JSON, default=dict)  # what the report shows (report.OPTIONS)
+    note: Mapped[str | None] = mapped_column(Text)  # coach's note printed on the report
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("coaches.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    views: Mapped[int] = mapped_column(Integer, default=0)
+    last_viewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

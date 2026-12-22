@@ -158,6 +158,31 @@ Code: `server/coach_api/meets.py`, `routers/meets.py` (tables `meets`, `meet_ent
   on each athlete page.
 * Login is an httpOnly, SameSite cookie; API responses are `no-store`.
 
+## Shareable athlete report
+
+Athlete page > **Share Report** opens a one-page report (`server/coach_api/report.py`,
+`web/components/AthleteReport.tsx`): personal records, season bests by season,
+projected times (Current Fitness with the likely range, and Championship/Tapered,
+only for events raced in the past year), optional Biggest Improvement Opportunity
+and an optional coach's note. **Print / Save PDF** prints it on one US Letter page.
+
+The coach chooses what it shows: full name or first name and last initial, meet
+names, projected times, Biggest Improvement Opportunity (off by default). It never
+shows the athlete ID, notes, workouts, mileage or coach picks.
+
+**Share links** (`routers/share.py`, table `share_links`) open the report at
+`/r/<token>` without a login. The token is 32 random URL-safe characters. A link:
+
+* keeps the options and note it was made with, and shows live marks;
+* expires after 1 week, 30 days, 90 days (default) or 1 year;
+* stops working at once when a coach turns it off, when the athlete is made
+  inactive, or when the athlete is deleted (the link is deleted with them);
+* counts views, so coaches can see whether it was opened;
+* is sent with `X-Robots-Tag: noindex` and `Referrer-Policy: no-referrer`.
+
+The Coaches page lists every link the team has made, with **Turn Off** and
+**Turn Off All**. Any coach on the team can make or turn off links.
+
 ## Production
 
 Step-by-step account setup: docs/DEPLOY.md. In short:
