@@ -94,12 +94,13 @@ export function AthleteReport({ r }: { r: Report }) {
 
       {r.opportunity && (
         <section>
-          <h2>Biggest Improvement Opportunity</h2>
+          <h2>Furthest Behind Other Events</h2>
           <p className="report-callout">
             <b>{r.opportunity.limiter}.</b>{" "}
             {r.opportunity.event
-              ? <>The {r.opportunity.event} is the furthest behind what {a.name.split(" ")[0]}&apos;s {BEHIND[r.opportunity.behind ?? ""] ?? "other"} events suggest, so it has the most room to come down.</>
+              ? <>The {r.opportunity.event} is the furthest behind what {a.name.split(" ")[0]}&apos;s {BEHIND[r.opportunity.behind ?? ""] ?? "other"} events suggest.</>
               : <>{a.name.split(" ")[0]}&apos;s events line up with each other.</>}
+            {" "}This compares marks today. It doesn&apos;t forecast which event will improve most.
           </p>
         </section>
       )}

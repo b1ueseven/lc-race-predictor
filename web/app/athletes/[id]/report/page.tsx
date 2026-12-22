@@ -82,7 +82,7 @@ function ReportPage() {
                 <label className="check"><input type="checkbox" checked={opts.meets} onChange={(e) => set({ meets: e.target.checked })} />Meet names</label>
                 <label className="check"><input type="checkbox" checked={opts.projections} onChange={(e) => set({ projections: e.target.checked })} />Projected times</label>
                 {opts.projections && <p className="muted small" style={{ margin: 0 }}>These are today&apos;s fitness, so they can be slower than a PR. Check them before sending to recruiters.</p>}
-                <label className="check"><input type="checkbox" checked={opts.opportunity} onChange={(e) => set({ opportunity: e.target.checked })} />Biggest Improvement Opportunity</label>
+                <label className="check"><input type="checkbox" checked={opts.opportunity} onChange={(e) => set({ opportunity: e.target.checked })} />Furthest Behind Other Events</label>
                 <label>Note from the Coach (Optional)
                   <textarea rows={4} maxLength={600} value={note} onChange={(e) => setNote(e.target.value)}
                     placeholder="e.g. Team captain, 4x400 anchor, ran a PR at State." />

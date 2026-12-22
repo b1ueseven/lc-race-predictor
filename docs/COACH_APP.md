@@ -166,12 +166,13 @@ Code: `server/coach_api/meets.py`, `routers/meets.py` (tables `meets`, `meet_ent
 Athlete page > **Share Report** opens a one-page report (`server/coach_api/report.py`,
 `web/components/AthleteReport.tsx`): personal records, season bests by season,
 projected times (Current Fitness with the likely range, and Championship/Tapered,
-only for events raced in the past year), optional Biggest Improvement Opportunity
+only for events raced in the past year), optional Furthest Behind Other Events (compares
+current marks, not a forecast of improvement)
 and an optional coach's note. **Print / Save PDF** prints it on one US Letter page.
 
 The coach chooses what it shows: full name or first name and last initial, meet
-names, projected times (off by default, since they can be slower than a PR), Biggest
-Improvement Opportunity (off by default). It never
+names, projected times (off by default, since they can be slower than a PR), Furthest
+Behind Other Events (off by default). It never
 shows the athlete ID, notes, workouts, mileage or coach picks.
 
 **Share links** (`routers/share.py`, table `share_links`) open the report at

@@ -15,7 +15,8 @@ Contents
 * Projections    optional, off unless the coach turns it on: today's Current Fitness and Championship/Tapered
                  predictions with the likely range, for the events the athlete
                  has raced in the past year
-* Improvement    optional: the Biggest Improvement Opportunity
+* Furthest behind  optional: the event furthest behind the athlete's other events.
+                 Compares current marks; not a forecast of improvement
 * Coach's note   optional, written by the coach for this link
 """
 
@@ -41,7 +42,7 @@ OPTIONS = {
     "name": "full",          # "full" or "initial" (first name and last initial)
     "meets": True,           # meet names next to personal records
     "projections": False,    # today's predicted times and ranges (can be slower than the athlete's PR)
-    "opportunity": False,    # Biggest Improvement Opportunity (some coaches keep this in-house)
+    "opportunity": False,    # Furthest Behind Other Events (some coaches keep this in-house)
 }
 EVENT_ORDER = {code: i for i, code in enumerate(EVENTS)}
 
