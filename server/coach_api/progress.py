@@ -85,6 +85,7 @@ def build(rows: list, marks: list[P.MarkIn], workouts: list[P.WorkoutIn], sex: s
                 p = model_at.get(date.fromisoformat(pt["date"]), {}).get(key)
                 if p is not None:
                     pt["predicted"] = p["prediction"]
+                    pt["pred_low"], pt["pred_high"] = p["range_low"], p["range_high"]
                     pt["diff"] = round(pt["time"] - p["prediction"], 2)
                     pt["in_range"] = p["range_low"] <= pt["time"] <= p["range_high"]
         compared = [pt for pt in points if "diff" in pt]

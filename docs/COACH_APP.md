@@ -97,28 +97,29 @@ Decision support next to the app's model; neither ever changes the model.
 
 The athlete page has a Progress panel (`components/ProgressChart.tsx`, data
 from `GET /athletes/{id}/progress`, built in `server/coach_api/progress.py`).
-Pick an event and it shows:
+Pick an event and the chart goes race by race: each race gets its own evenly
+spaced slot (a summer with no races takes no room), grouped by season. In
+each slot:
 
-* every race in that event across every season (relay splits left out;
-  hand times plotted with the FAT adjustment so they line up with the range),
-* the season-by-season line joining each season's best, for the kind of
-  season most of the races are in (usually outdoor). Bests from the other
-  kind (say indoor) are hollow dots off the line,
-* the app's range shaded behind: going into each race day, what today's
-  models say from the marks logged before that day (the same replay as
-  "Prediction vs result"), held until the next race day, ending in today's
-  Current Fitness range. Cross country and events the app doesn't predict
-  have no range,
-* a season table: each season's best and the change from the last season of
-  the same kind (indoor against indoor, outdoor against outdoor).
+* the app's range going into that race (shaded bar) and its prediction
+  (short line): today's models replayed on the marks logged before that race
+  day, the same replay as "Prediction vs result",
+* the actual time (dot), joined to the prediction by a thin line, and to the
+  season's other races by the athlete's line,
+* a last "Now" slot with today's Current Fitness and range.
 
-Faster is higher on the chart, so improvement reads as a line going up.
+Relay splits are left out; hand times are plotted with the FAT adjustment.
+Cross country and events the app doesn't predict show races only. Faster is
+higher. With many races the chart scrolls sideways and the time axis stays
+put. Above the chart: best, change between the first and latest season
+bests of the main season kind, how often the athlete beat the app, and
+Current Fitness. Below: a season table (change against the last season of
+the same kind, indoor against indoor).
 
-"Actual vs app" switches the chart to every race against the app's
-prediction going into it (a dashed step line, with a short line from each
-race to it). The summary and season table count how often the athlete ran
-faster than the app said, the average miss, and how many races landed
-inside the range.
+Current Fitness after a long gap is slower and wider than the last race's
+range on purpose: the middle-distance model counts days since the last race,
+and the high school correction treats the next race as a season opener. The
+panel says so when the last race is more than two months old.
 
 ## Meet planner
 
