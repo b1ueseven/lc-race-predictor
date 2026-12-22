@@ -125,8 +125,8 @@ function TrendItem({ r, tone }: { r: TrendRow; tone: "good" | "warn" }) {
           </span>
           {r.note && <span className="muted small">{r.note}</span>}
         </div>
-        <Spark values={r.recent} tone={tone} label={`${r.event_name} races: ${r.recent.map(fmtTime).join(", ")}`} />
-        <span className={`delta ${tone === "good" ? "good" : ""}`} title={`Season best vs ${r.baseline_label}`}>{pct(r.pct)}</span>
+        <Spark values={r.recent} tone={tone} label={`${r.event_name} Races: ${r.recent.map(fmtTime).join(", ")}`} />
+        <span className={`delta ${tone === "good" ? "good" : ""}`} title={`Season Best vs ${r.baseline_label}`}>{pct(r.pct)}</span>
       </Link>
     </li>
   );
@@ -219,7 +219,7 @@ function Standards({ views, windowPct, onChange }: { views: StandardView[]; wind
             {s.met.length > 0 && (
               <div className="chips">
                 {s.met.map((m) => (
-                  <Link key={m.athlete_id} href={`/athletes/${m.athlete_id}`} className="chip met" title="Season best">
+                  <Link key={m.athlete_id} href={`/athletes/${m.athlete_id}`} className="chip met" title="Season Best">
                     ✓ {m.name} <span className="mono">{fmtTime(m.season_best)}</span>
                   </Link>
                 ))}
