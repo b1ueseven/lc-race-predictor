@@ -14,6 +14,7 @@ from racepred.models.baseline_400 import InputError
 from .. import athlete_import as AI
 from .. import coach_inputs as C
 from .. import predictions as P
+from .. import progress as PG
 from ..db import get_db
 from ..events import EVENTS, KINDS, RELAY_LEGS, VENUES, XC_EVENTS
 from ..models import Athlete, CoachPick, Mark, Mileage, PredictionSnapshot, Season, Workout
@@ -191,6 +192,16 @@ def get_all_races(athlete_id: int, ctx: Ctx = Depends(current), db: Session = De
                          "marks": [MarkOut.model_validate(m).model_dump(mode="json") for m in by_season[s.id]],
                          "season_bests": P.season_bests(by_season[s.id])}
                         for s in seasons if s.team_id == ctx.team_id]}
+
+
+@router.get("/athletes/{athlete_id}/progress")
+def get_progress(athlete_id: int, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    """Progress charts: every race per event across seasons, season bests, and the model's range over time."""
+    a = get_athlete(db, ctx.team_id, athlete_id)
+    rows = db.scalars(select(Mark).where(Mark.athlete_id == a.id)).all()
+    seasons = db.scalars(select(Season).where(Season.team_id == ctx.team_id)).all()
+    marks, workouts = engine_inputs(db, a.id)
+    return PG.build(rows, marks, workouts, a.sex, {s.id: (label(s), s.kind) for s in seasons}, C.today_local())
 
 
 @router.get("/athletes/{athlete_id}/history")
