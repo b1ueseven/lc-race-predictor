@@ -1,5 +1,8 @@
 # Event profile v1
 
+> Retested on 10 high school teams in [event_profile_hs_v2.md](event_profile_hs_v2.md): the +0.29 high school
+> link below did not hold up (under +0.1 on far more athletes).
+
 Does a gap (an event slower than the athlete's other events predict) mean that event improves more next season? Positive correlation = yes.
 
 ## NRCD college club
