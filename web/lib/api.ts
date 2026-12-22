@@ -46,7 +46,7 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
 // ---- types ------------------------------------------------------------------
 
 export type Me = { coach_id: number; name: string; email: string; team_id: number; team_name: string; role: string; share_for_models: boolean;
-  theme?: { accent: string; mode: "system" | "light" | "dark" } | null };
+  theme?: { accent: string; mode: "system" | "light" | "dark" } | null; team_logo?: number | null };
 
 export type Summary = {
   predictions: Record<string, [number, number, number]>;
@@ -223,3 +223,143 @@ export type Meta = {
   prediction_types: string[];
   predicted_events: string[];
 };
+
+// ---- team home page -----------------------------------------------------------
+
+export type TeamProfile = {
+  name: string; tagline: string | null; location: string | null;
+  has_banner: boolean; has_logo: boolean; banner_position: number; version: number;
+};
+
+type Who = { athlete_id: number; name: string; sex: "M" | "F"; event_group: string | null };
+
+export type TrendRow = Who & {
+  event: string; event_name: string; season_best: number; season_best_date: string; baseline: number;
+  baseline_label: string; change: number; pct: number; races: number; races_since_best: number;
+  last_race: string; recent: number[]; note?: string;
+};
+
+export type PrRow = Who & {
+  event: string; event_name: string; predicted: number; range_low: number; range_high: number;
+  pr: number; pr_date: string; gap: number; pct: number;
+  /** Whether the predicted edge stands clear of the model's usual miss. */
+  chance: "likely" | "possible" | null;
+};
+
+export type NewPr = Who & { event: string; event_name: string; mark: number; date: string; meet: string | null; improvement: number };
+
+export type Standard = { id: number; name: string; event: string; sex: "M" | "F" | null; mark: number };
+
+export type StandardView = Standard & {
+  event_name: string;
+  met: (Who & { season_best: number })[];
+  close: (Who & { season_best: number | null; predicted: number | null; gap: number; pct: number })[];
+};
+
+export type TeamHome = {
+  team: TeamProfile;
+  season: { id: number; label: string };
+  season_note: string | null;
+  stats: { athletes: number; races: number; racing: number; improving: number; flat: number; recent_prs: number };
+  improving: TrendRow[];
+  flat: TrendRow[];
+  closest_pr: PrRow[];
+  recent_prs: NewPr[];
+  standards: StandardView[];
+  definitions: { improving_pct: number; flat_races: number; pr_window_pct: number; standard_window_pct: number; recent_pr_days: number };
+};
+
+/** GET /athletes/{id}/progress: races per event across seasons, season bests and the app's range over time. */
+export type RangePoint = { date: string; predicted: number; low: number; high: number };
+export type ProgressPoint = {
+  id: number; date: string; time: number; mark: number; hand_timed: boolean; indoor: boolean;
+  meet: string | null; season_id: number;
+  /** The app's prediction going into this race (events the app predicts, with races logged before). */
+  predicted?: number; diff?: number; in_range?: boolean;
+};
+/** How races compared with the app's prediction going in. diff = actual - predicted (negative: faster). */
+export type VsApp = { races: number; faster: number; in_range: number; avg_miss: number; avg_diff: number };
+export type ProgressSeason = {
+  season_id: number; label: string; kind: "xc" | "indoor" | "outdoor"; best: number; best_date: string; best_id: number; change: number | null;
+  vs_app: VsApp | null;
+};
+export type ProgressEvent = {
+  event: string; races: number; points: ProgressPoint[]; seasons: ProgressSeason[];
+  band: RangePoint[]; now: RangePoint | null; vs_app: VsApp | null;
+};
+export type Progress = { today: string; events: ProgressEvent[] };
+
+export type MeetSummary = {
+  id: number; name: string; date: string; venue: "outdoor" | "indoor"; championship: boolean; notes: string | null;
+  entries: number; relays: number;
+};
+
+export type Candidate = {
+  athlete_id: number; name: string; sex: "M" | "F"; grad_year: number | null; event_group: string | null;
+  predicted: number | null; range_low: number | null; range_high: number | null; prediction_type: string | null;
+  has_own_mark: boolean | null; season_best: number | null; year_best: number | null; entered?: boolean;
+};
+
+export type MeetEntryRow = Candidate & {
+  id: number; event: string; events_at_meet: number;
+  pick: { id: number; mark: number; locked: boolean } | null;
+  result: number | null; error: number | null; in_range: boolean | null;
+};
+
+export type RelayLeg = Candidate & { leg_estimate: number | null; last_split: { mark: number; date: string } | null; events_at_meet: number };
+
+export type RelayTeam = {
+  id: number; relay: string; leg_event: string; sex: "M" | "F"; squad: string; running_start: number;
+  legs: (RelayLeg | null)[]; estimate: number | null;
+};
+
+export type MeetPlan = MeetSummary & {
+  as_of: string; today: string; upcoming: boolean; entries: MeetEntryRow[]; relay_teams: RelayTeam[];
+  relay_defaults: Record<string, number>;
+  /** Most events one athlete may run at a meet (individual and relays); null: no limit. */
+  event_limit: number | null;
+  over_limit: { athlete_id: number; name: string; events: string[] }[];
+};
+
+// ---- shareable athlete reports ---------------------------------------------------
+
+export type ReportOptions = { name: "full" | "initial"; meets: boolean; projections: boolean; opportunity: boolean };
+
+export type Report = {
+  athlete: { name: string; sex: string; grad_year: number | null; event_group: string | null };
+  team: string;
+  as_of: string;
+  options: ReportOptions;
+  races: number;
+  first_race: string | null;
+  personal_records: { event: string; label: string; mark: number; hand_timed: boolean; wind: number | null; indoor: boolean; date: string; meet: string | null }[];
+  season_bests: { season: string; kind: string; races: number; bests: { event: string; label: string; mark: number; hand_timed: boolean }[] }[];
+  projections: { event: string; label: string; prediction: number; range_low: number; range_high: number; tapered: number | null }[] | null;
+  opportunity: { limiter: string; event: string | null; behind: string | null } | null;
+  note: string | null;
+  expires_at?: string | null;
+};
+
+export type ShareLink = {
+  id: number;
+  athlete_id: number;
+  athlete_name: string;
+  token: string;
+  path: string;
+  label: string | null;
+  options: ReportOptions;
+  note: string | null;
+  created_by: string | null;
+  created_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+  views: number;
+  last_viewed_at: string | null;
+  status: "on" | "off" | "expired" | "inactive";
+};
+
+export const SHARE_STATUS: Record<ShareLink["status"], string> = { on: "On", off: "Turned Off", expired: "Expired", inactive: "Athlete Inactive" };
+
+export function shareUrl(l: ShareLink) {
+  return typeof window === "undefined" ? l.path : `${window.location.origin}${l.path}`;
+}

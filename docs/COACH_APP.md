@@ -93,6 +93,59 @@ Decision support next to the app's model; neither ever changes the model.
   per event: average miss, which way it leans, and how often each was the
   closest.
 
+## Progress charts
+
+The athlete page has a Progress panel (`components/ProgressChart.tsx`, data
+from `GET /athletes/{id}/progress`, built in `server/coach_api/progress.py`).
+Pick an event and it shows:
+
+* every race in that event across every season (relay splits left out;
+  hand times plotted with the FAT adjustment so they line up with the range),
+* the season-by-season line joining each season's best, for the kind of
+  season most of the races are in (usually outdoor). Bests from the other
+  kind (say indoor) are hollow dots off the line,
+* the app's range shaded behind: going into each race day, what today's
+  models say from the marks logged before that day (the same replay as
+  "Prediction vs result"), held until the next race day, ending in today's
+  Current Fitness range. Cross country and events the app doesn't predict
+  have no range,
+* a season table: each season's best and the change from the last season of
+  the same kind (indoor against indoor, outdoor against outdoor).
+
+Faster is higher on the chart, so improvement reads as a line going up.
+
+"Actual vs app" switches the chart to every race against the app's
+prediction going into it (a dashed step line, with a short line from each
+race to it). The summary and season table count how often the athlete ran
+faster than the app said, the average miss, and how many races landed
+inside the range.
+
+## Meet planner
+
+The **Meets** page lists upcoming and past meets. On a meet:
+
+* **Entries.** Pick an event and Boys or Girls to see every active athlete ranked by predicted time (events without a
+  model, such as hurdles or the 3200, are ranked by season best, then best of the past year). Tick athletes to enter
+  them. Each entry shows the app's Expected time and range, the coach's own prediction (Lock In right on the meet page;
+  it is the same record as on the athlete page and locks the same way), season best and best of the past year.
+* **Upcoming vs past.** An upcoming meet predicts from today's marks. Once the meet day comes, predictions use only
+  races logged before it, and the page adds each result and how far it was from Expected.
+* **Championship meet.** Uses Championship/Tapered for 100/200/400 and Current Fitness for 800/1600.
+* **Relays.** 4x100, 4x200, 4x400 and 4x800, teams A to D. "Fill Fastest 4" puts the four fastest predicted athletes
+  in the leg distance on the relay, fastest first, skipping anyone on another team in the same relay (and, if ticked,
+  anyone on any other relay at the meet). The coach sets the order. The estimate is the sum of leg predictions with a
+  running-start allowance taken off legs 2 to 4 (defaults in `meets.RUNNING_START`: 4x100 0.7 s, 4x200 0.5 s, 4x400
+  0.6 s, 4x800 -1.0 s, i.e. the 4x800 adds time; editable per relay). Measured on high school crews from the team
+  season pages: `python -m racepred.validation.relay_gain --raw <raw folder>`, results in `reports/relay_gain_v1.md`. Each leg also shows the athlete's last
+  logged relay split.
+* **Event limit.** Individual events plus relays per athlete, 4 by default (NFHS and WIAA: "may not compete in more than
+  four events (individual and/or relays) total"). Any coach can change it for the team on a meet page (table
+  `meet_rules`). Athletes over it are listed at the top of the meet with their events. It warns and never blocks, since
+  alternates may be listed on relays. "Fill Fastest 4" passes over anyone already at the limit and names them.
+
+Code: `server/coach_api/meets.py`, `routers/meets.py` (tables `meets`, `meet_entries`, `meet_relays`), web
+`app/meets/`.
+
 ## Student privacy
 
 * Coaches only; athletes have no logins. Every query is filtered by team,
@@ -107,6 +160,33 @@ Decision support next to the app's model; neither ever changes the model.
 * "Download all data" and "Delete athlete" (removes every row about them)
   on each athlete page.
 * Login is an httpOnly, SameSite cookie; API responses are `no-store`.
+
+## Shareable athlete report
+
+Athlete page > **Share Report** opens a one-page report (`server/coach_api/report.py`,
+`web/components/AthleteReport.tsx`): personal records, season bests by season,
+projected times (Current Fitness with the likely range, and Championship/Tapered,
+only for events raced in the past year), optional Furthest Behind Other Events (compares
+current marks, not a forecast of improvement)
+and an optional coach's note. **Print / Save PDF** prints it on one US Letter page.
+
+The coach chooses what it shows: full name or first name and last initial, meet
+names, projected times (off by default, since they can be slower than a PR), Furthest
+Behind Other Events (off by default). It never
+shows the athlete ID, notes, workouts, mileage or coach picks.
+
+**Share links** (`routers/share.py`, table `share_links`) open the report at
+`/r/<token>` without a login. The token is 32 random URL-safe characters. A link:
+
+* keeps the options and note it was made with, and shows live marks;
+* expires after 1 week, 30 days, 90 days (default) or 1 year;
+* stops working at once when a coach turns it off, when the athlete is made
+  inactive, or when the athlete is deleted (the link is deleted with them);
+* counts views, so coaches can see whether it was opened;
+* is sent with `X-Robots-Tag: noindex` and `Referrer-Policy: no-referrer`.
+
+The Coaches page lists every link the team has made, with **Turn Off** and
+**Turn Off All**. Any coach on the team can make or turn off links.
 
 ## Production
 
@@ -192,3 +272,32 @@ results sheet or plain notes (server/coach_api/athlete_import.py).
 feed are keyed by `(source="feed:<provider>", source_ref=<result id>)` and
 matched to athletes through `Athlete.external_ids`. Coach-entered marks
 are never changed by a feed. No provider is connected.
+
+## Team home page
+
+The landing page after login (`/`, `GET /team/home`, logic in
+`server/coach_api/team_home.py`). For the team's current season (or its
+latest season with races, when the current one has none yet):
+
+* **Improving**: season best in the athlete's main event (the event they
+  raced most this season; XC courses count as their own events) at least
+  0.5% faster than their best before the season (or than their first race,
+  with no earlier mark). With no new season best in the last 3 races, the row
+  says so.
+* **Flat**: 3+ races in the main event and less than 0.5% faster on that same
+  measure. The percentage shown decides both lists.
+* **Closest to a PR**: Most Likely time (latest prediction snapshot) within
+  1.5% of the all-time best, events raced in the past year. **PR Likely** =
+  predicted under the PR by more than the model's usual miss (half the distance
+  from the prediction to the end of its 80% range); **PR Possible** =
+  predicted at or under the PR by less than that; otherwise the gap is shown.
+* **New PRs**: races beating the athlete's earlier best, in the last 30 days
+  of team racing.
+* **Qualifying Marks**: the team's own standards (`team_standards`); met =
+  season best at or under the mark, close = Most Likely (or SB) within 4%.
+
+Banner photo and logo: the browser resizes them (`web/lib/images.ts`), the
+API checks the bytes are PNG, JPEG or WebP (max 2.5 MB) and stores them in
+the `team_profiles` table (Vercel has no lasting disk), served only to the
+team's own coaches at `/team/images/{banner|logo}?v=<version>`. Any coach
+on the team can edit the page; renaming the team stays head coach only.

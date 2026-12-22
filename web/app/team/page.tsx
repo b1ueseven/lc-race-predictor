@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Shell, { useMe } from "@/components/Shell";
-import { api } from "@/lib/api";
+import Link from "next/link";
+import { api, SHARE_STATUS, ShareLink } from "@/lib/api";
+import { longDate } from "@/lib/format";
 
 type CoachRow = { id: number; name: string; email: string; role: string };
 
@@ -64,10 +66,12 @@ function TeamPage() {
           {error && <p className="err">{error}</p>}
         </form>
       )}
+      <SharedReports />
       <div className="panel small muted">
         <b>Student privacy.</b> Only coaches on this team can see its roster and athletes. Athletes don&apos;t log in. The app stores name,
         Boys/Girls, grad year, event group and the marks you log; no birthdates, contact details or school IDs are needed. Each athlete&apos;s
-        page has &ldquo;Download all data&rdquo; and &ldquo;Delete athlete&rdquo; for family requests.
+        page has &ldquo;Download all data&rdquo; and &ldquo;Delete athlete&rdquo; for family requests. A shared athlete report shows only what
+        the coach chose, works only until it expires or is turned off, and is hidden from search engines.
         <p style={{ marginBottom: 0 }}>
           <b>Better models for everyone.</b> Every team&apos;s marks and workouts, with names, IDs, meets and team removed, are pooled to
           refine the prediction models. Other teams never see your roster or your athletes.
@@ -79,6 +83,54 @@ function TeamPage() {
           )}
         </p>
       </div>
+    </div>
+  );
+}
+
+function SharedReports() {
+  const [links, setLinks] = useState<ShareLink[] | null>(null);
+  const load = () => api<ShareLink[]>("/shares").then(setLinks);
+  useEffect(() => { load(); }, []);
+  if (!links) return null;
+  const on = links.filter((l) => l.status === "on");
+
+  async function turnOff(l: ShareLink) {
+    if (!window.confirm(`Turn off ${l.athlete_name}'s report link? Anyone who has it will no longer be able to open it.`)) return;
+    await api(`/shares/${l.id}`, { method: "DELETE" });
+    load();
+  }
+  async function turnOffAll() {
+    if (!window.confirm(`Turn off all ${on.length} shared report links? Nobody will be able to open them. Coaches can make new ones later.`)) return;
+    await api("/shares/turn-off-all", { method: "POST" });
+    load();
+  }
+
+  return (
+    <div className="panel">
+      <div className="row between">
+        <h2 style={{ margin: 0 }}>Shared Athlete Reports</h2>
+        {on.length > 0 && <button className="danger" onClick={turnOffAll}>Turn Off All ({on.length})</button>}
+      </div>
+      {links.length === 0 ? (
+        <p className="muted small" style={{ marginBottom: 0 }}>No report links yet. Make one from an athlete&apos;s page with Share Report.</p>
+      ) : (
+        <div className="table-scroll"><table style={{ marginTop: 10 }}>
+          <thead><tr><th>Athlete</th><th>For</th><th className="hide-mobile">Made</th><th>Until</th><th className="num">Views</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            {links.map((l) => (
+              <tr key={l.id} className={l.status === "on" ? undefined : "dim"}>
+                <td><Link href={`/athletes/${l.athlete_id}/report`}>{l.athlete_name}</Link></td>
+                <td className="small">{l.label ?? ""}</td>
+                <td className="small nowrap hide-mobile">{l.created_at ? longDate(l.created_at) : ""}{l.created_by ? ` · ${l.created_by}` : ""}</td>
+                <td className="small nowrap">{l.expires_at ? longDate(l.expires_at) : ""}</td>
+                <td className="num">{l.views}</td>
+                <td className="small nowrap">{SHARE_STATUS[l.status]}</td>
+                <td>{l.status === "on" && <button className="link small" onClick={() => turnOff(l)}>Turn Off</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
+      )}
     </div>
   );
 }

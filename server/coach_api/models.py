@@ -18,7 +18,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 
 from sqlalchemy import (
-    JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint,
+    JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -54,6 +54,38 @@ class CoachSettings(Base):
     coach_id: Mapped[int] = mapped_column(ForeignKey("coaches.id", ondelete="CASCADE"), primary_key=True)
     theme: Mapped[str | None] = mapped_column(Text)  # JSON: {"accent": "#6366f1", "mode": "system"}
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TeamProfile(Base):
+    """The team home page's look: banner photo, logo, and a short line under the team name.
+
+    Images are kept in the database (Vercel has no lasting disk), already
+    resized by the browser, and loaded only when an image is requested
+    (deferred), never with the home page data. Its own table, so the
+    start-up table creation adds it without changing `teams`.
+    """
+    __tablename__ = "team_profiles"
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True)
+    tagline: Mapped[str | None] = mapped_column(String(120))
+    location: Mapped[str | None] = mapped_column(String(120))
+    banner: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    banner_type: Mapped[str | None] = mapped_column(String(30))
+    banner_position: Mapped[int] = mapped_column(Integer, default=50)  # 0 top - 100 bottom: which part of the photo shows
+    logo: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    logo_type: Mapped[str | None] = mapped_column(String(30))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TeamStandard(Base):
+    """A qualifying or goal mark the team tracks on its home page, e.g. "District Qualifier" 800m 2:02.00 boys."""
+    __tablename__ = "team_standards"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    event: Mapped[str] = mapped_column(String(20))
+    sex: Mapped[str | None] = mapped_column(String(1))  # None: boys and girls
+    mark: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Membership(Base):
@@ -234,3 +266,81 @@ class CoachPick(Base):
     entered_by: Mapped[int | None] = mapped_column(ForeignKey("coaches.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Meet(Base):
+    """An upcoming (or past) meet a team plans entries and relays for (meets.py).
+
+    championship: use Championship/Tapered predictions where the model has them.
+    """
+    __tablename__ = "meets"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    date: Mapped[date] = mapped_column(Date, index=True)
+    venue: Mapped[str] = mapped_column(String(10), default="outdoor")  # outdoor or indoor
+    championship: Mapped[bool] = mapped_column(Boolean, default=False)
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("coaches.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MeetRules(Base):
+    """A team's meet rules. Its own table, so start-up table creation adds it without changing `teams`.
+
+    event_limit: most events one athlete may run at a meet, individual and
+    relays together; None for no limit. No row means the default (meets.EVENT_LIMIT).
+    """
+    __tablename__ = "meet_rules"
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True)
+    event_limit: Mapped[int | None] = mapped_column(Integer)
+
+
+class MeetEntry(Base):
+    """One athlete entered in one individual event at a meet."""
+    __tablename__ = "meet_entries"
+    __table_args__ = (UniqueConstraint("meet_id", "athlete_id", "event"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    meet_id: Mapped[int] = mapped_column(ForeignKey("meets.id", ondelete="CASCADE"), index=True)
+    athlete_id: Mapped[int] = mapped_column(ForeignKey("athletes.id", ondelete="CASCADE"), index=True)
+    event: Mapped[str] = mapped_column(String(20))
+
+
+class MeetRelay(Base):
+    """A relay team at a meet: four legs in running order (athlete ids, None for an open leg).
+
+    running_start: seconds taken off legs 2-4 for the flying start, so the
+    estimate isn't just the sum of open-race predictions (negative adds time,
+    as HS 4x800s run slower than open 800s). Coach-editable.
+    """
+    __tablename__ = "meet_relays"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    meet_id: Mapped[int] = mapped_column(ForeignKey("meets.id", ondelete="CASCADE"), index=True)
+    relay: Mapped[str] = mapped_column(String(10))  # 4x100, 4x200, 4x400, 4x800
+    sex: Mapped[str] = mapped_column(String(1))
+    squad: Mapped[str] = mapped_column(String(10), default="A")
+    legs: Mapped[list] = mapped_column(JSON, default=list)
+    running_start: Mapped[float] = mapped_column(Float, default=0.0)
+class ShareLink(Base):
+    """A read-only link to one athlete's report, for the athlete, family or a college coach.
+
+    Anyone with the link can open the report without logging in, so it shows
+    only what the coach chose (`options`) and stops working when a coach turns
+    it off, when it expires, or when the athlete is made inactive or deleted.
+    The token is long and random (secrets.token_urlsafe) and is never listed
+    anywhere a search engine could find it.
+    """
+    __tablename__ = "share_links"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
+    athlete_id: Mapped[int] = mapped_column(ForeignKey("athletes.id", ondelete="CASCADE"), index=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    label: Mapped[str | None] = mapped_column(String(100))  # who it's for, e.g. "Family" or "College coaches"
+    options: Mapped[dict] = mapped_column(JSON, default=dict)  # what the report shows (report.OPTIONS)
+    note: Mapped[str | None] = mapped_column(Text)  # coach's note printed on the report
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("coaches.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    views: Mapped[int] = mapped_column(Integer, default=0)
+    last_viewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
