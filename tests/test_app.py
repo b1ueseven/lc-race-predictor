@@ -104,8 +104,8 @@ def test_event_profile_shows_biggest_gap():
     _number(at, "Current 400m PR").set_value(56.0)
     at.button[0].click().run()
     assert not at.exception
-    assert any(m.label == "Biggest Improvement Opportunity" and m.value == "Special Endurance" for m in at.metric)
-    assert sum(m.label == "Biggest Improvement Opportunity" for m in at.metric) == 1
+    assert any(m.label == "Furthest Behind Other Events" and m.value == "Special Endurance" for m in at.metric)
+    assert sum(m.label == "Furthest Behind Other Events" for m in at.metric) == 1
 
 
 def test_next_season_uses_profile_limiter():
@@ -116,7 +116,7 @@ def test_next_season_uses_profile_limiter():
     at.selectbox[1].set_value("Next Season Potential")
     at.button[0].click().run()
     assert not at.exception
-    assert any(m.label == "Biggest Improvement Opportunity" and m.value == "Special Endurance" for m in at.metric)
+    assert any(m.label == "Furthest Behind Other Events" and m.value == "Special Endurance" for m in at.metric)
 
 
 def _text(at, label):
@@ -142,7 +142,7 @@ def test_1600_page_shows_equivalents_and_profile():
     at.button[0].click().run()
     assert not at.exception
     assert any("Equivalent times" in md.value for md in at.markdown)
-    assert any(m.label == "Biggest Improvement Opportunity" for m in at.metric)
+    assert any(m.label == "Furthest Behind Other Events" for m in at.metric)
 
 
 def test_unreadable_time_shows_error():
