@@ -378,3 +378,23 @@ export const SHARE_STATUS: Record<ShareLink["status"], string> = { on: "On", off
 export function shareUrl(l: ShareLink) {
   return typeof window === "undefined" ? l.path : `${window.location.origin}${l.path}`;
 }
+
+/** GET /track-record: the app's predictions against the team's real results. */
+export type TrackSummary = { races: number; avg_miss: number | null; avg_miss_pct: number | null; lean: number | null; in_range_pct: number | null };
+export type TrackCompare = { event: string; source: string; label: string; races: number; app_miss: number; other_miss: number; app_closer: number; other_closer: number };
+export type TrackRace = {
+  id: number; athlete_id: number; name: string; sex: string; event: string; date: string; meet: string | null; estimated: boolean;
+  wind: number | null; actual: number; predicted: number; range_low: number; range_high: number; error: number; in_range: boolean; miss_pct: number;
+};
+export type TrackRecord = {
+  range_pct: number;
+  seasons: { id: number; label: string }[];
+  overall: TrackSummary & { athletes: number; faster_pct: number | null };
+  events: (TrackSummary & { event: string })[];
+  moments: (TrackSummary & { moment: "later" | "opener" | "new" })[];
+  compare: TrackCompare[];
+  saved_ahead: TrackSummary;
+  estimated_dates: number;
+  not_predicted: number;
+  races: { latest: TrackRace[]; biggest: TrackRace[] };
+};

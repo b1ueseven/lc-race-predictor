@@ -105,31 +105,42 @@ def pick_result(pick, marks: list[P.MarkIn]) -> P.MarkIn | None:
     return min(rows, key=P._fat) if rows else None
 
 
-def replay(marks: list[P.MarkIn], workouts: list[P.WorkoutIn], sex: str, season_id: int,
-           formulas: list, picks: list) -> list[dict]:
+def model_before(marks: list[P.MarkIn], workouts: list[P.WorkoutIn], sex: str, day: date) -> dict[str, dict]:
+    """The app's Current Fitness predictions going into a day, by event, from what was logged before it."""
+    prior = [m for m in marks if m.date < day]
+    if not prior:
+        return {}
+    res = P.predict_all(prior, [w for w in workouts if w.date < day], sex, day)
+    return {p["event"]: p for p in res["predictions"]}
+
+
+def replay(marks: list[P.MarkIn], workouts: list[P.WorkoutIn], sex: str, season_id: int | None,
+           formulas: list, picks: list, model_cache: dict[date, dict] | None = None) -> list[dict]:
     """For each race in the season: the model, each coach formula and the coach's pick, vs the result.
 
     The model and formulas are replayed on the marks logged before the race
     (today's models and today's formula definitions). Picks are what the
     coach locked in. A race appears when at least one source had a number.
     Times are compared on a fully automatic timing basis.
+
+    season_id:   None replays every season (each formula still uses the race's own season)
+    model_cache: model_before() by race day; days already in it aren't worked out again
     """
     formulas = [f for f in formulas if applies(f, sex)]
     pick_by = {(p.event, p.race_date): p for p in picks}
-    model_cache: dict[date, dict] = {}
+    model_cache = {} if model_cache is None else model_cache
     rows = []
     for m in sorted(marks, key=lambda m: (m.date, P._fat(m))):
-        if m.season_id != season_id or m.kind != "race" or m.venue == "xc":
+        if (season_id is not None and m.season_id != season_id) or m.kind != "race" or m.venue == "xc":
             continue
-        prior = [x for x in marks if x.date < m.date]
         actual = round(P._fat(m), 2)
-        row = {"date": m.date.isoformat(), "event": m.event, "actual": actual, "wind": m.wind, "predicted": None,
+        row = {"mark_id": m.id, "date": m.date.isoformat(), "event": m.event, "actual": actual, "wind": m.wind, "predicted": None,
                "range_low": None, "range_high": None, "error": None, "in_range": None,
                "formulas": [], "pick": None}
-        if m.event in P.PREDICTED_EVENTS and prior:
+        if m.event in P.PREDICTED_EVENTS:
             if m.date not in model_cache:
-                model_cache[m.date] = P.predict_all(prior, [w for w in workouts if w.date < m.date], sex, m.date)
-            pred = next((p for p in model_cache[m.date]["predictions"] if p["event"] == m.event), None)
+                model_cache[m.date] = model_before(marks, workouts, sex, m.date)
+            pred = model_cache[m.date].get(m.event)
             if pred is not None:
                 row.update(predicted=pred["prediction"], range_low=pred["range_low"],
                            range_high=pred["range_high"], error=round(actual - pred["prediction"], 2),

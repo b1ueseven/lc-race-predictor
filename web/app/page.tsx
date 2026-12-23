@@ -96,6 +96,11 @@ function Home() {
             </Card>
           </div>
           <Standards views={data.standards} windowPct={d.standard_window_pct} onChange={load} />
+          {/* Phone and small tablet menus have no room for a seventh link, so Track Record is reached from here. */}
+          <div className="panel next-meet show-track">
+            <div><h2 style={{ margin: 0 }}>Track Record</h2><div className="muted small">How close the app has come to real results.</div></div>
+            <Link href="/track-record"><button className="secondary">Open</button></Link>
+          </div>
         </>
       )}
     </div>
