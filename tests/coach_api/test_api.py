@@ -196,6 +196,8 @@ def test_assistant_cannot_manage_coaches(coach):
     asst = TestClient(app)
     assert asst.post("/auth/login", json={"email": "asst@example.com",
                                           "password": "temporary-pass-1"}).status_code == 200
+    assert asst.put("/auth/password", json={"current_password": "temporary-pass-1",
+                                            "new_password": "my-own-password-1"}).status_code == 200
     assert asst.get("/athletes").status_code == 200
     assert asst.post("/auth/coaches", json={"name": "X", "email": "x@example.com",
                                             "password": "temporary-pass-1"}).status_code == 403

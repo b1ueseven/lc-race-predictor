@@ -1,4 +1,4 @@
-"""Sign up (creates a team and its head coach), log in, log out, coaches."""
+"""Sign up (creates a team and its head coach), log in, log out, passwords, coaches."""
 
 from __future__ import annotations
 
@@ -6,22 +6,32 @@ import hmac
 import json
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import login_limit
 from ..config import settings
 from ..db import get_db
-from ..models import Coach, CoachSettings, Membership, Team, TeamProfile
-from ..schemas import CoachIn, Login, Me, Signup, TeamPatch, ThemeIn
-from ..security import COOKIE, Ctx, current, hash_password, head_coach, make_token, verify_password
+from ..models import Coach, CoachSecurity, CoachSettings, Membership, Team, TeamProfile
+from ..schemas import CoachIn, Login, Me, PasswordChange, PasswordReset, Signup, TeamPatch, ThemeIn
+from ..security import (
+    COOKIE, DEVICE_COOKIE, DEVICE_DAYS, NO_ACCOUNT_HASH, Ctx, current, hash_password, head_coach, known_device,
+    make_device_token, make_token, set_password, signed_in, verify_password,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def _set_cookie(response: Response, coach_id: int) -> None:
-    response.set_cookie(COOKIE, make_token(coach_id), httponly=True, samesite="lax",
+def _set_cookie(response: Response, coach_id: int, version: int = 0) -> None:
+    response.set_cookie(COOKIE, make_token(coach_id, version), httponly=True, samesite="lax",
                         secure=settings.cookie_secure, max_age=settings.token_hours * 3600, path="/")
+
+
+def _remember_device(request: Request, response: Response, coach_id: int) -> None:
+    if known_device(request, coach_id) is None:
+        response.set_cookie(DEVICE_COOKIE, make_device_token(coach_id), httponly=True, samesite="lax",
+                            secure=settings.cookie_secure, max_age=DEVICE_DAYS * 86400, path="/")
 
 
 def _theme(db: Session | None, coach_id: int) -> ThemeIn | None:
@@ -38,7 +48,7 @@ def _me(ctx: Ctx, db: Session | None = None) -> Me:
     return Me(coach_id=ctx.coach.id, name=ctx.coach.name, email=ctx.coach.email, team_id=ctx.team_id,
               team_name=ctx.membership.team.name, role=ctx.membership.role,
               share_for_models=ctx.membership.team.share_for_models, theme=_theme(db, ctx.coach.id),
-              team_logo=_logo(db, ctx.team_id))
+              team_logo=_logo(db, ctx.team_id), temporary_password=ctx.temporary_password)
 
 
 def _logo(db: Session | None, team_id: int) -> int | None:
@@ -54,7 +64,7 @@ def _local_only():
 
 
 @router.post("/signup", response_model=Me)
-def signup(body: Signup, response: Response, db: Session = Depends(get_db)):
+def signup(body: Signup, request: Request, response: Response, db: Session = Depends(get_db)):
     _local_only()
     if settings.signup_code and not hmac.compare_digest(body.invite_code.strip(), settings.signup_code):
         raise HTTPException(403, "That invite code isn't right. Ask the app owner for one.")
@@ -68,20 +78,51 @@ def signup(body: Signup, response: Response, db: Session = Depends(get_db)):
     db.add(m)
     db.commit()
     _set_cookie(response, coach.id)
+    _remember_device(request, response, coach.id)
     return _me(Ctx(coach, m))
 
 
 @router.post("/login", response_model=Me)
-def login(body: Login, response: Response, db: Session = Depends(get_db)):
+def login(body: Login, request: Request, response: Response, db: Session = Depends(get_db)):
     _local_only()
     coach = db.scalar(select(Coach).where(Coach.email == body.email))
-    if coach is None or not verify_password(body.password, coach.password_hash):
-        raise HTTPException(401, "Wrong email or password.")
+    sec = db.get(CoachSecurity, coach.id) if coach else None
+    version = sec.session_version if sec else 0
+    device = known_device(request, coach.id) if coach else None
+    # With the version in the key, a new password also starts a new count on the coach's own devices.
+    limit_key = login_limit.key("device", f"{device}:{version}") if device else login_limit.key("email", body.email)
+    left = login_limit.start_try(db, limit_key)
+    ok = verify_password(body.password, coach.password_hash if coach else NO_ACCOUNT_HASH)
+    if coach is None or not ok:
+        raise HTTPException(401, login_limit.wrong("Wrong email or password.", left))
+    login_limit.clear(db, limit_key)
+    db.commit()
     m = db.scalars(select(Membership).where(Membership.coach_id == coach.id)).first()
     if m is None:
         raise HTTPException(403, "You don't have access to a team yet.")
-    _set_cookie(response, coach.id)
-    return _me(Ctx(coach, m))
+    _set_cookie(response, coach.id, version)
+    _remember_device(request, response, coach.id)
+    return _me(Ctx(coach, m, bool(sec and sec.temporary)))
+
+
+@router.put("/password", response_model=Me)
+def change_password(body: PasswordChange, response: Response, ctx: Ctx = Depends(signed_in),
+                    db: Session = Depends(get_db)):
+    """Change your own password. Logs you out everywhere except here."""
+    _local_only()
+    limit_key = login_limit.key("change", str(ctx.coach.id))
+    left = login_limit.start_try(db, limit_key)
+    if not verify_password(body.current_password, ctx.coach.password_hash):
+        raise HTTPException(400, login_limit.wrong("Your current password isn't right.", left))
+    login_limit.clear(db, limit_key)
+    if body.new_password == body.current_password:
+        db.commit()
+        raise HTTPException(422, "Choose a password that's different from your current one.")
+    version = set_password(db, ctx.coach, body.new_password, temporary=False)
+    db.commit()
+    _set_cookie(response, ctx.coach.id, version)
+    ctx.temporary_password = False
+    return _me(ctx, db)
 
 
 @router.get("/signup-info")
@@ -96,7 +137,7 @@ def logout(response: Response):
 
 
 @router.get("/me", response_model=Me)
-def me(ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+def me(ctx: Ctx = Depends(signed_in), db: Session = Depends(get_db)):
     return _me(ctx, db)
 
 
@@ -136,7 +177,7 @@ def add_coach(body: CoachIn, ctx: Ctx = Depends(head_coach), db: Session = Depen
     _local_only()
     coach = db.scalar(select(Coach).where(Coach.email == body.email))
     if coach is None:
-        coach = Coach(email=body.email, name=body.name.strip(), password_hash=hash_password(body.password))
+        coach = Coach(email=body.email, name=body.name.strip())
         db.add(coach)
         db.flush()
     else:
@@ -147,10 +188,27 @@ def add_coach(body: CoachIn, ctx: Ctx = Depends(head_coach), db: Session = Depen
             # Someone else set that account's password, so joining it to this team could let them in.
             raise HTTPException(409, "That email already has an account with another team. Use a different email.")
         # Removed from a team earlier: the temporary password just typed has to be the one that works.
-        coach.name, coach.password_hash = body.name.strip(), hash_password(body.password)
+        coach.name = body.name.strip()
+    set_password(db, coach, body.password, temporary=True)
+    login_limit.clear(db, login_limit.key("email", coach.email))
     db.add(Membership(team_id=ctx.team_id, coach_id=coach.id, role=body.role))
     db.commit()
     return {"id": coach.id, "name": coach.name, "email": coach.email, "role": body.role}
+
+
+@router.put("/coaches/{coach_id}/password")
+def reset_password(coach_id: int, body: PasswordReset, ctx: Ctx = Depends(head_coach), db: Session = Depends(get_db)):
+    """Head coach gives a coach who forgot their password a new temporary one. Logs that coach out."""
+    _local_only()
+    if coach_id == ctx.coach.id:
+        raise HTTPException(400, "Use Change Password for your own account.")
+    m = db.scalar(select(Membership).where(Membership.coach_id == coach_id, Membership.team_id == ctx.team_id))
+    if m is None:
+        raise HTTPException(404, "Coach not found.")
+    set_password(db, m.coach, body.password, temporary=True)
+    login_limit.clear(db, login_limit.key("email", m.coach.email))
+    db.commit()
+    return {"ok": True}
 
 
 @router.delete("/coaches/{coach_id}")

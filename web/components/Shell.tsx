@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { api, Me } from "@/lib/api";
 import { syncAccountTheme, ThemePicker } from "@/components/Theme";
 import { imageUrl } from "@/lib/images";
+import { PasswordForm } from "@/components/PasswordForm";
 
 const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext);
@@ -44,6 +45,18 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }
 
   if (!me) return <div className="page muted">Loading…</div>;
+  if (me.temporary_password) {
+    return (
+      <div className="auth">
+        <div className="center-card panel">
+          <h1>Choose Your Password</h1>
+          <p className="muted small">Your head coach gave you a temporary password. Choose your own to start using the app.</p>
+          <PasswordForm email={me.email} currentLabel="Temporary Password" button="Save and Continue" onDone={setMe} />
+          <p className="small" style={{ marginTop: 16 }}><button className="link" onClick={logout}>Log Out</button></p>
+        </div>
+      </div>
+    );
+  }
   return (
     <MeContext.Provider value={me}>
       <nav className="nav">
@@ -56,7 +69,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <span className="brand-name">{me.team_name}</span>
           </Link>
           <span className="spacer" />
-          <span className="muted small hide-mobile coach-name">{me.name}</span>
+          <Link href="/account" className="muted small hide-mobile coach-name" title="Your account">{me.name}</Link>
           <ThemePicker />
           <button className="secondary nowrap" style={{ padding: "6px 12px" }} onClick={logout}>Log Out</button>
         </div>

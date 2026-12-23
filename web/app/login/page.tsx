@@ -68,6 +68,11 @@ export default function LoginPage() {
         {error && <div className="err">{error}</div>}
         <button type="submit" disabled={busy} style={{ marginTop: 4 }}>{mode === "login" ? "Log In" : "Create Team"}</button>
       </form>
+      {mode === "login" && (
+        <p className="muted small" style={{ marginTop: 16, marginBottom: 0 }}>
+          Forgot your password? A head coach on your team can give you a new one from the Coaches page.
+        </p>
+      )}
       <p className="small" style={{ marginTop: 16 }}>
         {mode === "login" ? (
           <>New here? <button className="link" onClick={() => setMode("signup")}>Set Up a Team</button></>

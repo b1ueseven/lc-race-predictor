@@ -20,9 +20,11 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .db import get_db
-from .models import Coach, Membership
+from .models import Coach, CoachSecurity, Membership, utcnow
 
 COOKIE = "coach_session"
+DEVICE_COOKIE = "coach_device"
+DEVICE_DAYS = 180
 _N, _R, _P = 2**14, 8, 1
 
 
@@ -40,9 +42,43 @@ def verify_password(password: str, stored: str | None) -> bool:
     return hmac.compare_digest(digest.hex(), digest_hex)
 
 
-def make_token(coach_id: int) -> str:
+# Checked when an email has no account, so that answer takes as long as a wrong password.
+NO_ACCOUNT_HASH = hash_password(secrets.token_hex(16))
+
+
+def set_password(db: Session, coach: Coach, password: str, temporary: bool) -> int:
+    """Save a new password and end the coach's logins everywhere. Returns the new session version."""
+    coach.password_hash = hash_password(password)
+    row = db.get(CoachSecurity, coach.id)
+    if row is None:
+        row = CoachSecurity(coach_id=coach.id, session_version=0)
+        db.add(row)
+    row.session_version += 1
+    row.temporary = temporary
+    row.updated_at = utcnow()
+    return row.session_version
+
+
+def make_device_token(coach_id: int) -> str:
+    """Marks a browser that has logged in to this account (login_limit.py). It doesn't log anyone in."""
+    payload = {"sub": str(coach_id), "jti": secrets.token_hex(16), "iss": "coach-device",
+               "exp": datetime.now(timezone.utc) + timedelta(days=DEVICE_DAYS)}
+    return jwt.encode(payload, settings.secret_key, algorithm="HS256")
+
+
+def known_device(request: Request, coach_id: int) -> str | None:
+    """This browser's id, if it has logged in to this coach's account before."""
+    try:
+        claims = jwt.decode(request.cookies.get(DEVICE_COOKIE, ""), settings.secret_key, algorithms=["HS256"],
+                            issuer="coach-device")
+        return claims["jti"] if claims["sub"] == str(coach_id) else None
+    except (jwt.PyJWTError, KeyError):
+        return None
+
+
+def make_token(coach_id: int, version: int = 0) -> str:
     now = datetime.now(timezone.utc)
-    payload = {"sub": str(coach_id), "iat": now, "exp": now + timedelta(hours=settings.token_hours),
+    payload = {"sub": str(coach_id), "v": version, "iat": now, "exp": now + timedelta(hours=settings.token_hours),
                "iss": "coach-api"}
     return jwt.encode(payload, settings.secret_key, algorithm="HS256")
 
@@ -54,14 +90,23 @@ def _token_from(request: Request) -> str | None:
     return request.cookies.get(COOKIE)
 
 
-def _coach_from_token(db: Session, token: str) -> Coach | None:
+def _coach_from_token(db: Session, token: str) -> tuple[Coach, bool] | None:
+    """The coach a token belongs to, and whether they still have a temporary password."""
     try:
         if settings.auth_mode == "supabase":
             claims = jwt.decode(token, settings.supabase_jwt_secret, algorithms=["HS256"],
                                 audience="authenticated")
-            return db.scalar(select(Coach).where(Coach.auth_subject == claims["sub"]))
+            coach = db.scalar(select(Coach).where(Coach.auth_subject == claims["sub"]))
+            return (coach, False) if coach else None
         claims = jwt.decode(token, settings.secret_key, algorithms=["HS256"], issuer="coach-api")
-        return db.get(Coach, int(claims["sub"]))
+        row = db.execute(select(Coach, CoachSecurity).outerjoin(CoachSecurity, CoachSecurity.coach_id == Coach.id)
+                         .where(Coach.id == int(claims["sub"]))).first()
+        if row is None:
+            return None
+        coach, sec = row
+        if claims.get("v", 0) != (sec.session_version if sec else 0):
+            return None  # the password changed after this login
+        return coach, bool(sec and sec.temporary)
     except (jwt.PyJWTError, KeyError, ValueError):
         return None
 
@@ -69,18 +114,21 @@ def _coach_from_token(db: Session, token: str) -> Coach | None:
 class Ctx:
     """The signed-in coach and the team they are working in."""
 
-    def __init__(self, coach: Coach, membership: Membership):
+    def __init__(self, coach: Coach, membership: Membership, temporary_password: bool = False):
         self.coach = coach
         self.membership = membership
         self.team_id = membership.team_id
         self.is_head = membership.role == "head"
+        self.temporary_password = temporary_password
 
 
-def current(request: Request, db: Session = Depends(get_db)) -> Ctx:
+def signed_in(request: Request, db: Session = Depends(get_db)) -> Ctx:
+    """The logged-in coach, even if they still have to replace a temporary password."""
     token = _token_from(request)
-    coach = _coach_from_token(db, token) if token else None
-    if coach is None:
+    found = _coach_from_token(db, token) if token else None
+    if found is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Please log in.")
+    coach, temporary = found
     # A coach belongs to one team for now; the header picks one if they have several.
     wanted = request.headers.get("x-team-id")
     q = select(Membership).where(Membership.coach_id == coach.id)
@@ -89,7 +137,13 @@ def current(request: Request, db: Session = Depends(get_db)) -> Ctx:
     membership = db.scalars(q.order_by(Membership.id)).first()
     if membership is None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "You don't have access to a team yet.")
-    return Ctx(coach, membership)
+    return Ctx(coach, membership, temporary)
+
+
+def current(ctx: Ctx = Depends(signed_in)) -> Ctx:
+    if ctx.temporary_password:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Choose your own password first.")
+    return ctx
 
 
 def head_coach(ctx: Ctx = Depends(current)) -> Ctx:

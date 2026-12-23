@@ -18,7 +18,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 
 from sqlalchemy import (
-    JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint,
+    JSON, BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -54,6 +54,30 @@ class CoachSettings(Base):
     coach_id: Mapped[int] = mapped_column(ForeignKey("coaches.id", ondelete="CASCADE"), primary_key=True)
     theme: Mapped[str | None] = mapped_column(Text)  # JSON: {"accent": "#6366f1", "mode": "system"}
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CoachSecurity(Base):
+    """Password state for one coach. No row: never changed, not temporary.
+
+    session_version goes up with every new password; login tokens carry the
+    version they were made with, so older ones stop working. Its own table,
+    so start-up table creation adds it without changing `coaches`.
+    """
+    __tablename__ = "coach_security"
+    coach_id: Mapped[int] = mapped_column(ForeignKey("coaches.id", ondelete="CASCADE"), primary_key=True)
+    session_version: Mapped[int] = mapped_column(Integer, default=0)
+    # Set by a head coach: the coach has to choose their own before using the app.
+    temporary: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class LoginTry(Base):
+    """Password tries in the current window (login_limit.py). Kept in the database
+    because the server runs as many short-lived instances that share no memory."""
+    __tablename__ = "login_tries"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)  # keyed hash, never the email itself
+    tries: Mapped[int] = mapped_column(Integer)
+    started: Mapped[int] = mapped_column(BigInteger, index=True)  # Unix seconds
 
 
 class TeamProfile(Base):
