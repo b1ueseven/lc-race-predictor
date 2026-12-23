@@ -12,6 +12,7 @@ server/coach_api/       FastAPI server (Python), uses racepred/ for every number
   coach_inputs.py    Coach formulas, locked coach picks, and scoring every source against results
   importer.py        CSV/Excel import: roster, past results, workout log, mileage
   athletic.py        Paste import of a team's Athletic.net season page
+  routers/practices.py  Log one workout for many athletes (the Workouts page)
   feeds.py           Hook for a licensed results feed (interface only)
   routers/           HTTP endpoints
 web/                 Next.js app (TypeScript)
@@ -88,6 +89,22 @@ athlete pages and coach formulas use. Seasons can be added ahead of time
 "Season" on the end ("2026-27 Indoor Season"); the stored name has no
 suffix. The choice is kept in its own table, `team_season_choice`, so
 the start-up table creation adds it without changing existing tables.
+
+## Logging a practice
+
+The Workouts page (`web/app/workouts/page.tsx`) logs one workout for everyone who ran it. The coach types the workout
+(`3x300`, `300 200 150`, `2x300 + 2x150`), ticks names by event group or repeats a recent workout with the same
+athletes, and types the times or pastes a list of names and times.
+
+* Reading what was typed is in `web/lib/practice.ts`, tested by `npm test`. Times don't need punctuation: 382 for a 300
+  is 38.2 and 235 for an 800 is 2:35, whichever reading a person could run for that distance.
+* Each athlete's set is an ordinary `workouts` row. Rows saved together share a source of `practice:<id>`, and the
+  browser makes the id, so saving again after a lost connection replaces the practice instead of doubling it. Fix Times
+  works the same way. Workouts logged on an athlete's page or imported aren't listed there.
+* Unsaved times are kept in the browser (athlete ids and times, no names) until they're saved or cleared.
+* The workout type is suggested from the distance, and from whether most of the athletes ticked are distance runners. It
+  matters, because only some types count toward predictions.
+* Ticked athletes with no times are left out, unless nobody has times (a tempo run), which saves who ran it.
 
 ## Roster
 

@@ -14,9 +14,10 @@ const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext);
 
 const LINKS: { href: string; label: string; match?: string[]; exact?: boolean; wide?: boolean }[] = [
-  { href: "/", label: "Home", exact: true },
+  { href: "/", label: "Home", exact: true, wide: true }  /* phones and small tablets: the team name or logo goes home */,
   { href: "/roster", label: "Roster", match: ["/roster", "/athletes"] },
   { href: "/meets", label: "Meets" },
+  { href: "/workouts", label: "Workouts" },
   { href: "/formulas", label: "Formulas" },
   { href: "/track-record", label: "Track Record", wide: true }  /* phones and small tablets: linked from Home */,
   { href: "/import", label: "Import" },
