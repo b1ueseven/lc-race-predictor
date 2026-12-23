@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { HowItWorks } from "@/components/HowItWorks";
+import CalendarNotice from "@/components/CalendarNotice";
 import Shell from "@/components/Shell";
 import { TeamHero } from "@/components/TeamHero";
 import { api, Meta, Standard, StandardView, TeamHome, TrendRow } from "@/lib/api";
@@ -27,6 +28,7 @@ function Home() {
       <TeamHero team={data.team} stats={data.stats} seasonLabel={data.season.label}
         onChange={(team) => setData({ ...data, team })} />
 
+      <CalendarNotice />
       {!empty && <NextMeet meet={data.next_meet} />}
 
       <div className="row between">

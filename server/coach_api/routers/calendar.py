@@ -3,18 +3,20 @@
 from __future__ import annotations
 
 import re
+import secrets
 from datetime import date as Date
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import calendar_check as K
 from .. import calendar_import as I
 from ..coach_inputs import today_local
+from ..config import settings
 from ..db import get_db
-from ..models import Meet, TeamCalendar, utcnow
-from ..seasons import school_year
+from ..models import CalendarCheck, Meet, TeamCalendar, utcnow
 from ..security import Ctx, current
 
 router = APIRouter(prefix="/calendar", tags=["calendar"])
@@ -46,6 +48,7 @@ class RowBody(BaseModel):
 class CommitBody(BaseModel):
     rows: list[RowBody] = Field(max_length=I.MAX_ROWS)
     url: str | None = Field(default=None, max_length=2000)  # keep this link for next time
+    seen: list[str] = Field(default=[], max_length=I.MAX_ROWS)  # keys of the rows the coach reviewed
 
 
 def _saved(cal: TeamCalendar | None) -> dict:
@@ -55,22 +58,54 @@ def _saved(cal: TeamCalendar | None) -> dict:
 
 @router.get("")
 def saved_calendar(ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
-    return _saved(db.get(TeamCalendar, ctx.team_id))
+    """The saved link, and what the last check of it found that no coach has reviewed."""
+    cal, check = db.get(TeamCalendar, ctx.team_id), db.get(CalendarCheck, ctx.team_id)
+    if cal is None or check is None:
+        return {**_saved(cal), "checked_at": None, "error": None, "news": []}
+    return {**_saved(cal), "checked_at": check.checked_at.isoformat() if check.checked_at else None,
+            "error": check.error, "news": check.news}
+
+
+@router.get("/weekly")
+def weekly(authorization: str = Header(default=""), db: Session = Depends(get_db)):
+    """Check every saved calendar. Called by the host's scheduler (vercel.json), so there is no coach login.
+
+    Outside the check hour it does nothing, and a calendar checked in the last few hours is skipped, so
+    calling it by hand gains nothing. It never returns team data. With CRON_SECRET set, only the scheduler gets in.
+    """
+    if settings.cron_secret and not secrets.compare_digest(
+            authorization.encode(), f"Bearer {settings.cron_secret}".encode()):
+        raise HTTPException(401, "Not allowed.")
+    if K.is_check_time():
+        K.check_all(db)
+    return {"ok": True}
+
+
+@router.post("/dismiss")
+def dismiss(ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    """Leave the meets as they are and don't raise these changes again."""
+    check = db.get(CalendarCheck, ctx.team_id)
+    if check is not None:
+        K.reviewed(db, ctx.team_id, [n["key"] for n in check.news])
+        db.commit()
+    return {"ok": True}
 
 
 @router.delete("")
 def forget_calendar(ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
     """Forget the link. Meets already imported stay."""
     cal = db.get(TeamCalendar, ctx.team_id)
-    if cal is not None:
-        db.delete(cal)
-        db.commit()
+    check = db.get(CalendarCheck, ctx.team_id)
+    for row in (cal, check):
+        if row is not None:
+            db.delete(row)
+    db.commit()
     return {"ok": True}
 
 
 @router.post("/preview")
 def preview(body: PreviewBody, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
-    """What an import would do. Changes nothing."""
+    """What an import would do. Changes no meets."""
     text, url, today = body.text.strip(), None, today_local()
     if body.saved:
         cal = db.get(TeamCalendar, ctx.team_id)
@@ -81,16 +116,14 @@ def preview(body: PreviewBody, ctx: Ctx = Depends(current), db: Session = Depend
         if re.fullmatch(r"(?:webcals?|https?)://\S+", text, re.I):
             url = I.clean_url(text)
             text = I.fetch(url)
-        rows = I.parse_ics(text) if I.is_ics(text) else I.parse_schedule(text, today)
+        recent, older = I.read(text, today)
     except I.CalendarError as err:
         raise HTTPException(422, str(err)) from None
-    if not rows:
-        raise HTTPException(422, "No meets with dates found. Copy the schedule so each meet's name and date are included.")
-    rows = I.merge(rows)
-    recent = [r for r in rows if school_year(r.date) >= school_year(today)]
-    if len(recent) > I.MAX_ROWS:
-        raise HTTPException(422, f"That calendar has more than {I.MAX_ROWS} events this school year.")
-    return {"url": url, "older": len(rows) - len(recent), "rows": I.match(db, ctx.team_id, recent, today)}
+    rows = I.match(db, ctx.team_id, recent, today)
+    if body.saved:
+        K.record(db, ctx.team_id, rows)
+        db.commit()
+    return {"url": url, "older": older, "rows": rows}
 
 
 @router.post("/commit")
@@ -121,6 +154,7 @@ def commit(body: CommitBody, ctx: Ctx = Depends(current), db: Session = Depends(
             setattr(meet, k, v)
         updated += bool(change)
         I.remember(db, meet, r.uid, r.name, r.date)
+    K.reviewed(db, ctx.team_id, body.seen)
     if body.url:
         try:
             url = I.clean_url(body.url)

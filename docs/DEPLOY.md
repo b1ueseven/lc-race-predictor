@@ -38,6 +38,8 @@ your own team's trial; switch the team to Pro before selling the app.
    - `TRAINING_KEY`: another long random string
    - `SIGNUP_CODE` (optional): an invite code needed to set up a new team.
      Leave it out to let anyone with the address set up a team.
+   - `CRON_SECRET` (optional): a random string of at least 16 letters and
+     numbers. With it, only Vercel can start the weekly calendar check.
 5. **Deploy**. When it finishes, open the URL it shows and add `/health`
    to the end: you should see `{"ok":true}`. If it shows `"ok":false`, the
    `problem` line says which setting to fix (Settings > Environment

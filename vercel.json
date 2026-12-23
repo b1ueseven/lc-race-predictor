@@ -1,5 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    { "path": "/calendar/weekly", "schedule": "0 0 * * 3" },
+    { "path": "/calendar/weekly", "schedule": "0 1 * * 3" }
+  ],
   "functions": {
     "server/coach_api/main.py": {
       "excludeFiles": "{tests/**,web/**,reports/**,docs/**,data/**,**/*.db}"
