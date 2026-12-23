@@ -423,6 +423,11 @@ def test_theme_follows_the_coach(client):
     r = client.put("/auth/theme", json={"accent": "#ea580c", "mode": "dark"})
     assert r.status_code == 200, r.text
     assert client.put("/auth/theme", json={"accent": "orange", "mode": "dark"}).status_code == 422
+    # No color picked (Reset, or only light/dark chosen): the app shows a random one each visit.
+    r = client.put("/auth/theme", json={"accent": None, "mode": "dark"})
+    assert r.status_code == 200
+    assert client.get("/auth/me").json()["theme"] == {"accent": None, "mode": "dark"}
+    client.put("/auth/theme", json={"accent": "#ea580c", "mode": "dark"})
     # Another browser: log in fresh and the saved theme comes with the account.
     other = TestClient(app)
     other.post("/auth/login", json={"email": "head@example.com", "password": "correct-horse-1"})

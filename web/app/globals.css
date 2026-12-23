@@ -5,9 +5,10 @@
  * pick any color and the soft tints, focus rings and links follow.
  */
 :root {
-  --accent: #6366f1;
+  --accent: #1d3b6f;
   --accent-ink: #ffffff;              /* text on a solid accent fill */
   --font: var(--font-sans, ui-sans-serif), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --display: var(--font-display, "Arial Narrow"), var(--font);
   --mono: var(--font-mono, ui-monospace), SFMono-Regular, Menlo, monospace;
   --radius: 14px;
   --radius-sm: 9px;
@@ -67,9 +68,14 @@ body::before { content: ""; position: fixed; inset: -20vh -10vw auto; height: 60
 ::selection { background: color-mix(in oklab, var(--accent) 30%, transparent); }
 a { color: var(--accent-text); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; }
-h1 { font-size: 26px; line-height: 1.2; letter-spacing: -.025em; font-weight: 650; margin: 0 0 4px; }
-h2 { font-size: 17px; letter-spacing: -.01em; font-weight: 620; margin: 0 0 12px; }
-h3 { font-size: 15px; font-weight: 620; margin: 16px 0 8px; }
+/* Barlow Condensed is narrow, so it is set about a fifth larger than the Geist sizes it replaced. */
+h1, h2, h3, .big, .stat-value, .new-pr-time, .opportunity .label, .brand, .auth-brand, .hero-logo {
+  font-family: var(--display); }
+/* Notes and badges inside a heading stay in the text font. */
+:is(h1, h2, h3) :is(.small, .badge), .brand-mark { font-family: var(--font); letter-spacing: normal; }
+h1 { font-size: 33px; line-height: 1.12; letter-spacing: 0; font-weight: 700; margin: 0 0 4px; }
+h2 { font-size: 22px; line-height: 1.25; letter-spacing: .005em; font-weight: 600; margin: 0 0 12px; }
+h3 { font-size: 18.5px; line-height: 1.3; letter-spacing: .005em; font-weight: 600; margin: 16px 0 8px; }
 .muted { color: var(--muted); }
 .small { font-size: 14.5px; }
 code, kbd { font-family: var(--mono); font-size: .9em; background: var(--panel-2); border: 1px solid var(--line);
@@ -81,7 +87,7 @@ code, kbd { font-family: var(--mono); font-size: .9em; background: var(--panel-2
   border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
 /* Desktop: one row (team, links, spacer, coach, log out). Mobile: team + log out, then links. */
 .nav-top { display: contents; }
-.nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: -.01em; color: var(--text);
+.nav .brand { display: flex; align-items: center; gap: 10px; font-size: 21px; line-height: 1.3; font-weight: 700; letter-spacing: .005em; color: var(--text);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; order: 0; }
 .nav .brand:hover { text-decoration: none; }
 .brand-mark { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center;
@@ -184,11 +190,11 @@ button:disabled { opacity: .5; cursor: default; }
 .badge { display: inline-block; font-size: 13px; font-weight: 550; padding: 2px 9px; border-radius: 999px;
   background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-line); white-space: nowrap; }
 .badge.grey { background: var(--panel-2); color: var(--muted); border-color: var(--line); }
-.big { font-size: 30px; font-weight: 680; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.big { font-size: 37px; line-height: 1.2; font-weight: 700; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .opportunity { position: relative; overflow: hidden; border-color: var(--accent-line);
   background: linear-gradient(160deg, var(--accent-soft), var(--panel) 60%); }
 .opportunity::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
-.opportunity .label { font-size: 22px; font-weight: 680; letter-spacing: -.02em; margin: 2px 0 6px; }
+.opportunity .label { font-size: 27px; line-height: 1.2; font-weight: 700; letter-spacing: 0; margin: 2px 0 6px; }
 .tabs { display: inline-flex; gap: 2px; padding: 3px; background: var(--panel-2); border: 1px solid var(--line);
   border-radius: 11px; margin-bottom: 16px; max-width: 100%; }
 .tabs button { background: none; color: var(--muted); border: none; box-shadow: none; border-radius: 8px; padding: 6px 12px; font-weight: 500; }
@@ -203,9 +209,9 @@ hr { border: none; border-top: 1px solid var(--line); margin: 16px 0; }
 
 /* ---------- Log in page ---------- */
 .auth { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 16px; gap: 22px; }
-.auth-brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: -.01em; }
+.auth-brand { display: flex; align-items: center; gap: 10px; font-size: 23px; line-height: 1.3; font-weight: 700; letter-spacing: .005em; }
 .auth .panel { width: 100%; padding: 28px; box-shadow: var(--shadow-lg); }
-.auth h1 { font-size: 22px; }
+.auth h1 { font-size: 28px; }
 .auth button[type="submit"], .auth form > button { width: 100%; padding: 10px 15px; }
 
 /* ---------- Theme picker ---------- */
@@ -218,7 +224,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 16px 0; }
   display: flex; flex-direction: column; gap: 14px; animation: pop .14s ease-out; }
 @keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
 .theme-pop .title { font-size: 12.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 8px; }
-.swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.swatches { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
 .swatch { width: 100%; aspect-ratio: 1; padding: 0; border-radius: 50%; border: none; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1);
   transition: transform .12s; }
 .swatch:hover:not(:disabled) { filter: none; transform: scale(1.1); }
@@ -239,6 +245,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 16px 0; }
   .panel { padding: 15px 13px; border-radius: 12px; }
   .nav { flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 12px 8px; }
   .nav-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .nav .brand { font-size: 19px; }
   .nav-links { order: 1; gap: 1px; overflow-x: auto; margin: 0 -4px; }
   /* All six links share the width, so none hides off the right edge; very narrow phones can still scroll. */
   .nav-links a { padding: 6px 3px; white-space: nowrap; flex: 1 0 auto; text-align: center; }
@@ -254,9 +261,9 @@ hr { border: none; border-top: 1px solid var(--line); margin: 16px 0; }
   .remove-x { padding: 8px 4px; }
   td.num .small { font-size: 13.5px; }
   th { font-size: 12px; letter-spacing: 0; }
-  h1 { font-size: 22px; }
-  .big { font-size: 24px; }
-  .opportunity .label { font-size: 19px; }
+  h1 { font-size: 28px; }
+  .big { font-size: 30px; }
+  .opportunity .label { font-size: 24px; }
   .form { grid-template-columns: 1fr 1fr; }
   .form .wide { grid-column: 1 / -1; }
   .season-bar label.inline { flex-direction: column; align-items: stretch; width: 100%; }
@@ -294,7 +301,7 @@ select option:disabled { color: var(--muted); }
 .collapse-head .chevron { font-size: 18px; color: var(--muted); transition: transform .15s ease; transform: rotate(-90deg); }
 .collapse-head[aria-expanded="true"] .chevron { transform: none; }
 .year-races + .year-races { margin-top: 22px; }
-.year-races .year-head { font-size: 18px; margin: 18px 0 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.year-races .year-head { font-size: 22px; margin: 18px 0 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .more-years { margin-top: 18px; width: 100%; }
 table.races { table-layout: fixed; width: 100%; }
 table.races th:nth-child(1) { width: 22%; }
@@ -327,16 +334,16 @@ table.races th:nth-child(4), table.races td:nth-child(4) { padding-left: 28px; }
 .hero-body { display: flex; align-items: flex-end; gap: 18px; padding: 0 24px; margin-top: -48px; position: relative; }
 .hero-logo { flex: none; width: 112px; height: 112px; border-radius: 26px; overflow: hidden; display: grid; place-items: center;
   background: linear-gradient(140deg, color-mix(in oklab, var(--accent) 80%, white), var(--accent) 55%, color-mix(in oklab, var(--accent) 75%, black));
-  color: var(--accent-ink); font-size: 38px; font-weight: 750; letter-spacing: -.02em;
+  color: var(--accent-ink); font-size: 50px; font-weight: 700; letter-spacing: 0;
   box-shadow: 0 0 0 5px var(--panel), var(--shadow-lg); }
 .hero-logo img { width: 100%; height: 100%; object-fit: cover; background: var(--panel); }
 .hero-title { padding: 64px 0 4px; min-width: 0; align-self: flex-start; }  /* clears the banner: 48px overlap + 16px */
-.hero-title h1 { font-size: 30px; margin: 0; overflow-wrap: anywhere; }
+.hero-title h1 { font-size: 40px; margin: 0; overflow-wrap: anywhere; }
 .hero-stats { display: grid; grid-template-columns: repeat(6, 1fr); margin: 20px 24px 22px; border: 1px solid var(--line);
   border-radius: var(--radius-sm); background: var(--panel-2); }
 .hero-stats .stat { padding: 10px 14px; }
 .hero-stats .stat + .stat { border-left: 1px solid var(--line); }
-.stat-value { font-size: 24px; font-weight: 680; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.stat-value { font-size: 30px; font-weight: 700; letter-spacing: 0; font-variant-numeric: tabular-nums; line-height: 1.15; }
 .stat-value.good { color: var(--good); }
 .stat-value.warn { color: var(--warn); }
 .stat-label { font-size: 13px; color: var(--muted); font-weight: 550; }
@@ -381,11 +388,11 @@ input[type="range"] { padding: 0; border: none; box-shadow: none; accent-color: 
   .hero-banner { height: 140px; }
   .hero-body { flex-direction: column; align-items: flex-start; gap: 12px; padding: 0 14px; margin-top: -40px; }
   .hero-title { padding: 0; }
-  .hero-logo { width: 80px; height: 80px; border-radius: 20px; font-size: 28px; box-shadow: 0 0 0 4px var(--panel), var(--shadow-lg); }
-  .hero-title h1 { font-size: 23px; }
+  .hero-logo { width: 80px; height: 80px; border-radius: 20px; font-size: 37px; box-shadow: 0 0 0 4px var(--panel), var(--shadow-lg); }
+  .hero-title h1 { font-size: 30px; }
   .hero-stats { margin: 14px 14px 16px; }
   .hero-stats .stat { padding: 8px 10px; }
-  .stat-value { font-size: 20px; }
+  .stat-value { font-size: 25px; }
   .hero-editor { padding: 14px; }
   .editor-images { grid-template-columns: 1fr; gap: 16px; }
   .hero-edit { top: 10px; right: 10px; }
@@ -405,14 +412,15 @@ input[type="range"] { padding: 0; border: none; box-shadow: none; accent-color: 
 /* ---------- Shareable athlete report (components/AthleteReport.tsx) ----------
  * Always a white sheet, whatever the app theme, so it reads like a document
  * and prints the same. Sized for one US Letter page. */
-.report { --r-text: #18181b; --r-muted: #71717a; --r-line: #e4e4e7; --r-soft: #f4f4f5;
+.report { --accent: var(--accent-picked, #1d3b6f);  /* never the visit's random color: families keep these */
+  --r-text: #18181b; --r-muted: #71717a; --r-line: #e4e4e7; --r-soft: #f4f4f5;
   --r-accent: color-mix(in oklab, var(--accent) 82%, #18181b);
   background: #fff; color: var(--r-text); color-scheme: light; border-radius: var(--radius);
   box-shadow: var(--shadow-lg); border: 1px solid var(--line); padding: 40px 44px 28px;
   max-width: 816px; width: 100%; margin: 0 auto; font-size: 13.5px; line-height: 1.45; }
-.report h1 { font-size: 30px; letter-spacing: -.03em; margin: 2px 0 2px; color: var(--r-text); }
-.report h2 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--r-accent);
-  font-weight: 650; margin: 0 0 6px; padding-bottom: 5px; border-bottom: 2px solid color-mix(in oklab, var(--accent) 30%, #fff); }
+.report h1 { font-size: 38px; line-height: 1.1; margin: 2px 0 2px; color: var(--r-text); }
+.report h2 { font-size: 14px; line-height: 1.2; text-transform: uppercase; letter-spacing: .06em; color: var(--r-accent);
+  font-weight: 700; margin: 0 0 6px; padding-bottom: 5px; border-bottom: 2px solid color-mix(in oklab, var(--accent) 30%, #fff); }
 .report section { margin-top: 20px; break-inside: avoid; }
 .report-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px;
   padding-bottom: 16px; border-bottom: 1px solid var(--r-line); }
@@ -453,7 +461,7 @@ input[type="range"] { padding: 0; border: none; box-shadow: none; accent-color: 
 }
 @media (max-width: 700px) {
   .report { padding: 22px 16px 18px; border-radius: 12px; font-size: 13px; }
-  .report h1 { font-size: 24px; }
+  .report h1 { font-size: 31px; }
   .report-head { flex-direction: column; align-items: flex-start; gap: 8px; }
   .report-stamp { text-align: left; }
   .report-season { grid-template-columns: 1fr; gap: 3px; }
@@ -481,7 +489,7 @@ input[type="range"] { padding: 0; border: none; box-shadow: none; accent-color: 
   border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel-2); }
 .progress-stats .stat-block { padding: 12px 16px; min-width: 0; }
 .progress-stats .stat-block + .stat-block { border-left: 1px solid var(--line); }
-.progress-stats .stat-value { font-size: 20px; margin: 2px 0 1px; }
+.progress-stats .stat-value { font-size: 25px; margin: 2px 0 1px; }
 .stat-sub { font-size: 13.5px; color: var(--muted); }
 .chart-legend { display: flex; gap: 6px 20px; flex-wrap: wrap; color: var(--text); font-size: 14.5px; margin-top: -10px; margin-bottom: -8px; }
 .chart-legend span { display: inline-flex; align-items: center; gap: 7px; }
@@ -515,7 +523,7 @@ input[type="range"] { padding: 0; border: none; box-shadow: none; accent-color: 
   .progress-stats .stat-block:nth-child(even) { border-left: 1px solid var(--line); }
   .progress-stats .stat-block:nth-child(n+3) { border-top: 1px solid var(--line); }
   .progress-stats .stat-block:last-child:nth-child(odd) { grid-column: 1 / -1; border-left: none; }
-  .progress-stats .stat-value { font-size: 18px; }
+  .progress-stats .stat-value { font-size: 23px; }
 }
 
 .pc-dot.pr { fill: var(--good); }
@@ -534,7 +542,7 @@ input[type="range"] { padding: 0; border: none; box-shadow: none; accent-color: 
 .new-prs li + li { margin-top: 10px; padding-top: 10px; border-top: 1px solid color-mix(in oklab, var(--good) 20%, var(--line)); }
 .new-prs .badge { margin: 0; font-size: 13px; padding: 2px 10px; }
 .new-pr-event { font-weight: 620; }
-.new-pr-time { font-size: 24px; font-weight: 680; letter-spacing: -.03em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.new-pr-time { font-size: 30px; font-weight: 700; letter-spacing: 0; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .new-pr-sub { margin-left: auto; text-align: right; }
 .meet-prs { margin-top: 16px; }
 .meet-prs h2 { margin-bottom: 4px; }
@@ -549,7 +557,7 @@ input[type="range"] { padding: 0; border: none; box-shadow: none; accent-color: 
 @media (max-width: 700px) {
   .new-prs { padding: 12px 13px; }
   .new-prs li { flex-wrap: wrap; }
-  .new-pr-time { margin-left: auto; font-size: 20px; }
+  .new-pr-time { margin-left: auto; font-size: 25px; }
   .new-pr-sub { margin-left: 0; flex: 1 0 100%; text-align: left; }
   .meet-prs ul { grid-template-columns: 1fr; }
 }
@@ -562,7 +570,7 @@ table.import-preview td.meet-cell { min-width: 180px; width: 100%; }
 .pc-yaxis-bg { fill: var(--panel); }
 .progress-stats .stat-label { font-size: 14px; color: var(--text); font-weight: 600; }
 .chart-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.chart-title h3 { margin: 0; font-size: 16px; }
+.chart-title h3 { margin: 0; font-size: 19.5px; }
 
 /* ---------- "How This Works" ---------- */
 .how { margin-top: 8px; }

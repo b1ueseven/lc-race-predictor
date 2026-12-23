@@ -420,3 +420,15 @@ to choose what shows; the focal point and zoom are saved in
 on wide screens and phones, and it can be changed later without
 uploading again. Any coach
 on the team can edit the page; renaming the team stays head coach only.
+
+## Look: fonts and colors
+
+* **Fonts** (`web/app/layout.tsx`): Barlow Condensed for headings, team names and big numbers (`--display`), Geist for
+  everything else. Barlow Condensed is narrow, so its sizes are about a fifth larger than Geist's would be.
+* **Color**: each coach picks theirs in Theme and it is saved to their account. Until then every visit gets a random
+  preset (`web/lib/theme.ts`), which holds from page to page until the tab closes and never repeats twice in a row.
+  Some presets can be picked but are left out of the random ones: Lime and Amber, because links in them are hard to
+  read on white, and Indigo and Violet, because so many AI sites use them.
+  Choosing only Light or Dark doesn't fix the color, and Reset goes back to random.
+* Athlete reports never use the random color: they show the viewer's own picked color, or the app's own navy (`DEFAULT_ACCENT`).
+* In dark mode very dark colors such as navy are lightened just enough to stay visible.

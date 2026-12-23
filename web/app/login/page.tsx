@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
-import { ThemePicker } from "@/components/Theme";
+import { api, Me } from "@/lib/api";
+import { syncAccountTheme, ThemePicker } from "@/components/Theme";
 
 export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -22,7 +22,8 @@ export default function LoginPage() {
     setError("");
     try {
       if (mode === "login") {
-        await api("/auth/login", { method: "POST", json: { email: form.email, password: form.password } });
+        const me = await api<Me>("/auth/login", { method: "POST", json: { email: form.email, password: form.password } });
+        if (me.theme) syncAccountTheme(me.theme);  // the coach's own color, before the next page paints
       } else {
         await api("/auth/signup", { method: "POST", json: form });
       }
