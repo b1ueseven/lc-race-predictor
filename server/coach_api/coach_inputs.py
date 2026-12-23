@@ -123,7 +123,7 @@ def replay(marks: list[P.MarkIn], workouts: list[P.WorkoutIn], sex: str, season_
             continue
         prior = [x for x in marks if x.date < m.date]
         actual = round(P._fat(m), 2)
-        row = {"date": m.date.isoformat(), "event": m.event, "actual": actual, "predicted": None,
+        row = {"date": m.date.isoformat(), "event": m.event, "actual": actual, "wind": m.wind, "predicted": None,
                "range_low": None, "range_high": None, "error": None, "in_range": None,
                "formulas": [], "pick": None}
         if m.event in P.PREDICTED_EVENTS and prior:

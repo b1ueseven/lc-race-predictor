@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, Progress, ProgressEvent, ProgressPoint, ProgressSeason, RangePoint } from "@/lib/api";
-import { eventName, fmtTime, usDate } from "@/lib/format";
+import { eventName, fmtTime, usDate, windClass } from "@/lib/format";
 
 /*
  * Progress for one athlete and event, race by race.
@@ -108,7 +108,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
   return (
     <>
       <div className="progress-stats">
-        <Stat label={`${eventName(ev.event)} PR`} value={fmtTime(best.time)} sub={[usDate(best.date), best.meet].filter(Boolean).join(" · ")} />
+        <Stat label={`${eventName(ev.event)} PR`} value={fmtTime(best.time)} valueClass={windClass(best.wind)} sub={[usDate(best.date), best.meet].filter(Boolean).join(" · ")} />
         {main.length > 1 && (
           <Stat label={`Improvement Since ${shortSeason(main[0].label)}`} value={changeText(main[main.length - 1].best - main[0].best)}
             sub={`${KIND_WORD[kind]} season best to season best`} />
@@ -153,7 +153,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
           {[...ev.seasons].reverse().map((s) => (
             <tr key={s.season_id}>
               <td><span className="hide-mobile">{s.label}</span><span className="show-mobile-inline">{shortSeason(s.label)}</span></td>
-              <td className="num">{fmtTime(s.best)}</td>
+              <td className={`num ${windClass(ev.points.find((p) => p.id === s.best_id)?.wind) ?? ""}`}>{fmtTime(s.best)}</td>
               <td className={`num nowrap ${s.change !== null && s.change < 0 ? "good-text" : "muted"}`}>
                 {s.change === null ? "First Season" : <>{s.change < 0 ? "▲ " : s.change > 0 ? "▼ " : ""}{changeText(s.change)}</>}
               </td>
@@ -167,11 +167,11 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function Stat({ label, value, sub, valueClass = "" }: { label: string; value: string; sub?: string; valueClass?: string }) {
   return (
     <div className="stat-block">
       <div className="stat-label">{label}</div>
-      <div className="stat-value">{value}</div>
+      <div className={`stat-value ${valueClass}`}>{value}</div>
       {sub && <div className="stat-sub">{sub}</div>}
     </div>
   );
@@ -351,7 +351,7 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
                 <>
                   <div className="muted">{usDate(p.date)}{p.indoor ? " · Indoor" : ""}</div>
                   {p.meet && <div className="pc-tip-meet">{p.meet}</div>}
-                  <div className="pc-tip-row"><span>Actual</span><b>{fmtTime(p.mark)}{p.hand_timed && " h"}</b></div>
+                  <div className="pc-tip-row"><span>Actual</span><b className={windClass(p.wind)}>{fmtTime(p.mark)}{p.hand_timed && " h"}</b></div>
                   {p.predicted !== undefined && p.diff !== undefined ? <>
                     <div className="pc-tip-row"><span>App Predicted</span><b>{fmtTime(p.predicted)}</b></div>
                     {p.pred_low !== undefined && p.pred_high !== undefined && (

@@ -3,7 +3,7 @@
 // than the coach chose.
 
 import { Report } from "@/lib/api";
-import { fmtTime, longDate } from "@/lib/format";
+import { fmtTime, longDate, windClass } from "@/lib/format";
 
 function mark(t: number, hand: boolean) {
   return `${fmtTime(t)}${hand ? "h" : ""}`;
@@ -41,7 +41,7 @@ export function AthleteReport({ r }: { r: Report }) {
               {r.personal_records.map((p) => (
                 <tr key={p.event}>
                   <td><b>{p.label}</b>{p.indoor && <span className="report-dim"> (Indoor)</span>}</td>
-                  <td className="num"><b>{mark(p.mark, p.hand_timed)}</b>{p.wind !== null && <span className="report-dim"> ({p.wind > 0 ? "+" : ""}{p.wind})</span>}</td>
+                  <td className="num"><b className={windClass(p.wind)}>{mark(p.mark, p.hand_timed)}</b>{p.wind !== null && <span className="report-dim"> ({p.wind > 0 ? "+" : ""}{p.wind})</span>}</td>
                   <td className="nowrap">{longDate(p.date)}</td>
                   {showMeets && <td>{p.meet ?? ""}</td>}
                 </tr>
@@ -60,7 +60,7 @@ export function AthleteReport({ r }: { r: Report }) {
                 <div className="report-season-name">{s.season}<span className="report-dim"> · {s.races} {s.races === 1 ? "race" : "races"}</span></div>
                 <div className="report-chips">
                   {s.bests.map((b) => (
-                    <span key={b.event} className="report-chip"><span className="report-dim">{b.label.replace(" Cross Country", " XC")}</span> {mark(b.mark, b.hand_timed)}</span>
+                    <span key={b.event} className="report-chip"><span className="report-dim">{b.label.replace(" Cross Country", " XC")}</span> <span className={windClass(b.wind)}>{mark(b.mark, b.hand_timed)}</span></span>
                   ))}
                 </div>
               </div>

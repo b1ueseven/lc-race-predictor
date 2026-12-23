@@ -53,7 +53,7 @@ def pr_races(marks: list) -> dict[int, dict]:
 def new_prs(marks: list, today: date) -> list[dict]:
     """The athlete's standing PRs set in the last NEW_PR_DAYS days, newest first."""
     found = pr_races(marks)
-    rows = [{"id": m.id, "mark": m.mark, "hand_timed": m.hand_timed, "date": m.date, "meet": m.meet, **found[m.id]}
+    rows = [{"id": m.id, "mark": m.mark, "hand_timed": m.hand_timed, "wind": m.wind, "date": m.date, "meet": m.meet, **found[m.id]}
             for m in marks if m.id in found and found[m.id]["current"]
             and today - timedelta(days=NEW_PR_DAYS) <= m.date <= today]
     return sorted(rows, key=lambda r: (r["date"], r["improvement"] / r["previous"]), reverse=True)

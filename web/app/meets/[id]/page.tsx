@@ -8,7 +8,7 @@ import Shell from "@/components/Shell";
 import { PrBadge, PrCount, prGain } from "@/components/Pr";
 import { MeetFields, MeetForm } from "@/components/MeetFields";
 import { api, Candidate, MeetEntryRow, MeetPlan, Meta, RelayTeam } from "@/lib/api";
-import { eventName, fmtTime, parseTime, sexLabel, usDate } from "@/lib/format";
+import { eventName, fmtTime, parseTime, sexLabel, usDate, windClass } from "@/lib/format";
 
 const RELAYS = ["4x100", "4x200", "4x400", "4x800"];
 const diff = (e: number) => `${e > 0 ? "+" : ""}${e.toFixed(2)}`;
@@ -227,7 +227,7 @@ function ResultCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onS
   if (r.result !== null) {
     return (
       <>
-        <b>{fmtTime(r.result)}</b>{r.pr && <PrBadge pop={savedId !== null} />}
+        <b className={windClass(r.result_wind)}>{fmtTime(r.result)}</b>{r.pr && <PrBadge pop={savedId !== null} />}
         {r.pr_gain !== null && <div className="small good-text nowrap">{prGain(r.pr_gain)} faster</div>}
         {savedId !== null && <div><button type="button" className="link small" disabled={busy} onClick={undo}>Undo</button></div>}
         {error && <div className="err small">{error}</div>}
@@ -301,7 +301,7 @@ function MeetPrs({ rows }: { rows: MeetEntryRow[] }) {
           <li key={r.id}>
             <Link href={`/athletes/${r.athlete_id}`}>
               <span className="meet-pr-who"><b>{r.name}</b><span className="muted small">{eventName(r.event)}</span></span>
-              <span className="meet-pr-time"><b className="mono">{fmtTime(r.result)}</b><span className="good-text small">{prGain(r.pr_gain ?? 0)} faster</span></span>
+              <span className="meet-pr-time"><b className={`mono ${windClass(r.result_wind) ?? ""}`}>{fmtTime(r.result)}</b><span className="good-text small">{prGain(r.pr_gain ?? 0)} faster</span></span>
             </Link>
           </li>
         ))}
@@ -360,7 +360,7 @@ function Entries({ plan, reload, open, setOpen }: {
             <span className="muted small event-preview">
               {!open.has(g.key) && g.rows.slice(0, PREVIEW).map((r) => {
                 const t = raced ? r.result : r.predicted ?? r.season_best ?? r.year_best;
-                return <span key={r.id}>{r.name}{t !== null && <> <b className="mono">{fmtTime(t)}</b></>}</span>;
+                return <span key={r.id}>{r.name}{t !== null && <> <b className={`mono ${raced ? windClass(r.result_wind) ?? "" : ""}`}>{fmtTime(t)}</b></>}</span>;
               })}
             </span>
             <span className="chevron" aria-hidden>▾</span>

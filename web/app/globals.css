@@ -540,6 +540,7 @@ input[type="range"] { padding: 0; border: none; box-shadow: none; accent-color: 
   color: var(--text); border-bottom: 1px solid var(--line); }
 .meet-pr-who, .meet-pr-time { display: flex; flex-direction: column; min-width: 0; }
 .meet-pr-time { align-items: flex-end; flex: none; }
+.wind-aided, .stat-value.wind-aided { color: var(--bad); }   /* a time run with a tailwind over +2.0 */
 .pr-saved { margin-top: 12px; display: flex; align-items: center; gap: 10px; }
 .pr-saved .badge { margin: 0; flex: none; }
 @media (max-width: 700px) {

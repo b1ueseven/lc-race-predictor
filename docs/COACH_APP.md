@@ -307,6 +307,7 @@ latest season with races, when the current one has none yet):
 * **New PRs**: races beating the athlete's earlier best, in the last 30 days
   of team racing. One rule decides PRs everywhere (`prs.py`): faster than every
   race in the event on an earlier day, with hand times adjusted to FAT.
+  Wind-aided times still count; a time with a tailwind over +2.0 shows in red.
 * **Qualifying Marks**: the team's own standards (`team_standards`); met =
   season best at or under the mark, close = Most Likely (or SB) within 4%.
 * **Next Meet**: the soonest meet from today on, with its entry and relay counts.

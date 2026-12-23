@@ -64,7 +64,7 @@ def build(rows: list, marks: list[P.MarkIn], workouts: list[P.WorkoutIn], sex: s
         for r in evr:
             m = P.MarkIn(r.date, r.event, r.mark, r.kind, r.venue, r.hand_timed, r.wind, r.season_id)
             pt = {"id": r.id, "date": r.date.isoformat(), "time": round(P._fat(m), 2), "mark": r.mark,
-                  "hand_timed": r.hand_timed, "indoor": r.venue == "indoor", "meet": r.meet,
+                  "hand_timed": r.hand_timed, "wind": r.wind, "indoor": r.venue == "indoor", "meet": r.meet,
                   "season_id": r.season_id}
             points.append(pt)
             sb = best_by_season.get(r.season_id)

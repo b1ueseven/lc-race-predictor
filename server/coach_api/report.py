@@ -120,7 +120,7 @@ def _season_bests(db: Session, marks: list[Mark]) -> list[dict]:
                 best[k] = m
         out.append({"season": label(s), "kind": s.kind, "races": len(by_season[s.id]),
                     "bests": [{"event": k, "label": _event_label(k), "mark": best[k].mark,
-                               "hand_timed": best[k].hand_timed}
+                               "hand_timed": best[k].hand_timed, "wind": best[k].wind}
                               for k in sorted(best, key=_sort_key)]})
     return out
 

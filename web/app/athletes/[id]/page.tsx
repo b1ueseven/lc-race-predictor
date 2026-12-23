@@ -10,7 +10,7 @@ import { AccuracyTab, CoachPanel } from "@/components/CoachPanel";
 import { NewPrs, PrBadge } from "@/components/Pr";
 import { ProgressPanel } from "@/components/ProgressChart";
 import { api, Athlete, CoachView, History, Mark, Meta, StandingPr, Predictions, Season } from "@/lib/api";
-import { eventName, fmtTime, sexLabel, shortDate, usDate } from "@/lib/format";
+import { eventName, fmtTime, sexLabel, shortDate, usDate, windClass } from "@/lib/format";
 
 type ProfileResp = { athlete: Athlete; seasons: Season[]; current_season_id: number; new_prs: StandingPr[] };
 type SeasonRaces = Season & { marks: Mark[]; season_bests: Record<string, number> };
@@ -212,7 +212,7 @@ function AthletePage() {
                       <tr key={m.id}>
                         <td className="nowrap"><span className="hide-mobile">{usDate(m.date)}</span><span className="show-mobile-inline">{shortDate(m.date)}</span></td>
                         <td>{eventName(key)}{m.kind === "relay_split" && " Split"}{m.venue === "indoor" && <span className="hide-mobile"> (Indoor)</span>}</td>
-                        <td className="num nowrap">{fmtTime(m.mark)}{m.hand_timed && " h"}{m.wind !== null && <span className="muted small"> ({m.wind > 0 ? "+" : ""}{m.wind})</span>}{m.pr && <PrBadge past={!m.pr.current} />}{pb && !m.pr?.current && <span className="badge sb">SB</span>}</td>
+                        <td className="num nowrap"><span className={windClass(m.wind)}>{fmtTime(m.mark)}{m.hand_timed && " h"}</span>{m.wind !== null && <span className="muted small"> ({m.wind > 0 ? "+" : ""}{m.wind})</span>}{m.pr && <PrBadge past={!m.pr.current} />}{pb && !m.pr?.current && <span className="badge sb">SB</span>}</td>
                         <td className="small">{meetText(m)}</td>
                         <td className="num"><button className="link small" onClick={() => del(`/marks/${m.id}`)} aria-label="Delete race"><span className="hide-mobile">Delete</span><span className="show-mobile-inline">✕</span></button></td>
                       </tr>

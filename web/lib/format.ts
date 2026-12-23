@@ -71,3 +71,6 @@ export function venueForDate(iso: string): "xc" | "indoor" | "outdoor" {
   if ((m >= 8 && m <= 11) || (m === 12 && d < 10)) return "xc";
   return m === 12 || m <= 2 ? "indoor" : "outdoor";
 }
+
+/** Class for a race time: red when the tailwind was over the legal +2.0 m/s. */
+export const windClass = (wind: number | null | undefined) => (wind != null && wind > 2 ? "wind-aided" : undefined);

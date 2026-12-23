@@ -87,7 +87,7 @@ def _pick_out(db: Session, p: CoachPick, marks) -> dict:
             "meet": p.meet, "notes": p.notes, "entered_by": coach.name if coach else None,
             "created_at": p.created_at.isoformat() if p.created_at else None,
             "updated_at": p.updated_at.isoformat() if p.updated_at else None,
-            "locked": C.pick_locked(p, marks), "result": actual,
+            "locked": C.pick_locked(p, marks), "result": actual, "result_wind": result.wind if result else None,
             "error": round(actual - p.mark, 2) if actual is not None else None}
 
 

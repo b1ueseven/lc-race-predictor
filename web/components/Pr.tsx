@@ -1,5 +1,5 @@
 import { StandingPr } from "@/lib/api";
-import { eventName, fmtTime, usDate } from "@/lib/format";
+import { eventName, fmtTime, usDate, windClass } from "@/lib/format";
 
 /** Time taken off the old PR: "0.42", or "1:05.20" for a big drop in a long race. */
 export const prGain = fmtTime;
@@ -24,7 +24,7 @@ export function NewPrs({ prs }: { prs: StandingPr[] }) {
           <li key={p.id}>
             <span className="badge new-pr">New PR</span>
             <span className="new-pr-event">{eventName(p.event)}</span>
-            <span className="new-pr-time">{fmtTime(p.mark)}{p.hand_timed && " h"}</span>
+            <span className={`new-pr-time ${windClass(p.wind) ?? ""}`}>{fmtTime(p.mark)}{p.hand_timed && " h"}</span>
             <span className="new-pr-sub small">
               <b className="good-text">{prGain(p.improvement)} faster</b> <span className="muted">than {fmtTime(p.previous)} · {[p.meet, usDate(p.date)].filter(Boolean).join(" · ")}</span>
             </span>

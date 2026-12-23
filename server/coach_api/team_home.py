@@ -192,7 +192,7 @@ def recent_prs(athletes: dict[int, Athlete], marks: list[Mark]) -> list[dict]:
             if m.id in found and m.date >= start:
                 pr = found[m.id]
                 out.append({**_athlete(athletes[aid]), "event": pr["event"], "event_name": key_name(pr["event"]),
-                            "mark": m.mark, "date": m.date, "meet": m.meet, "improvement": pr["improvement"]})
+                            "mark": m.mark, "wind": m.wind, "date": m.date, "meet": m.meet, "improvement": pr["improvement"]})
     out.sort(key=lambda r: (r["date"], r["improvement"]), reverse=True)
     return out
 

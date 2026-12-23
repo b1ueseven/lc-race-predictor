@@ -107,9 +107,14 @@ class Planner:
         rows = [m for m in self._races(athlete_id, event) if start <= m.date <= self.as_of]
         return round(min(P._fat(m) for m in rows), 2) if rows else None
 
-    def result(self, athlete_id: int, event: str) -> float | None:
+    def result_race(self, athlete_id: int, event: str) -> P.MarkIn | None:
+        """The athlete's best race in the event at this meet."""
         rows = [m for m in self._races(athlete_id, event) if m.date == self.meet.date]
-        return round(min(P._fat(m) for m in rows), 2) if rows else None
+        return min(rows, key=P._fat) if rows else None
+
+    def result(self, athlete_id: int, event: str) -> float | None:
+        race = self.result_race(athlete_id, event)
+        return round(P._fat(race), 2) if race else None
 
     def pr_gain(self, athlete_id: int, event: str) -> float | None:
         """Seconds the result at this meet took off the athlete's earlier best; None if it wasn't a PR (see prs.py)."""
@@ -173,6 +178,8 @@ def entry_rows(db: Session, plan: Planner, entries: list[MeetEntry]) -> list[dic
                        if pick else None)
         actual = plan.result(e.athlete_id, e.event)
         row["result"] = actual
+        race = plan.result_race(e.athlete_id, e.event)
+        row["result_wind"] = race.wind if race else None
         row["pr_gain"] = plan.pr_gain(e.athlete_id, e.event)
         row["pr"] = row["pr_gain"] is not None
         row["error"] = (round(actual - row["predicted"], 2)

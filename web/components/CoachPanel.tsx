@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AccuracyRow, api, CoachView, Meta, Pick, TimelineRow } from "@/lib/api";
 import { HowItWorks } from "@/components/HowItWorks";
-import { eventName, fmtTime, parseTime, shortDate, today } from "@/lib/format";
+import { eventName, fmtTime, parseTime, shortDate, today, windClass } from "@/lib/format";
 
 const diff = (e: number) => `${e > 0 ? "+" : ""}${e.toFixed(2)}`;
 
@@ -83,7 +83,7 @@ function PickForm({ athleteId, meta, onSaved, picks }: { athleteId: number; meta
                 </span>
               </div>
               <div className="pick-side small">
-                {p.result !== null && <span>Ran <b className="mono">{fmtTime(p.result)}</b>{p.error !== null && <span style={{ color: p.error < 0 ? "var(--good)" : "var(--muted)" }}> ({diff(p.error)})</span>}</span>}
+                {p.result !== null && <span>Ran <b className={`mono ${windClass(p.result_wind) ?? ""}`}>{fmtTime(p.result)}</b>{p.error !== null && <span style={{ color: p.error < 0 ? "var(--good)" : "var(--muted)" }}> ({diff(p.error)})</span>}</span>}
                 {p.locked ? (p.result === null && <span className="muted">🔒 Locked</span>) : (
                   <span className="nowrap">
                     <button className="link" onClick={() => { setOpen(true); setF({ id: p.id, event: p.event, race_date: p.race_date, time: fmtTime(p.mark), meet: p.meet ?? "", notes: p.notes ?? "" }); }}>Edit</button>{" · "}
@@ -145,7 +145,7 @@ export function AccuracyTab({ rows, accuracy }: { rows: TimelineRow[]; accuracy:
       <ul className="picks show-mobile">
         {rows.map((t, i) => (
           <li key={i} className="race-sources">
-            <div className="row between"><span>{eventName(t.event)} <b className="mono">{fmtTime(t.actual)}</b></span><span className="muted small">{shortDate(t.date)}</span></div>
+            <div className="row between"><span>{eventName(t.event)} <b className={`mono ${windClass(t.wind) ?? ""}`}>{fmtTime(t.actual)}</b></span><span className="muted small">{shortDate(t.date)}</span></div>
             <div className="row between small"><span className="muted">App Model</span><span>{cell(t.predicted, t.error)}{t.in_range === false && <span className="muted"> outside range</span>}</span></div>
             {t.formulas.map((x) => <div key={x.formula_id} className="row between small"><span className="muted">{x.name}</span><span>{cell(x.predicted, x.error)}</span></div>)}
             {t.pick && <div className="row between small"><span className="muted">Your Prediction</span><span>{cell(t.pick.predicted, t.pick.error)}</span></div>}
@@ -160,7 +160,7 @@ export function AccuracyTab({ rows, accuracy }: { rows: TimelineRow[]; accuracy:
           {rows.map((t, i) => (
             <tr key={i}>
               <td className="nowrap">{shortDate(t.date)}</td><td>{eventName(t.event)}</td>
-              <td className="num"><b>{fmtTime(t.actual)}</b></td>
+              <td className="num"><b className={windClass(t.wind)}>{fmtTime(t.actual)}</b></td>
               <td className="num nowrap">{cell(t.predicted, t.error)}{t.in_range !== null && <div className="small">{t.in_range ? <span className="ok">in range</span> : <span className="muted">outside range</span>}</div>}</td>
               {formulaCols.map(([id]) => { const f = t.formulas.find((x) => x.formula_id === id); return <td key={id} className="num nowrap">{cell(f?.predicted, f?.error)}</td>; })}
               {hasPick && <td className="num nowrap">{cell(t.pick?.predicted, t.pick?.error)}</td>}

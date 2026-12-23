@@ -61,3 +61,16 @@ def test_hand_time_and_two_races_a_day_agree_everywhere(coach):
     assert [r["improvement"] for r in coach.get(f"/athletes/{rounds}").json()["new_prs"]] == [1.0]
     home = coach.get("/team/home").json()["recent_prs"]
     assert [(r["athlete_id"], r["mark"], r["improvement"]) for r in home] == [(rounds, 51.0, 1.0)]
+
+
+def test_wind_aided_race_still_counts_and_carries_its_wind(coach):
+    aid = runner(coach, "Ava")["id"]
+    save(coach, aid, -40, 12.5, "100m", wind=1.0)
+    save(coach, aid, -2, 12.2, "100m", wind=2.4)
+    m = meet(coach, days=-2)
+    coach.post(f"/meets/{m['id']}/entries", json={"event": "100m", "athlete_ids": [aid]})
+    row = coach.get(f"/meets/{m['id']}").json()["entries"][0]
+    assert row["pr"] is True and row["result_wind"] == 2.4
+    assert coach.get(f"/athletes/{aid}").json()["new_prs"][0]["wind"] == 2.4
+    assert coach.get("/team/home").json()["recent_prs"][0]["wind"] == 2.4
+    assert [p["wind"] for p in coach.get(f"/athletes/{aid}/progress").json()["events"][0]["points"]] == [1.0, 2.4]

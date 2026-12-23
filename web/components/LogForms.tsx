@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { PrBadge, prGain } from "@/components/Pr";
 import { api, Mark, Meta, Predictions } from "@/lib/api";
-import { eventName, fmtTime, parseTime, today, venueForDate } from "@/lib/format";
+import { eventName, fmtTime, parseTime, today, venueForDate, windClass } from "@/lib/format";
 
 type Done = (p: Predictions) => void;
 
@@ -80,7 +80,7 @@ export function RaceForm({ athleteId, meta, onSaved }: { athleteId: number; meta
       </div>
       <div role="status">
         {newPr?.pr && (
-          <div className="pr-saved"><PrBadge /> <span>New {eventName(newPr.pr.event)} PR: <b>{fmtTime(newPr.mark)}</b>, {prGain(newPr.pr.improvement)} faster than before</span></div>
+          <div className="pr-saved"><PrBadge /> <span>New {eventName(newPr.pr.event)} PR: <b className={windClass(newPr.wind)}>{fmtTime(newPr.mark)}</b>, {prGain(newPr.pr.improvement)} faster than before</span></div>
         )}
       </div>
       {error && <div className="err" style={{ marginTop: 8 }}>{error}</div>}
