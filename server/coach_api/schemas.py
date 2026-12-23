@@ -88,6 +88,8 @@ class Me(BaseModel):
     team_logo: int | None = None
     # A head coach set this password: the app asks for a new one before anything else.
     temporary_password: bool = False
+    # Set only for someone looking at the demo team (demo.py): the day the demo is set on.
+    demo_today: Date | None = None
 
 
 class ThemeIn(BaseModel):

@@ -84,7 +84,7 @@ function apply(t: Theme) {
   else r.style.removeProperty("--accent-picked");
 }
 
-export function ThemePicker({ compact = false }: { compact?: boolean }) {
+export function ThemePicker({ compact = false, account = false }: { compact?: boolean; account?: boolean }) {
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>(DEFAULT_THEME);
   const wrap = useRef<HTMLDivElement>(null);
@@ -167,7 +167,7 @@ export function ThemePicker({ compact = false }: { compact?: boolean }) {
             </div>
           </div>
           <div className="row between small muted">
-            <span>Saved to your account</span>
+            <span>{account ? "Saved to your account" : "Saved on this device"}</span>
             <button type="button" className="link small" onClick={() => { visitColor(true); update(DEFAULT_THEME); }}>Reset</button>
           </div>
         </div>

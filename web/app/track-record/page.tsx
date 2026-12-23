@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { HowItWorks } from "@/components/HowItWorks";
-import Shell from "@/components/Shell";
+import Shell, { useMe } from "@/components/Shell";
 import { api, TrackCompare, TrackRace, TrackRecord } from "@/lib/api";
 import { eventName, fmtTime, shortDate, windClass } from "@/lib/format";
 
@@ -21,6 +21,7 @@ const pct = (n: number | null, places = 0) => (n === null ? "–" : `${n.toFixed
 const lean = (n: number | null) => (n === null ? "–" : Math.abs(n) < 0.005 ? "Even" : `${Math.abs(n).toFixed(2)} s ${n < 0 ? "faster" : "slower"}`);
 
 function TrackRecordPage() {
+  const demo = !!useMe()?.demo_today;
   const [data, setData] = useState<TrackRecord | null>(null);
   const [f, setF] = useState({ season_id: "", sex: "", event: "" });
   const [error, setError] = useState("");
@@ -44,6 +45,12 @@ function TrackRecordPage() {
       <div>
         <h1>Track Record</h1>
         <p className="muted small" style={{ margin: 0 }}>How close the app&apos;s predictions have come to your athletes&apos; real results.</p>
+        {demo && (
+          <p className="warnbox" style={{ margin: "10px 0 0" }}>
+            These are the app&apos;s real predictions checked against made-up races, to show how the page works. For how close it has
+            come to real high school results, see <Link href="/welcome#accuracy">the front page</Link>.
+          </p>
+        )}
         <HowItWorks>
           <p style={{ margin: "0 0 8px" }}>
             Every logged race in the 100m, 200m, 400m, 800m and 1600m is checked against the app&apos;s Current Fitness prediction going

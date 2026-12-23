@@ -21,12 +21,15 @@ from datetime import date, datetime, timedelta, timezone
 
 from . import predictions as P
 from .config import settings
+from .demo import today_override
 
 SOURCE_MARKS = {"season_best": "season best", "pr": "PR", "recent": "most recent"}
 
 
 def today_local() -> date:
-    """Today in the team's time zone (race days are local days)."""
+    """Today in the team's time zone (race days are local days). The demo team has its own day (demo.py)."""
+    if (demo_day := today_override.get()) is not None:
+        return demo_day
     try:
         from zoneinfo import ZoneInfo
         return datetime.now(ZoneInfo(settings.team_timezone)).date()

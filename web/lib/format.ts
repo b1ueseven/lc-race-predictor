@@ -36,7 +36,12 @@ export function eventName(code: string): string {
 
 export const sexLabel = (s: string) => (s === "F" ? "Girls" : "Boys");
 
+// The demo team is set on its own day (Shell sets it), so forms there start from that day too.
+let demoDay: string | null = null;
+export const setDemoDay = (iso: string | null) => { demoDay = iso; };
+
 export function today(): string {
+  if (demoDay) return demoDay;
   const d = new Date();
   const off = d.getTimezoneOffset();
   return new Date(d.getTime() - off * 60000).toISOString().slice(0, 10);

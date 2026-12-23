@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from fastapi import Depends
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from sqlalchemy.pool import NullPool
 
 from .config import settings
+from .demo import demo_mode, open_session
 
 
 class Base(DeclarativeBase):
@@ -62,8 +64,18 @@ engine = make_engine(settings.database_url)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 
-def get_db():
+def get_app_db():
+    """The app's database, whoever is asking: logging in, signing up, shared report links, scheduled jobs."""
     db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def get_db(demo: bool = Depends(demo_mode)):
+    """The database for this visitor: the app's own, or for someone looking at the demo team, the demo's (demo.py)."""
+    db = open_session() if demo else SessionLocal()
     try:
         yield db
     finally:

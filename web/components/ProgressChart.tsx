@@ -103,7 +103,6 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
   const last = ev.points[ev.points.length - 1];
   const idle = daysBetween(last.date, today);
   const anyHand = ev.points.some((p) => p.hand_timed);
-  const hasModel = ev.vs_app !== null || ev.now !== null;
 
   return (
     <>
@@ -126,16 +125,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
         <h3>{eventName(ev.event)} Race Times</h3>
         <span className="muted small">Faster is higher</span>
       </div>
-      <div className="chart-legend" aria-hidden>
-        <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" className="pc-dot" /></svg>Actual Race Time</span>
-        {ev.points.length > 1 && <span><svg width="16" height="16"><circle cx="8" cy="8" r="7.5" className="pc-pr-ring" /><circle cx="8" cy="8" r="4.5" className="pc-dot pr" /></svg>PR</span>}
-        {hasModel && <>
-          <span><svg width="16" height="12"><line x1="1" y1="6" x2="15" y2="6" className="pc-tick" /></svg>App&apos;s Predicted Time</span>
-          <span><svg width="12" height="14"><rect x="2" y="1" width="8" height="12" rx="3" className="pc-range" /></svg>App&apos;s Likely Range</span>
-        </>}
-      </div>
-
-      <Chart ev={ev} idle={idle} />
+      <RaceChart ev={ev} idle={idle} />
 
       {(anyHand || (ev.now && idle > 60)) && (
         <div className="progress-notes muted small">
@@ -163,6 +153,24 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
           ))}
         </tbody>
       </table></div>
+    </>
+  );
+}
+
+/** The chart with its legend. idle: days since the last race. */
+export function RaceChart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
+  return (
+    <>
+      <div className="chart-legend" aria-hidden>
+        <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" className="pc-dot" /></svg>Actual Race Time</span>
+        {ev.points.length > 1 && <span><svg width="16" height="16"><circle cx="8" cy="8" r="7.5" className="pc-pr-ring" /><circle cx="8" cy="8" r="4.5" className="pc-dot pr" /></svg>PR</span>}
+        {(ev.vs_app !== null || ev.now !== null) && <>
+          <span><svg width="16" height="12"><line x1="1" y1="6" x2="15" y2="6" className="pc-tick" /></svg>App&apos;s Predicted Time</span>
+          <span><svg width="12" height="14"><rect x="2" y="1" width="8" height="12" rx="3" className="pc-range" /></svg>App&apos;s Likely Range</span>
+        </>}
+      </div>
+
+      <Chart ev={ev} idle={idle} />
     </>
   );
 }
@@ -291,7 +299,7 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
               </g>
             );
           })}
-          {ev.now && <text x={xs[xs.length - 1] + slotW / 2 - 2} y={m.top - 12} textAnchor="end" className="pc-label">If Raced Today</text>}
+          {ev.now && <text x={xs[xs.length - 1] + slotW / 2 - 2} y={m.top - 12} textAnchor="end" className="pc-label">{slotW + gap < 100 ? "Today" : "If Raced Today"}</text>}
 
           {/* grid (the y-axis labels sit in their own layer, so they stay put when the chart scrolls) */}
           {ticks.map((t) => <line key={t} x1={m.left} x2={plotRight} y1={y(t)} y2={y(t)} className="pc-grid" />)}

@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { DemoButton } from "@/components/Demo";
 import { api, Me } from "@/lib/api";
 import { syncAccountTheme, ThemePicker } from "@/components/Theme";
 
@@ -9,6 +11,7 @@ export default function LoginPage() {
   const [form, setForm] = useState({ email: "", password: "", name: "", team_name: "", invite_code: "" });
   const [inviteRequired, setInviteRequired] = useState(false);
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("signup")) setMode("signup");  // from the front page
     api<{ invite_required: boolean }>("/auth/signup-info").then((r) => setInviteRequired(r.invite_required)).catch(() => {});
   }, []);
   const [error, setError] = useState("");
@@ -38,10 +41,10 @@ export default function LoginPage() {
   return (
     <div className="auth">
       <div className="theme-auth"><ThemePicker /></div>
-      <div className="auth-brand">
+      <Link href="/welcome" className="auth-brand">
         <span className="brand-mark" aria-hidden>RP</span>
         <span>Race Predictor</span>
-      </div>
+      </Link>
       <div className="center-card panel">
       <h1>{mode === "login" ? "Coach Log In" : "Set Up Your Team"}</h1>
       <p className="muted small">
@@ -49,6 +52,9 @@ export default function LoginPage() {
           ? "Predictions and improvement opportunities for your athletes."
           : "Creates your team with you as head coach. You can add assistant coaches after."}
       </p>
+      {mode === "signup" && inviteRequired && (
+        <p className="small" style={{ margin: "10px 0 0" }}>Sign-up is by invite for now, so you&apos;ll need an invite code.</p>
+      )}
       <form onSubmit={submit} className="stack" style={{ gap: 14, marginTop: 18 }}>
         {mode === "signup" && (
           <>
@@ -82,6 +88,7 @@ export default function LoginPage() {
         )}
       </p>
       </div>
+      <div className="auth-demo small"><span className="muted">Just looking?</span> <DemoButton className="link">Try the Demo Team</DemoButton></div>
     </div>
   );
 }

@@ -421,6 +421,43 @@ on wide screens and phones, and it can be changed later without
 uploading again. Any coach
 on the team can edit the page; renaming the team stays head coach only.
 
+## Front page and demo team
+
+Someone who isn't logged in sees the front page at `/`; a logged-in coach gets
+their team page there. The front page is always reachable at `/welcome`.
+Setting up a team still needs the invite code (`SIGNUP_CODE`).
+
+"Try the Demo Team" opens the whole app on Demo High School: 40 made-up
+athletes with three seasons of made-up results. Every prediction, range, PR and
+gap on it is computed by the same code and models as a real team. How it stays
+separate (`server/coach_api/demo.py`):
+
+- The demo lives in its own temporary SQLite file, built once per server
+  process and opened read-only. It is never written to the real database, so
+  it can't reach model training or the pooled export.
+- A `coach_demo` cookie picks that file. A valid coach login always wins, and
+  logging in clears the cookie.
+- Anything that would save is refused with a 403, and the page says to set up
+  a team.
+- The demo's "today" is fixed at April 22 of the latest outdoor season, so it
+  is always mid-season with a meet coming up.
+
+The races are the athlete's made-up ability plus random variation, set so the
+demo's Track Record looks like the real one (about a 2% miss). Those demo
+figures are not evidence of accuracy; the page says so and links to the real
+ones.
+
+The front page's figures live in `web/lib/front-numbers.ts` and come from
+`reports/public_numbers.md`. After the models or their data change, rerun:
+
+```
+python -m racepred.validation.public_numbers --hs data/hs_athletic.db --nrcd data/results.db --out reports/public_numbers.md
+cd server && PYTHONPATH=..:. python -m coach_api.demo > ../web/lib/front-sample.json
+```
+
+Then copy the new figures into `front-numbers.ts` by hand. The second command
+refreshes the made-up athletes pictured on the front page.
+
 ## Look: fonts and colors
 
 * **Fonts** (`web/app/layout.tsx`): Barlow Condensed for headings, team names and big numbers (`--display`), Geist for

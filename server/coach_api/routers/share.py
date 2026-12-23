@@ -23,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import report as R
-from ..db import get_db
+from ..db import get_app_db, get_db
 from ..models import Athlete, Coach, ShareLink, utcnow
 from ..security import Ctx, current
 from ..services import get_athlete
@@ -155,7 +155,7 @@ def turn_off_all(ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
 # ---- anyone with the link -------------------------------------------------------
 
 @router.get("/share/{token}")
-def open_share(token: str, response: Response, db: Session = Depends(get_db)):
+def open_share(token: str, response: Response, db: Session = Depends(get_app_db)):
     # Tell search engines to stay away, and send no referrer if the page links out.
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     response.headers["Referrer-Policy"] = "no-referrer"

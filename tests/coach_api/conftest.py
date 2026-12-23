@@ -25,21 +25,15 @@ def engine():
 
 
 @pytest.fixture()
-def client(engine, monkeypatch):
+def client(engine):
     Session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
-    def _get_db():
-        s = Session()
-        try:
-            yield s
-        finally:
-            s.close()
-
-    app.dependency_overrides[dbmod.get_db] = _get_db
-    monkeypatch.setattr("coach_api.main.init_db", lambda: None)
-    with TestClient(app) as c:
-        yield c
-    app.dependency_overrides.clear()
+    # Its own MonkeyPatch, so a test calling monkeypatch.undo() keeps the test database.
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(dbmod, "SessionLocal", Session)
+        mp.setattr("coach_api.main.init_db", lambda: None)
+        with TestClient(app) as c:
+            yield c
 
 
 def signup(c, email="head@example.com", team="Test HS"):
