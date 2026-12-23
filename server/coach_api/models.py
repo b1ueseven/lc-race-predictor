@@ -172,7 +172,7 @@ class Athlete(Base):
     last_name: Mapped[str] = mapped_column(String(100), default="")
     sex: Mapped[str] = mapped_column(String(1))  # "M" (boys) or "F" (girls): the models are fitted by sex
     grad_year: Mapped[int | None] = mapped_column(Integer)
-    event_group: Mapped[str | None] = mapped_column(String(50))
+    event_group: Mapped[str | None] = mapped_column(String(50))  # the coach's pick; None: automatic (groups.py)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     notes: Mapped[str | None] = mapped_column(Text)
     external_ids: Mapped[dict] = mapped_column(JSON, default=dict)
@@ -181,6 +181,13 @@ class Athlete(Base):
     @property
     def name(self) -> str:
         return f"{self.first_name} {self.last_name}".strip()
+
+
+class AthleteSecondGroup(Base):
+    """A second event group a coach added (groups.py). Its own table, so start-up table creation adds it."""
+    __tablename__ = "athlete_second_groups"
+    athlete_id: Mapped[int] = mapped_column(ForeignKey("athletes.id", ondelete="CASCADE"), primary_key=True)
+    event_group: Mapped[str] = mapped_column(String(50))
 
 
 class Mark(Base):

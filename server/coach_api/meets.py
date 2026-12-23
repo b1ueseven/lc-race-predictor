@@ -35,6 +35,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import coach_inputs as C
+from . import groups
 from . import predictions as P
 from .events import EVENTS, event_name
 from .models import Athlete, CoachPick, Meet, MeetEntry, MeetRelay, MeetRules
@@ -63,6 +64,7 @@ class Planner:
         self.as_of = as_of(meet, self.today)
         self.athletes = {a.id: a for a in athletes}
         self.inputs = team_inputs(db, list(self.athletes))
+        self.groups = groups.for_athletes(db, athletes)
         self._preds: dict[int, dict[str, dict]] = {}
 
     def predictions(self, athlete_id: int) -> dict[str, dict]:
@@ -124,7 +126,7 @@ class Planner:
         a = self.athletes[athlete_id]
         p = self.predictions(athlete_id).get(event)
         row = {"athlete_id": a.id, "name": a.name, "sex": a.sex, "grad_year": a.grad_year,
-               "event_group": a.event_group, "predicted": None, "range_low": None, "range_high": None,
+               "event_group": self.groups[a.id].label, "predicted": None, "range_low": None, "range_high": None,
                "prediction_type": None, "has_own_mark": None,
                "season_best": self.season_best(a.id, event), "year_best": self.year_best(a.id, event)}
         if p:

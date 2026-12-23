@@ -13,6 +13,7 @@ from racepred.models.baseline_400 import InputError
 
 from .. import athlete_import as AI
 from .. import coach_inputs as C
+from .. import groups
 from .. import predictions as P
 from .. import progress as PG
 from .. import prs as PR
@@ -29,6 +30,11 @@ from ..services import engine_inputs, get_athlete, live_summaries, predict_athle
 
 router = APIRouter(tags=["athletes"])
 
+
+def _out(a: Athlete, g: groups.Group) -> dict:
+    return {**AthleteOut.model_validate(a).model_dump(), "event_group": g.primary, "event_group_2": g.second,
+            "event_group_picked": g.picked, "event_group_auto": g.auto}
+
 WORKOUT_TYPES = [
     "Special endurance", "Speed endurance", "Acceleration / speed", "Tempo", "Distance intervals",
     "Flying 30 test", "150 time trial", "300 time trial", "Other time trial", "Relay split (practice)",
@@ -41,7 +47,7 @@ def meta():
     return {
         "events": [{"code": c, "name": n, "group": g} for c, (n, _d, g) in EVENTS.items()],
         "venues": VENUES, "kinds": KINDS, "relay_legs": RELAY_LEGS, "xc_events": XC_EVENTS,
-        "workout_types": WORKOUT_TYPES, "prediction_types": P.PREDICTION_TYPES,
+        "workout_types": WORKOUT_TYPES, "event_groups": groups.GROUPS, "prediction_types": P.PREDICTION_TYPES,
         "predicted_events": P.PREDICTED_EVENTS, "model_version": P.MODEL_VERSION,
     }
 
@@ -82,16 +88,19 @@ def list_athletes(include_inactive: bool = False, season_id: int | None = None, 
     rows = db.scalars(select(Mark).where(Mark.season_id == season.id, Mark.kind == "race")).all()
     for m in rows:
         by_athlete.setdefault(m.athlete_id, []).append(m)
-    return [{**AthleteOut.model_validate(a).model_dump(), "summary": snaps.get(a.id),
+    found = groups.for_athletes(db, athletes)
+    return [{**_out(a, found[a.id]), "summary": snaps.get(a.id),
              "season_bests": P.season_bests(by_athlete.get(a.id, []))} for a in athletes]
 
 
 @router.post("/athletes", response_model=AthleteOut)
 def create_athlete(body: AthleteIn, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
-    a = Athlete(team_id=ctx.team_id, **body.model_dump())
+    a = Athlete(team_id=ctx.team_id, **body.model_dump(exclude={"event_group_2"}))
     db.add(a)
+    db.flush()
+    groups.set_second(db, a.id, body.event_group_2)
     db.commit()
-    return a
+    return _out(a, groups.for_athlete(db, a))
 
 
 @router.get("/athletes/{athlete_id}")
@@ -107,7 +116,7 @@ def get_profile(athlete_id: int, ctx: Ctx = Depends(current), db: Session = Depe
     # Every season the team has (so a newly added one can be picked), with this athlete's race count.
     seasons = db.scalars(select(Season).where(Season.team_id == ctx.team_id).order_by(Season.start_date.desc())).all()
     return {
-        "athlete": AthleteOut.model_validate(a).model_dump(),
+        "athlete": _out(a, groups.for_athlete(db, a)),
         "seasons": [{**_season(s), "races": counts.get(s.id, 0)} for s in seasons],
         "current_season_id": current.id,
         "new_prs": new_prs,
@@ -119,12 +128,14 @@ def update_athlete(athlete_id: int, body: AthletePatch, ctx: Ctx = Depends(curre
                    db: Session = Depends(get_db)):
     a = get_athlete(db, ctx.team_id, athlete_id)
     changes = body.model_dump(exclude_unset=True)
+    if "event_group_2" in changes:
+        groups.set_second(db, a.id, changes.pop("event_group_2"))
     for k, v in changes.items():
         setattr(a, k, v)
     if "sex" in changes:
         refresh(db, a, "athlete:sex")
     db.commit()
-    return a
+    return _out(a, groups.for_athlete(db, a))
 
 
 @router.delete("/athletes/{athlete_id}")
@@ -146,7 +157,7 @@ def export_athlete(athlete_id: int, ctx: Ctx = Depends(current), db: Session = D
     snaps = db.scalars(select(PredictionSnapshot).where(PredictionSnapshot.athlete_id == a.id)).all()
     picks = db.scalars(select(CoachPick).where(CoachPick.athlete_id == a.id).order_by(CoachPick.race_date)).all()
     return {
-        "athlete": AthleteOut.model_validate(a).model_dump(),
+        "athlete": _out(a, groups.for_athlete(db, a)),
         "marks": [MarkOut.model_validate(m).model_dump(mode="json") for m in marks],
         "workouts": [WorkoutOut.model_validate(w).model_dump(mode="json") for w in workouts],
         "mileage": [MileageOut.model_validate(m).model_dump(mode="json") for m in miles],

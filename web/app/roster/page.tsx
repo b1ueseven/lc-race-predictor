@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { EVENT_GROUPS, GroupFields, groupLabel } from "@/components/EventGroups";
 import { HowItWorks } from "@/components/HowItWorks";
 import Shell from "@/components/Shell";
 import { SeasonBar } from "@/components/Seasons";
@@ -37,7 +38,7 @@ function sortValue(r: Row, key: SortKey, event: string): string | number | null 
     case "name": return lastName(r);
     case "sex": return sexLabel(r.sex);
     case "grad": return r.grad_year;
-    case "group": return r.event_group?.toLowerCase() ?? null;
+    case "group": return groupLabel(r).toLowerCase() || null;
     case "behind": return flagged(r);
     case "predicted": return predictedIn(r, event);
     case "best": return r.season_bests[event] ?? null;
@@ -67,9 +68,11 @@ function Roster() {
   const [filtering, setFiltering] = useState(false); // phones only: the filters are always out on a computer
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
-  const [form, setForm] = useState({ first_name: "", last_name: "", sex: "M", grad_year: "", event_group: "" });
+  const [form, setForm] = useState({ first_name: "", last_name: "", sex: "M", grad_year: "", event_group: "", event_group_2: "" });
 
   useEffect(() => { api<TeamSeasons>("/seasons").then(setSeasons).catch((e) => setError(e.message)); }, []);
+  // The home page's group summary opens the roster on one group.
+  useEffect(() => { setGroup(new URLSearchParams(window.location.search).get("group") ?? ""); }, []);
   const seasonId = seasons?.current_season_id;
   useEffect(() => {
     if (!seasonId) return;
@@ -78,7 +81,10 @@ function Roster() {
   const seasonLabel = seasons?.seasons.find((s) => s.id === seasonId)?.label ?? "";
 
   const groups = useMemo(
-    () => Array.from(new Set((rows ?? []).map((r) => r.event_group).filter(Boolean))) as string[],
+    () => {
+      const used = new Set((rows ?? []).flatMap((r) => [r.event_group, r.event_group_2]).filter(Boolean)) as Set<string>;
+      return [...EVENT_GROUPS.filter((g) => used.has(g)), ...Array.from(used).filter((g) => !EVENT_GROUPS.includes(g)).sort()];
+    },
     [rows],
   );
   // Events someone on the roster has raced (this season, or in the past year), in the order of the event list.
@@ -92,7 +98,7 @@ function Roster() {
       (!event || predictedIn(r, event) !== null || r.season_bests[event] !== undefined) &&
       (!q || r.name.toLowerCase().includes(q.toLowerCase())) &&
       (!sex || r.sex === sex) &&
-      (!group || r.event_group === group),
+      (!group || r.event_group === group || r.event_group_2 === group),
   ), sort, event);
 
   // Picking an event ranks the roster by it; going back to all events returns to names.
@@ -115,7 +121,8 @@ function Roster() {
     try {
       const a = await api<Athlete>("/athletes", {
         method: "POST",
-        json: { ...form, grad_year: form.grad_year ? Number(form.grad_year) : null, event_group: form.event_group || null },
+        json: { ...form, grad_year: form.grad_year ? Number(form.grad_year) : null, event_group: form.event_group || null,
+          event_group_2: form.event_group_2 || null },
       });
       router.push(`/athletes/${a.id}`);
     } catch (err) {
@@ -164,7 +171,8 @@ function Roster() {
             </select>
           </label>
           <label>Grad Year<input inputMode="numeric" value={form.grad_year} onChange={(e) => setForm({ ...form, grad_year: e.target.value })} /></label>
-          <label>Event Group<input value={form.event_group} onChange={(e) => setForm({ ...form, event_group: e.target.value })} placeholder="Sprints, 400, Distance…" /></label>
+          <GroupFields group={form.event_group} second={form.event_group_2}
+            onChange={(event_group, event_group_2) => setForm({ ...form, event_group, event_group_2 })} />
           <button>Save</button>
         </form>
       )}
@@ -243,7 +251,7 @@ function Roster() {
                   <td><Link href={`/athletes/${r.id}`}>{r.name}</Link>{!r.active && <span className="badge grey" style={{ marginLeft: 6 }}>Inactive</span>}</td>
                   <td className="muted">{sexLabel(r.sex)}</td>
                   <td className="col-grad">{r.grad_year ?? ""}</td>
-                  <td className="col-group">{r.event_group ?? ""}</td>
+                  <td className="col-group">{groupLabel(r)}</td>
                   <td>{flagged(r) ? <span className="badge">{flagged(r)}</span> : <span className="muted small">{r.summary?.limiter ?? "—"}</span>}</td>
                   {event ? (
                     <>

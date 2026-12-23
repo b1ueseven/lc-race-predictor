@@ -65,7 +65,12 @@ export type Athlete = {
   name: string;
   sex: "M" | "F";
   grad_year: number | null;
+  /** The coach's pick, else the group their races put them in (server/coach_api/groups.py). */
   event_group: string | null;
+  event_group_2: string | null;
+  event_group_picked: boolean;
+  /** What their races say, whether or not a coach picked. */
+  event_group_auto: string | null;
   active: boolean;
   notes: string | null;
 };
@@ -241,22 +246,30 @@ export type TeamProfile = {
   has_banner: boolean; has_logo: boolean; banner_position: number; banner_x?: number; banner_zoom?: number; version: number;
 };
 
-type Who = { athlete_id: number; name: string; sex: "M" | "F"; event_group: string | null };
+type Who = { athlete_id: number; name: string; sex: "M" | "F" };
+/** Event groups on the home lists, so they can be narrowed to one group. */
+type Grouped = { groups: string[] };
 
-export type TrendRow = Who & {
+export type GroupSummary = {
+  name: string; athletes: number; improving: number; flat: number; recent_prs: number;
+  /** Athletes with enough events to compare, and where most of them are furthest behind. */
+  compared: number; gap: { labels: string[]; athletes: number } | null;
+};
+
+export type TrendRow = Who & Grouped & {
   event: string; event_name: string; season_best: number; season_best_date: string; baseline: number;
   baseline_label: string; change: number; pct: number; races: number; races_since_best: number;
   last_race: string; recent: number[]; note?: string;
 };
 
-export type PrRow = Who & {
+export type PrRow = Who & Grouped & {
   event: string; event_name: string; predicted: number; range_low: number; range_high: number;
   pr: number; pr_date: string; gap: number; pct: number;
   /** Whether the predicted edge stands clear of the model's usual miss. */
   chance: "likely" | "possible" | null;
 };
 
-export type NewPr = Who & { event: string; event_name: string; mark: number; wind: number | null; date: string; meet: string | null; improvement: number };
+export type NewPr = Who & Grouped & { event: string; event_name: string; mark: number; wind: number | null; date: string; meet: string | null; improvement: number };
 
 export type Standard = { id: number; name: string; event: string; sex: "M" | "F" | null; mark: number };
 
@@ -276,6 +289,9 @@ export type TeamHome = {
   flat: TrendRow[];
   closest_pr: PrRow[];
   recent_prs: NewPr[];
+  groups: GroupSummary[];
+  /** Active athletes in none of the groups (no races and no pick yet, or something like Throws). */
+  ungrouped: number;
   standards: StandardView[];
   definitions: { improving_pct: number; flat_races: number; pr_window_pct: number; standard_window_pct: number; recent_pr_days: number };
 };

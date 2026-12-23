@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 
 from racepred.models.baseline_400 import InputError
 
+from . import groups
 from . import predictions as P
 from .coach_inputs import today_local
 from .events import EVENTS, event_name
@@ -168,7 +169,7 @@ def build(db: Session, a: Athlete, options: dict | None = None, note: str | None
                        .order_by(Mark.date)).all()
     return {
         "athlete": {"name": display_name(a, opts["name"]), "sex": "Girls" if a.sex == "F" else "Boys",
-                    "grad_year": a.grad_year, "event_group": a.event_group},
+                    "grad_year": a.grad_year, "event_group": groups.for_athlete(db, a).label},
         "team": team.name if team else "",
         "as_of": as_of.isoformat(),
         "options": opts,

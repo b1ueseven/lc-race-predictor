@@ -6,7 +6,7 @@ import { HowItWorks } from "@/components/HowItWorks";
 import CalendarNotice from "@/components/CalendarNotice";
 import Shell from "@/components/Shell";
 import { TeamHero } from "@/components/TeamHero";
-import { api, Meta, Standard, StandardView, TeamHome, TrendRow } from "@/lib/api";
+import { api, GroupSummary, Meta, Standard, StandardView, TeamHome, TrendRow } from "@/lib/api";
 import { fmtTime, longDate, parseTime, sexLabel, shortDate, windClass } from "@/lib/format";
 
 const pct = (p: number) => `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p).toFixed(1)}%`;
@@ -15,6 +15,7 @@ const secs = (s: number) => `${s > 0 ? "+" : "−"}${fmtTime(Math.abs(s))}`;
 function Home() {
   const [data, setData] = useState<TeamHome | null>(null);
   const [error, setError] = useState("");
+  const [group, setGroup] = useState(""); // the lists below narrow to this event group
   const load = () => api<TeamHome>("/team/home").then(setData).catch((e) => setError(e.message));
   useEffect(() => { load(); }, []);
 
@@ -22,6 +23,10 @@ function Home() {
   if (!data) return <div className="muted">Loading…</div>;
   const d = data.definitions;
   const empty = data.stats.athletes === 0;
+  const inGroup = (r: { groups: string[] }) => !group || r.groups.includes(group);
+  const improving = data.improving.filter(inGroup), flat = data.flat.filter(inGroup);
+  const closest = data.closest_pr.filter(inGroup), newPrs = data.recent_prs.filter(inGroup);
+  const who = group ? `Nobody in ${group}` : "Nobody";
 
   return (
     <div className="stack">
@@ -49,22 +54,23 @@ function Home() {
         </div>
       ) : (
         <>
-          <div className="home-grid">
-            <Card title="Improving" tone="good" count={data.stats.improving}
+          {data.groups.length > 0 && <Groups groups={data.groups} ungrouped={data.ungrouped} picked={group} onPick={setGroup} />}
+          <div className="home-grid" key={group}>
+            <Card title="Improving" tone="good" count={improving.length}
               hint={`Season best at least ${d.improving_pct}% faster than before the season, in their main event.`}
-              empty="Nobody is ahead of their pre-season best yet.">
-              {data.improving.map((r) => <TrendItem key={r.athlete_id} r={r} tone="good" />)}
+              empty={`${who} is ahead of their pre-season best yet.`}>
+              {improving.map((r) => <TrendItem key={r.athlete_id} r={r} tone="good" />)}
             </Card>
-            <Card title="Flat" tone="warn" count={data.stats.flat}
+            <Card title="Flat" tone="warn" count={flat.length}
               hint={`${d.flat_races}+ races in their main event, and less than ${d.improving_pct}% faster than before the season.`}
-              empty="Nobody looks flat right now.">
-              {data.flat.map((r) => <TrendItem key={r.athlete_id} r={r} tone="warn" />)}
+              empty={`${who} looks flat right now.`}>
+              {flat.map((r) => <TrendItem key={r.athlete_id} r={r} tone="warn" />)}
             </Card>
-            <Card title="Closest to a PR" count={data.closest_pr.length}
+            <Card title="Closest to a PR" count={closest.length}
               hint={`Most Likely time within ${d.pr_window_pct}% of their all-time best.`}
               how="PR Likely means the Most Likely time beats the PR by more than the app's usual miss. PR Possible means it beats the PR by less than that. Otherwise the gap to the PR is shown."
-              empty="Nobody's predicted time is near their PR yet.">
-              {data.closest_pr.map((r) => (
+              empty={`${who} has a predicted time near their PR yet.`}>
+              {closest.map((r) => (
                 <li key={r.athlete_id}>
                   <Link href={`/athletes/${r.athlete_id}`} className="home-item">
                     <div className="home-item-main">
@@ -78,10 +84,10 @@ function Home() {
                 </li>
               ))}
             </Card>
-            <Card title="New PRs" count={data.stats.recent_prs}
+            <Card title="New PRs" count={newPrs.length}
               hint={`Races that beat the athlete's earlier best, in the last ${d.recent_pr_days} days of team racing.`}
-              empty="No new PRs in the last month of racing.">
-              {data.recent_prs.map((r, i) => (
+              empty={`No new PRs${group ? ` in ${group}` : ""} in the last month of racing.`}>
+              {newPrs.map((r, i) => (
                 <li key={`${r.athlete_id}-${r.event}-${i}`}>
                   <Link href={`/athletes/${r.athlete_id}`} className="home-item">
                     <div className="home-item-main">
@@ -106,6 +112,64 @@ function Home() {
         </>
       )}
     </div>
+  );
+}
+
+/** How each event group is doing as a whole. Picking one narrows the lists below to it. */
+function Groups({ groups, ungrouped, picked, onPick }: {
+  groups: GroupSummary[]; ungrouped: number; picked: string; onPick: (group: string) => void;
+}) {
+  return (
+    <section className="panel">
+      <div className="row between">
+        <div>
+          <h2 style={{ margin: 0 }}>Event Groups</h2>
+          <div className="muted small">Pick a group to see only its athletes in the lists below.</div>
+        </div>
+        {picked && (
+          <div className="row">
+            <Link href={`/roster?group=${encodeURIComponent(picked)}`}><button className="secondary">{picked} Roster</button></Link>
+            <button type="button" className="secondary" onClick={() => onPick("")}>Show All</button>
+          </div>
+        )}
+      </div>
+      <div className="group-grid">
+        {groups.map((g) => (
+          <button type="button" key={g.name} className="group-tile" aria-pressed={picked === g.name}
+            onClick={() => onPick(picked === g.name ? "" : g.name)}>
+            <span className="row between" style={{ flexWrap: "nowrap" }}>
+              <b>{g.name}</b>
+              <span className="muted small nowrap">{g.athletes} {g.athletes === 1 ? "Athlete" : "Athletes"}</span>
+            </span>
+            <span className="group-stats">
+              <span><b className="good-text">{g.improving}</b> Improving</span>
+              <span><b className="warn-text">{g.flat}</b> Flat</span>
+              <span><b>{g.recent_prs}</b> New {g.recent_prs === 1 ? "PR" : "PRs"}</span>
+            </span>
+            <span className="group-gap">
+              <span className="muted small">Most Often Furthest Behind</span>
+              {g.gap ? (
+                <span className="small"><b>{g.gap.labels.join(", ")}</b> <span className="muted">
+                  {g.gap.athletes}{g.gap.labels.length > 1 ? " each" : ""} of {g.compared}</span></span>
+              ) : <span className="small muted">{g.compared ? "No shared area" : "Not enough events yet"}</span>}
+            </span>
+          </button>
+        ))}
+      </div>
+      {ungrouped > 0 && (
+        <p className="muted small" style={{ margin: "10px 0 0" }}>
+          {ungrouped} {ungrouped === 1 ? "athlete isn't" : "athletes aren't"} in one of these groups yet. Log a race, or pick a group under Edit Athlete.
+        </p>
+      )}
+      <HowItWorks>
+        Athletes are grouped by the races they ran most in their last year of racing, unless a coach picked a group under
+        Edit Athlete. The 1600 counts as Mid Distance for athletes who race the 800 more, and as Distance for those who
+        race the 3200 more. Anyone with two groups counts in both. Most Often Furthest Behind is the area at least three
+        athletes in the group are furthest behind in, next to their own other events, out of those
+        with enough events to compare. It compares today&apos;s marks and
+        doesn&apos;t forecast improvement.
+      </HowItWorks>
+    </section>
   );
 }
 
