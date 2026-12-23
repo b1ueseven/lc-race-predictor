@@ -32,7 +32,8 @@ Definitions (shown to coaches on the page, keep them in step):
 * **Event groups** (groups.py): the counts above for each group, and the area
   most of its athletes are furthest behind in (the athlete page's
   "Furthest Behind Other Events"). It compares today's marks; it
-  doesn't forecast improvement.
+  doesn't forecast improvement. Athletes with fewer than GROUP_MIN_RACES
+  races in their last year of racing are left out of these counts only.
 """
 
 from __future__ import annotations
@@ -57,6 +58,7 @@ PR_WINDOW_PCT = 1.5   # predicted within this % of the PR
 STANDARD_WINDOW_PCT = 4.0
 RECENT_PR_DAYS = NEW_PR_DAYS
 SHARED_GAP_MIN = 3    # athletes furthest behind in the same area before it is shown for their group
+GROUP_MIN_RACES = 2   # races in their last year of racing before an athlete counts in a group summary
 
 
 def _key(m: Mark) -> str:
@@ -280,8 +282,10 @@ def home(db: Session, team_id: int, today: date) -> dict:
     season_marks = [m for m in marks if m.season_id == season.id]
     closest = closest_to_pr(athletes, marks, snaps)
     found = groups.for_athletes(db, list(athletes.values()), marks)
-    for row in (*improving, *flat, *closest, *prs):
-        row["groups"] = found[row["athlete_id"]].all
+    counted = {aid: g for aid, g in found.items() if g.races >= GROUP_MIN_RACES}
+    for row in (*improving, *flat, *closest, *prs):  # lists narrowed to a group match its counts
+        g = counted.get(row["athlete_id"])
+        row["groups"] = g.all if g else []
     return {
         "season": {"id": season.id, "label": label(season)},
         "season_note": note,
@@ -298,8 +302,9 @@ def home(db: Session, team_id: int, today: date) -> dict:
         "flat": flat,
         "closest_pr": closest,
         "recent_prs": prs,
-        "groups": group_summary(found, snaps, improving, flat, prs),
+        "groups": group_summary(counted, snaps, improving, flat, prs),
         "ungrouped": sum(1 for g in found.values() if not set(g.all) & set(groups.GROUPS)),
+        "few_races": sum(1 for aid, g in found.items() if aid not in counted and set(g.all) & set(groups.GROUPS)),
         "standards": standards_view(db, team_id, athletes, marks, season, snaps),
         "definitions": {"improving_pct": IMPROVING_PCT, "flat_races": FLAT_RACES, "pr_window_pct": PR_WINDOW_PCT,
                         "standard_window_pct": STANDARD_WINDOW_PCT, "recent_pr_days": RECENT_PR_DAYS},

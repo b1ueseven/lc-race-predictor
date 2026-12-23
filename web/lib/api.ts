@@ -292,6 +292,8 @@ export type TeamHome = {
   groups: GroupSummary[];
   /** Active athletes in none of the groups (no races and no pick yet, or something like Throws). */
   ungrouped: number;
+  /** Athletes in a group but left out of its counts, with fewer than two races in their last year of racing. */
+  few_races: number;
   standards: StandardView[];
   definitions: { improving_pct: number; flat_races: number; pr_window_pct: number; standard_window_pct: number; recent_pr_days: number };
 };
