@@ -28,14 +28,31 @@ function TeamPage() {
     e.preventDefault(); setError(""); setMsg("");
     try {
       await api("/auth/coaches", { method: "POST", json: f });
-      setMsg(`Added ${f.name}. Give them the temporary password directly.`);
+      setMsg(`Added ${f.name}. Give them the temporary password directly. They'll choose their own when they log in.`);
       setF({ name: "", email: "", password: "", role: "assistant" });
       load();
     } catch (err) { setError((err as Error).message); }
   }
+  const [resetting, setResetting] = useState<CoachRow | null>(null);
+  const [temp, setTemp] = useState("");
+  const [resetMsg, setResetMsg] = useState("");
+  const [resetError, setResetError] = useState("");
+  const [saving, setSaving] = useState(false);
+  function openReset(c: CoachRow) { setResetting(c); setTemp(""); setResetMsg(""); setResetError(""); }
+  async function reset(e: React.FormEvent) {
+    e.preventDefault(); setResetError("");
+    if (!resetting) return;
+    setSaving(true);
+    try {
+      await api(`/auth/coaches/${resetting.id}/password`, { method: "PUT", json: { password: temp } });
+      setResetMsg(`${resetting.name} has a new temporary password. Give it to them directly. They'll choose their own when they log in.`);
+      setResetting(null);
+    } catch (err) { setResetError((err as Error).message); } finally { setSaving(false); }
+  }
   async function remove(c: CoachRow) {
     if (!window.confirm(`Remove ${c.name} from the team?`)) return;
     await api(`/auth/coaches/${c.id}`, { method: "DELETE" });
+    if (resetting?.id === c.id) setResetting(null);
     load();
   }
 
@@ -48,10 +65,31 @@ function TeamPage() {
           <tbody>
             {coaches.map((c) => (
               <tr key={c.id}><td>{c.name}<div className="show-mobile small muted wrap">{c.email}</div></td><td className="hide-mobile">{c.email}</td><td>{c.role === "head" ? "Head Coach" : "Assistant Coach"}</td>
-                <td>{isHead && c.id !== me?.coach_id && <button className="link small" onClick={() => remove(c)}>Remove</button>}</td></tr>
+                <td><div className="coach-actions">
+                  {c.id === me?.coach_id
+                    ? <Link href="/account" className="small">Change Password</Link>
+                    : isHead && <>
+                      <button className="link small" onClick={() => openReset(c)}>Reset Password</button>
+                      <button className="link small" onClick={() => remove(c)}>Remove</button>
+                    </>}
+                </div></td></tr>
             ))}
           </tbody>
         </table></div>
+        {resetting && (
+          <form onSubmit={reset} style={{ marginTop: 16 }}>
+            <h2>Reset {resetting.name}&apos;s Password</h2>
+            <p className="small muted">This logs them out everywhere. Use at least 10 characters. They&apos;ll choose their own the next time they log in.</p>
+            <div className="form">
+              <label>Temporary Password
+                <input value={temp} onChange={(e) => setTemp(e.target.value)} minLength={10} maxLength={200} required autoFocus autoComplete="off" /></label>
+              <button disabled={saving}>Reset Password</button>
+              <button type="button" className="secondary" onClick={() => setResetting(null)}>Cancel</button>
+            </div>
+            {resetError && <p className="err">{resetError}</p>}
+          </form>
+        )}
+        {resetMsg && <p className="ok" role="status">{resetMsg}</p>}
       </div>
       {isHead && (
         <form className="panel" onSubmit={add}>

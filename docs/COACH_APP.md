@@ -92,6 +92,19 @@ always match the athlete page. The saved snapshots are history only.
 * Re-importing a roster changes only the columns in the file. Blank cells leave what's there.
 * A coach's email can belong to one team. Adding back a coach who was removed sets the new temporary password.
 
+## Accounts and passwords
+
+* **Change Password** is on the account page (`/account`), opened from the coach's name in the top bar or
+  their row on the Coaches page. It needs the current password and logs the coach out everywhere else.
+* A password typed by a head coach (Add a Coach, or **Reset Password** on the Coaches page) is temporary.
+  The API refuses everything else until the coach has chosen their own.
+* A head coach can reset any other coach on the team. There is no reset by email yet, so a team whose only
+  head coach forgets their password is locked out. Add a second head coach to avoid that.
+* Wrong passwords: 5 tries, then a wait of up to 15 minutes (`login_limit.py`). Tries are counted in the
+  database, per email. A browser that has logged in to the account before has its own count, so someone else's
+  guesses don't lock the coach out there. A reset clears the wait. The current-password box has the same limit.
+* Each login carries the account's `session_version`; a new password raises it, which ends older logins.
+
 ## Coach formulas and coach picks
 
 Decision support next to the app's model; neither ever changes the model.

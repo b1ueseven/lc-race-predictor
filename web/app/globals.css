@@ -97,6 +97,8 @@ code, kbd { font-family: var(--mono); font-size: .9em; background: var(--panel-2
 .nav .spacer { flex: 1; order: 2; }
 .nav-top > :not(.brand):not(.spacer) { order: 3; }
 .nowrap { white-space: nowrap; }
+.coach-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 16px; }
+.password-form { max-width: 380px; }
 
 /* ---------- Layout ---------- */
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }

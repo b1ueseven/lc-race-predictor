@@ -52,6 +52,15 @@ class Login(BaseModel):
     password: str
 
 
+class PasswordChange(BaseModel):
+    current_password: str = Field(max_length=200)
+    new_password: str = Field(min_length=10, max_length=200)
+
+
+class PasswordReset(BaseModel):
+    password: str = Field(min_length=10, max_length=200)
+
+
 class CoachIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     email: EmailStr
@@ -77,6 +86,8 @@ class Me(BaseModel):
     theme: "ThemeIn | None" = None
     # Version of the team's uploaded logo (GET /team/images/logo?v=...), or None for initials.
     team_logo: int | None = None
+    # A head coach set this password: the app asks for a new one before anything else.
+    temporary_password: bool = False
 
 
 class ThemeIn(BaseModel):
