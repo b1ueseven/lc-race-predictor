@@ -362,14 +362,14 @@ def sample(today: date) -> dict:
         a = by_name[SAMPLE_CHART[0]]
         marks, workouts = engine_inputs(db, a.id)
         own = db.scalars(select(Mark).where(Mark.athlete_id == a.id)).all()
-        seasons = {s.id: (label(s), s.kind) for s in db.scalars(select(Season)).all()}
+        seasons = {s.id: (label(s), s.kind, s.start_date) for s in db.scalars(select(Season)).all()}
         chart = PG.build(own, marks, workouts, a.sex, seasons, today)
         meet = db.scalar(select(Meet).where(Meet.name == NEXT_MEET))
         plan = M.Planner(db, meet, list(by_name.values()), today)
         keep = ("name", "predicted", "range_low", "range_high", "season_best")
         return {
             "chart": {"name": a.name, "event": next(e for e in chart["events"] if e["event"] == SAMPLE_CHART[1])},
-            "improving": home["improving"][1:5], "flat": home["flat"][:3],
+            "improving": home["improving"][1:5], "flat": home["flat"][:3], "declining": home["declining"][:3],
             "gap": {"name": SAMPLE_GAP, "profile": predict_athlete(db, by_name[SAMPLE_GAP], today)["profile"]},
             "entries": {"meet": meet.name, "date": meet.date, "event": SAMPLE_ENTRIES[0], "sex": SAMPLE_ENTRIES[1],
                         "rows": [{k: r[k] for k in keep} for r in M.candidates(plan, *SAMPLE_ENTRIES)[:5]]},

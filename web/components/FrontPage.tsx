@@ -6,7 +6,7 @@ import { OpportunityPanel } from "@/components/Insights";
 import { RaceChart } from "@/components/ProgressChart";
 import { Spark } from "@/components/Spark";
 import { ThemePicker } from "@/components/Theme";
-import { Profile, ProgressEvent, TrendRow } from "@/lib/api";
+import { Profile, ProgressEvent, TrendName, TrendRow } from "@/lib/api";
 import { eventName, fmtTime } from "@/lib/format";
 import { DATA, VERSUS } from "@/lib/front-numbers";
 import sample from "@/lib/front-sample.json";
@@ -34,9 +34,9 @@ function Lanes() {
   );
 }
 
-function Trend({ rows, title, tone }: { rows: TrendRow[]; title: string; tone: "good" | "warn" }) {
+function Trend({ rows, title, trend }: { rows: TrendRow[]; title: string; trend: TrendName }) {
   return (
-    <div className={`panel home-card ${tone}`}>
+    <div className={`panel home-card trend-card ${trend}`}>
       <h3 style={{ margin: "0 0 4px" }}>{title}</h3>
       <ul className="home-list">
         {rows.map((r) => (
@@ -45,8 +45,8 @@ function Trend({ rows, title, tone }: { rows: TrendRow[]; title: string; tone: "
               <b>{r.name}</b>
               <span className="muted small">{r.event_name} · SB {fmtTime(r.season_best)}</span>
             </div>
-            <Spark values={r.recent} tone={tone} label={`${r.event_name} races: ${r.recent.map(fmtTime).join(", ")}`} />
-            <span className={`delta ${tone === "good" ? "good" : ""}`}>{r.pct > 0 ? "+" : "−"}{Math.abs(r.pct).toFixed(1)}%</span>
+            <Spark values={r.recent} trend={trend} label={`${r.event_name} races: ${r.recent.map(fmtTime).join(", ")}`} />
+            <span className={`delta ${trend}`}>{r.pct > 0 ? "+" : r.pct < 0 ? "−" : ""}{Math.abs(r.pct).toFixed(1)}%</span>
           </li>
         ))}
       </ul>
@@ -91,17 +91,18 @@ export default function FrontPage() {
           </p>
         </section>
 
-        <section className="front-split">
+        <section className="front-split wide">
           <div className="front-words">
-            <h2>See Who&apos;s Improving and Who&apos;s Flat</h2>
+            <h2>See Who&apos;s Improving and Who Isn&apos;t</h2>
             <p>
-              Log a meet and the team page sorts itself: who is ahead of last season, who has stalled, who is close to a PR and
+              Log a meet and the team page sorts itself: who is ahead of last season, who has stalled or slipped, who is close to a PR and
               how each event group is doing.
             </p>
           </div>
           <div className="front-trends">
-            <Trend title="Improving" tone="good" rows={sample.improving as unknown as TrendRow[]} />
-            <Trend title="Flat" tone="warn" rows={sample.flat as unknown as TrendRow[]} />
+            <Trend title="Improving" trend="improving" rows={sample.improving as unknown as TrendRow[]} />
+            <Trend title="Flat" trend="flat" rows={sample.flat as unknown as TrendRow[]} />
+            <Trend title="Declining" trend="declining" rows={sample.declining as unknown as TrendRow[]} />
           </div>
         </section>
 

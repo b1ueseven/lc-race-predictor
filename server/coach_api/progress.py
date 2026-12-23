@@ -3,7 +3,8 @@
 For each event the athlete has raced, the chart gets:
 
 * every race (on a fully automatic timing basis, so hand times sit where the model reads them),
-* each season's best, which the chart joins into the season-by-season line,
+* each season's best, and whether that season was improving, flat or declining (trends.py),
+  which colors its line,
 * the model's range over time: at each race day, what the app would have said going into that
   day (today's models replayed on the marks logged before it, as in "Prediction vs result"),
   plus today's Current Fitness range at the right-hand end.
@@ -16,6 +17,7 @@ from __future__ import annotations
 from datetime import date
 
 from . import predictions as P
+from .trends import season_trend
 
 
 def _key(m) -> str:
@@ -34,9 +36,9 @@ def _vs_app(points: list[dict]) -> dict | None:
 
 
 def build(rows: list, marks: list[P.MarkIn], workouts: list[P.WorkoutIn], sex: str,
-          seasons_info: dict[int, tuple[str, str]], today: date) -> dict:
+          seasons_info: dict[int, tuple[str, str, date]], today: date) -> dict:
     """rows: the athlete's Mark rows (for meet names and ids). marks/workouts: engine inputs.
-    seasons_info: season id -> (display label, kind: "xc", "indoor" or "outdoor")."""
+    seasons_info: season id -> (display label, kind: "xc", "indoor" or "outdoor", first day)."""
     races = sorted((r for r in rows if r.kind == "race"), key=lambda r: (r.date, r.id))
     by_event: dict[str, list] = {}
     for r in races:
@@ -74,10 +76,13 @@ def build(rows: list, marks: list[P.MarkIn], workouts: list[P.WorkoutIn], sex: s
         seasons = []
         prev: dict[str, float] = {}
         for sb in sorted(best_by_season.values(), key=lambda p: p["date"]):
-            lab, kind = seasons_info.get(sb["season_id"], ("", "outdoor"))
+            lab, kind, start = seasons_info[sb["season_id"]]
+            trend = season_trend([r for r in evr if r.season_id == sb["season_id"]], evr, start)
             seasons.append({"season_id": sb["season_id"], "label": lab, "kind": kind,
                             "best": sb["time"], "best_date": sb["date"], "best_id": sb["id"],
-                            "change": None if kind not in prev else round(sb["time"] - prev[kind], 2)})
+                            "change": None if kind not in prev else round(sb["time"] - prev[kind], 2),
+                            "trend": trend and trend["trend"], "trend_pct": trend and trend["pct"],
+                            "trend_from": trend and trend["baseline_label"]})
             prev[kind] = sb["time"]
         # Actual vs the app: what the app predicted going into each race, and how the race compared.
         if key in P.PREDICTED_EVENTS:

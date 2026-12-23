@@ -230,7 +230,7 @@ def get_progress(athlete_id: int, ctx: Ctx = Depends(current), db: Session = Dep
     rows = db.scalars(select(Mark).where(Mark.athlete_id == a.id)).all()
     seasons = db.scalars(select(Season).where(Season.team_id == ctx.team_id)).all()
     marks, workouts = engine_inputs(db, a.id)
-    return PG.build(rows, marks, workouts, a.sex, {s.id: (label(s), s.kind) for s in seasons}, C.today_local())
+    return PG.build(rows, marks, workouts, a.sex, {s.id: (label(s), s.kind, s.start_date) for s in seasons}, C.today_local())
 
 
 @router.get("/athletes/{athlete_id}/history")

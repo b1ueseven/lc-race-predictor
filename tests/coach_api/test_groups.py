@@ -111,8 +111,8 @@ def test_shared_gap_needs_three_athletes():
     found = {i: G.Group("Sprints") for i in range(5)}
     snaps = {0: {"limiter": "Speed Endurance"}, 1: {"limiter": "Speed Endurance"}, 2: {"limiter": "Balanced"},
              3: {"limiter": None}}
-    [g] = group_summary(found, snaps, [], [], [])
+    [g] = group_summary(found, snaps, {}, [])
     assert (g["compared"], g["gap"]) == (3, None)
     snaps[4] = {"limiter": "Speed Endurance"}
-    [g] = group_summary(found, snaps, [], [], [])
+    [g] = group_summary(found, snaps, {}, [])
     assert (g["compared"], g["gap"]) == (4, {"labels": ["Speed Endurance"], "athletes": 3})

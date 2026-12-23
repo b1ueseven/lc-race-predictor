@@ -62,3 +62,16 @@ def test_progress_actual_vs_app(coach):
     assert vs["faster"] == sum(p["diff"] < 0 for p in rest)
     assert vs["avg_miss"] == round(sum(abs(p["diff"]) for p in rest) / len(rest), 2)
     assert e["seasons"][-1]["vs_app"]["races"] >= 1
+
+
+def test_each_season_has_the_home_page_trend(coach):
+    aid = add_athlete(coach)["id"]
+    for day, mark in [("2024-04-01", 55.0), ("2024-04-10", 54.0),                         # against its first race
+                      ("2025-04-01", 54.1), ("2025-04-10", 53.9), ("2025-04-20", 54.2),  # -0.2%
+                      ("2026-04-01", 55.0), ("2026-04-10", 54.6), ("2026-04-20", 54.9)]:  # +1.3%
+        coach.post(f"/athletes/{aid}/marks", json={"date": day, "event": "400m", "mark": mark})
+    coach.post(f"/athletes/{aid}/marks", json={"date": "2026-04-01", "event": "200m", "mark": 24.0})
+    events = {e["event"]: e for e in coach.get(f"/athletes/{aid}/progress").json()["events"]}
+    assert [(s["trend"], s["trend_pct"]) for s in events["400m"]["seasons"]] == [
+        ("improving", -1.8), ("flat", -0.2), ("declining", 1.3)]
+    assert events["200m"]["seasons"][0]["trend"] is None  # one race: nothing to compare yet

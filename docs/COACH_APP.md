@@ -168,7 +168,8 @@ each slot:
   (short line): today's models replayed on the marks logged before that race
   day, the same replay as "Prediction vs result",
 * the actual time (dot), joined to the prediction by a thin line, and to the
-  season's other races by the athlete's line,
+  season's other races by the athlete's line, colored by that season's trend
+  (see "Team home page"),
 * a last "Now" slot with today's Current Fitness and range.
 
 Relay splits are left out; hand times are plotted with the FAT adjustment.
@@ -385,8 +386,14 @@ latest season with races, when the current one has none yet):
   0.5% faster than their best before the season (or than their first race,
   with no earlier mark). With no new season best in the last 3 races, the row
   says so.
-* **Flat**: 3+ races in the main event and less than 0.5% faster on that same
-  measure. The percentage shown decides both lists.
+* **Declining**: 3+ races in the main event and at least 0.5% slower on that
+  same measure. When the latest race was the season best, the row says so.
+* **Flat**: 3+ races and in between. The percentage shown decides all three
+  lists, by one rule (`trends.py`).
+* **Line colors**: green improving, yellow flat, red declining, grey when it is
+  too early to call. They follow the label, not the slope of the last few
+  races, and never the theme color. The Progress chart uses the same rule for
+  each event and season.
 * **Closest to a PR**: Most Likely time (today's prediction) within
   1.5% of the all-time best, events raced in the past year. **PR Likely** =
   predicted under the PR by more than the model's usual miss (half the distance
@@ -396,9 +403,9 @@ latest season with races, when the current one has none yet):
   of team racing. One rule decides PRs everywhere (`prs.py`): faster than every
   race in the event on an earlier day, with hand times adjusted to FAT.
   Wind-aided times still count; a time with a tailwind over +2.0 shows in red.
-* **Event Groups**: athletes, Improving, Flat and New PRs for each group, and the area most of its athletes are furthest
+* **Event Groups**: athletes, Improving, Flat, Declining and New PRs for each group, and the area most of its athletes are furthest
   behind in (at least three of them, from "Furthest Behind Other Events" on the athlete page). Picking a group narrows the
-  four lists to it. An athlete with two groups counts in both.
+  lists to it. An athlete with two groups counts in both.
   Athletes with fewer than two races in their last year of racing are left out of the counts (and of a list narrowed to a
   group), but stay on the roster and in the full lists.
 * **Qualifying Marks**: the team's own standards (`team_standards`); met =

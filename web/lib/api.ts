@@ -256,8 +256,11 @@ type Who = { athlete_id: number; name: string; sex: "M" | "F" };
 /** Event groups on the home lists, so they can be narrowed to one group. */
 type Grouped = { groups: string[] };
 
+/** Which way a season is going (server/coach_api/trends.py). Every trend label and line color comes from it. */
+export type TrendName = "improving" | "flat" | "declining";
+
 export type GroupSummary = {
-  name: string; athletes: number; improving: number; flat: number; recent_prs: number;
+  name: string; athletes: number; improving: number; flat: number; declining: number; recent_prs: number;
   /** Athletes with enough events to compare, and where most of them are furthest behind. */
   compared: number; gap: { labels: string[]; athletes: number } | null;
 };
@@ -290,9 +293,10 @@ export type TeamHome = {
   season: { id: number; label: string };
   season_note: string | null;
   next_meet: { id: number; name: string; date: string; days: number; venue: "outdoor" | "indoor"; championship: boolean; entries: number; relays: number } | null;
-  stats: { athletes: number; races: number; racing: number; improving: number; flat: number; recent_prs: number };
+  stats: { athletes: number; races: number; racing: number; improving: number; flat: number; declining: number; recent_prs: number };
   improving: TrendRow[];
   flat: TrendRow[];
+  declining: TrendRow[];
   closest_pr: PrRow[];
   recent_prs: NewPr[];
   groups: GroupSummary[];
@@ -316,6 +320,8 @@ export type ProgressPoint = {
 export type VsApp = { races: number; faster: number; in_range: number; avg_miss: number; avg_diff: number };
 export type ProgressSeason = {
   season_id: number; label: string; kind: "xc" | "indoor" | "outdoor"; best: number; best_date: string; best_id: number; change: number | null;
+  /** This season's trend in the event; null when there are too few races to call it. */
+  trend: TrendName | null; trend_pct: number | null; trend_from: string | null;
   vs_app: VsApp | null;
 };
 export type ProgressEvent = {

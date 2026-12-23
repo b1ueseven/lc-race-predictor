@@ -1,4 +1,4 @@
-"""Team home page: improving / flat / closest to a PR / standards, and banner and logo images."""
+"""Team home page: improving / flat / declining / closest to a PR / standards, and banner and logo images."""
 
 import struct
 import zlib
@@ -80,11 +80,16 @@ def test_same_change_always_gets_the_same_label(home_coach):
     athlete("Edge", 55.0, 55.3, 55.1, 54.75)         # -0.45%: shows as -0.5%, so it counts
     athlete("Level", 55.0, 55.3, 55.1, 54.8)         # -0.4%
     athlete("Slower", 55.0, 56.0, 55.8, 55.9)
+    athlete("Behind", 55.0, 55.6, 55.2, 55.4)        # +0.4%
+    athlete("Back", 55.0, 56.0, 55.6, 55.25)         # +0.45%: shows as +0.5%, best in the latest race
     athlete("New", 55.0, 55.4, 55.3)                 # only two races: too early to call
     h = c.get("/team/home").json()
     assert [(r["name"].split()[0], r["pct"]) for r in h["improving"]] == [("Early", -1.1), ("Fresh", -0.8), ("Edge", -0.5)]
     assert h["improving"][0]["note"] == "No new best in last 3 races" and "note" not in h["improving"][1]
-    assert [r["name"].split()[0] for r in h["flat"]] == ["Slower", "Level"]
+    assert [r["name"].split()[0] for r in h["flat"]] == ["Behind", "Level"]
+    assert [(r["name"].split()[0], r["pct"]) for r in h["declining"]] == [("Slower", 1.4), ("Back", 0.5)]
+    assert h["declining"][1]["note"] == "Season best in latest race" and "note" not in h["declining"][0]
+    assert h["stats"]["declining"] == 2
 
 
 def test_pr_label_needs_more_than_the_usual_miss():
