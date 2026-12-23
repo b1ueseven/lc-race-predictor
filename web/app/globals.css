@@ -695,6 +695,8 @@ th[aria-sort] button.sort { color: var(--text); }
 /* ---------- Track Record ---------- */
 .track-filters { display: flex; gap: 10px; flex-wrap: wrap; }
 .nav-links a { white-space: nowrap; }
+.nav .coach-name { white-space: nowrap; }
+@media (max-width: 1200px) { .nav .coach-name { display: none; } }
 .grid2.even { align-items: stretch; }
 .grid2.even { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1000px) { .grid2.even { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
