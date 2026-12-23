@@ -5,7 +5,7 @@
  * pick any color and the soft tints, focus rings and links follow.
  */
 :root {
-  --accent: #6366f1;
+  --accent: #1d3b6f;
   --accent-ink: #ffffff;              /* text on a solid accent fill */
   --font: var(--font-sans, ui-sans-serif), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --display: var(--font-display, "Arial Narrow"), var(--font);
@@ -224,7 +224,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 16px 0; }
   display: flex; flex-direction: column; gap: 14px; animation: pop .14s ease-out; }
 @keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
 .theme-pop .title { font-size: 12.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 8px; }
-.swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.swatches { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
 .swatch { width: 100%; aspect-ratio: 1; padding: 0; border-radius: 50%; border: none; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1);
   transition: transform .12s; }
 .swatch:hover:not(:disabled) { filter: none; transform: scale(1.1); }
@@ -412,7 +412,7 @@ input[type="range"] { padding: 0; border: none; box-shadow: none; accent-color: 
 /* ---------- Shareable athlete report (components/AthleteReport.tsx) ----------
  * Always a white sheet, whatever the app theme, so it reads like a document
  * and prints the same. Sized for one US Letter page. */
-.report { --accent: var(--accent-picked, #6366f1);  /* never the visit's random color: families keep these */
+.report { --accent: var(--accent-picked, #1d3b6f);  /* never the visit's random color: families keep these */
   --r-text: #18181b; --r-muted: #71717a; --r-line: #e4e4e7; --r-soft: #f4f4f5;
   --r-accent: color-mix(in oklab, var(--accent) 82%, #18181b);
   background: #fff; color: var(--r-text); color-scheme: light; border-radius: var(--radius);

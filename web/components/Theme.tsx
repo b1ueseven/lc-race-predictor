@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import { DEFAULT_THEME, KEY, LAST_KEY, PRESETS, RANDOM_ACCENTS, VISIT_KEY, inkFor, type Mode, type Theme } from "@/lib/theme";
+import { DEFAULT_ACCENT, DEFAULT_THEME, KEY, LAST_KEY, PRESETS, RANDOM_ACCENTS, VISIT_KEY, inkFor, shownAccent, type Mode, type Theme } from "@/lib/theme";
 
 /*
  * Per-coach look: an accent color and light / dark / system mode. Saved to the
@@ -77,7 +77,7 @@ function apply(t: Theme) {
   const r = document.documentElement;
   const dark = t.mode === "dark" || (t.mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   r.dataset.theme = dark ? "dark" : "light";
-  const accent = t.accent ?? visitColor();
+  const accent = shownAccent(t.accent ?? visitColor(), dark);
   r.style.setProperty("--accent", accent);
   r.style.setProperty("--accent-ink", inkFor(accent));
   if (t.accent) r.style.setProperty("--accent-picked", t.accent);
@@ -150,7 +150,7 @@ export function ThemePicker({ compact = false }: { compact?: boolean }) {
                   style={{ background: p.hex }} onClick={() => update({ accent: p.hex })} />
               ))}
               <label className={`swatch custom${isCustom ? " on" : ""}`} title="Pick any color">
-                <input type="color" value={theme.accent ?? "#6366f1"} aria-label="Custom color"
+                <input type="color" value={theme.accent ?? DEFAULT_ACCENT} aria-label="Custom color"
                   onChange={(e) => update({ accent: e.target.value })} />
               </label>
             </div>
