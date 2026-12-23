@@ -435,8 +435,8 @@ their team page there. The front page is always reachable at `/welcome`.
 Setting up a team still needs the invite code (`SIGNUP_CODE`).
 
 "Try the Demo Team" opens the whole app on Demo High School: 40 made-up
-athletes with three seasons of made-up results. Every prediction, range, PR and
-gap on it is computed by the same code and models as a real team. How it stays
+athletes with three seasons of made-up results, plus this spring's workouts for
+the sprinters, 400 and 800 runners. Every prediction, range, PR and gap on it is computed by the same code and models as a real team. How it stays
 separate (`server/coach_api/demo.py`):
 
 - The demo lives in its own temporary SQLite file, built once per server
@@ -467,6 +467,8 @@ refreshes the made-up athletes pictured on the front page.
 
 ## Look: fonts and colors
 
+* **Name**: Gressen, drawn as shapes in `web/components/Brand.tsx` (`APP_NAME` for text). The top bar shows it left of the
+  team's name, and only the G on narrower screens. The tab icon is `web/app/icon.svg`.
 * **Fonts** (`web/app/layout.tsx`): Barlow Condensed for headings, team names and big numbers (`--display`), Geist for
   everything else. Barlow Condensed is narrow, so its sizes are about a fifth larger than Geist's would be.
 * **Color**: each coach picks theirs in Theme and it is saved to their account. Until then every visit gets a random

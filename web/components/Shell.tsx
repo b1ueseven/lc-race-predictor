@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
+import { LetterMark, Wordmark } from "@/components/Brand";
 import { DemoBar } from "@/components/Demo";
 import { api, Me } from "@/lib/api";
 import { syncAccountTheme, ThemePicker } from "@/components/Theme";
@@ -67,6 +68,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       <nav className="nav">
         <div className="nav-top">
           <Link href="/" className="brand">
+            <span className="app-name"><Wordmark /><LetterMark /></span>
             {me.team_logo
               // eslint-disable-next-line @next/next/no-img-element
               ? <img className="brand-mark brand-logo" src={imageUrl("logo", me.team_logo)} alt="" />

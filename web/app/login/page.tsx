@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Wordmark } from "@/components/Brand";
 import { DemoButton } from "@/components/Demo";
 import { api, Me } from "@/lib/api";
 import { syncAccountTheme, ThemePicker } from "@/components/Theme";
@@ -42,8 +43,7 @@ export default function LoginPage() {
     <div className="auth">
       <div className="theme-auth"><ThemePicker /></div>
       <Link href="/welcome" className="auth-brand">
-        <span className="brand-mark" aria-hidden>RP</span>
-        <span>Race Predictor</span>
+        <Wordmark />
       </Link>
       <div className="center-card panel">
       <h1>{mode === "login" ? "Coach Log In" : "Set Up Your Team"}</h1>

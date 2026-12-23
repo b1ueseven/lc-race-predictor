@@ -10,7 +10,7 @@ from coach_api import coach_inputs as C
 from coach_api import db as dbmod
 from coach_api import demo as D
 from coach_api.main import app
-from coach_api.models import Athlete, Mark, Meet, PredictionSnapshot, Team
+from coach_api.models import Athlete, Mark, Meet, PredictionSnapshot, Team, Workout
 from coach_api.training import mark_rows
 
 from .conftest import signup
@@ -145,3 +145,15 @@ def test_demo_accuracy_is_like_the_real_thing(visitor):
     """Races as tidy as the recipe behind them would make the app look better than it is (reports/public_numbers.md)."""
     got = visitor.get("/track-record").json()["overall"]
     assert 1.8 <= got["avg_miss_pct"] <= 2.4 and 78 <= got["in_range_pct"] <= 86
+
+
+def test_demo_workouts_count_in_sprint_predictions(visitor):
+    """The front page says sprint workouts count, so a visitor should find them doing it."""
+    with D._make(D.demo_today())() as db:
+        logged = db.scalars(select(Workout)).all()
+        assert logged and max(w.date for w in logged) < D.demo_today()
+        by_name = {a.name: a.id for a in db.scalars(select(Athlete)).all()}
+    sprinter = visitor.get(f"/athletes/{by_name['Tobin Ashgrove']}/predictions").json()["predictions"]
+    used = {p["event"]: " ".join(p["inputs_used"]) for p in sprinter}
+    assert "Flying 30" in used["100m"] and "Flying 30" in used["200m"]
+    assert "special endurance" in used["400m"]

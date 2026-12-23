@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { APP_NAME, Wordmark } from "@/components/Brand";
 import { DemoButton } from "@/components/Demo";
 import { OpportunityPanel } from "@/components/Insights";
 import { RaceChart } from "@/components/ProgressChart";
@@ -60,7 +61,7 @@ export default function FrontPage() {
       <div className="front-field">
         <Lanes />
         <header className="front-top">
-          <span className="front-brand">Race Predictor</span>
+          <Wordmark className="front-brand" />
           <span className="front-top-actions">
             <ThemePicker compact />
             <Link href="/login" className="front-login">Log In</Link>
@@ -69,8 +70,8 @@ export default function FrontPage() {
         <div className="front-hero">
           <h1>What Are Your Athletes Capable of Becoming?</h1>
           <p>
-            Race Predictor turns your team&apos;s race results into predicted times from the 100m to the 1600m, and shows where
-            each athlete and the whole team can improve.
+            {APP_NAME} turns your team&apos;s race results and sprint workout data into predicted times from the 100m to the
+            1600m, and shows where each athlete and the whole team can improve.
           </p>
           <div className="front-cta">
             <DemoButton className="front-go">Try the Demo Team</DemoButton>
@@ -219,6 +220,7 @@ export default function FrontPage() {
         <a href="https://zenodo.org/records/17917357">National Running Club Database</a> (Karr, Darden and Pell, 2026),{" "}
         <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
       </footer>
+      <div className="front-sign"><div><Wordmark decorative /></div></div>
     </div>
   );
 }

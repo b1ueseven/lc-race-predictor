@@ -35,6 +35,9 @@ from fastapi import Request
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from racepred.models.baseline_400 import SPECIAL_ENDURANCE
+from racepred.models.model_100 import FLY30_MULT, FLY30_OFFSET
+
 SESSION_COOKIE = "coach_session"  # the coach login (security.py)
 DEMO_COOKIE = "coach_demo"
 ID_BASE = 900_000_000
@@ -149,6 +152,12 @@ INDOOR_MEETS = [(1, 10, "Winter Opener"), (1, 24, "Indoor Invite"), (2, 14, "Ind
 XC_MEETS = [(9, 5, "Early Bird 5K"), (9, 19, "League XC 1"), (10, 3, "Runners Invite"), (10, 17, "League XC Finals"),
             (10, 31, "District XC")]
 NEXT_MEET = "Twilight Invite"
+# Tuesday practices from the second week of March, taking turns: (type, distance, reps, rest in minutes, start).
+PRACTICES = {
+    "sprint": [("Flying 30 test", 30, 3, 5, "Flying"), ("Special endurance", 150, 3, 8, "Standing")],
+    "long": [("Special endurance", 300, 2, 12, "Standing"), ("Special endurance", 150, 3, 8, "Standing")],
+    "middle": [("Goal-pace reps (300/400/600)", 400, 5, 3, "Standing"), ("Repeat 800s", 800, 3, 5, "Standing")],
+}
 STANDARDS = [("District Qualifier", "400m", "M", 51.80), ("District Qualifier", "1600m", "F", 321.0),
              ("State Qualifier", "100m", "F", 12.45), ("State Qualifier", "800m", "M", 118.0)]
 
@@ -163,13 +172,29 @@ def _shape(d: date, end: date) -> float:
     return -.008 + .030 * min(1.0, max(0.0, (end - d).days / 75))
 
 
+def _rep_time(sex: str, r: Runner, dist: int) -> float:
+    """A good hand-timed rep for this runner, in seconds: the time the sprint models expect beside their races.
+
+    30s and 150-300s run the models' own conversions backwards (model_100, baseline_400), so a demo workout
+    agrees with the races on average and moves a prediction only by how that day went.
+    """
+    _, _, runner, base, _, off = r
+    race = lambda ev: base * RATIOS[sex][runner][ev] * (1 + off.get(ev, 0))  # noqa: E731
+    if dist == 30:
+        return (race("100m") - FLY30_OFFSET) / FLY30_MULT
+    if dist in SPECIAL_ENDURANCE:
+        mult, offset, *_ = SPECIAL_ENDURANCE[dist]
+        return (race("400m") - offset) / mult
+    return race("800m") * dist / 800 * (1.02 if dist == 400 else 1.10)  # race pace or a little slower
+
+
 def build(db: Session, today: date) -> None:
     """Write the whole demo team as of `today` into an empty database."""
     from . import meets as M
     from . import predictions as P
     from .models import (
         Athlete, Coach, CoachFormula, CoachPick, Mark, Meet, MeetEntry, MeetRelay, Membership,
-        PredictionSnapshot, Team, TeamProfile, TeamStandard,
+        PredictionSnapshot, Team, TeamProfile, TeamStandard, Workout,
     )
     from .seasons import school_year, season_for
     from .services import _slim
@@ -268,6 +293,26 @@ def build(db: Session, today: date) -> None:
                     race(a, r, "400m", d, "outdoor", name, out_end, "relay_split")
     db.add_all([m for a, _ in athletes for m in rows[a.id]])
 
+    # This spring's workouts. Their own random numbers, so the races above don't depend on them.
+    practice = random.Random(1610)
+    logged: dict[int, list[Workout]] = {a.id: [] for a, _ in athletes}
+    tuesday = date(year, 3, 9) + timedelta(days=(1 - date(year, 3, 9).weekday()) % 7)
+    for week, d in enumerate(tuesday + timedelta(weeks=n) for n in range(7)):
+        if d >= today:
+            break
+        for a, r in athletes:
+            if r[2] not in PRACTICES or practice.random() < .12:
+                continue
+            kind, dist, reps, rest, start = PRACTICES[r[2]][week % 2]
+            best = _rep_time(a.sex, r, dist) * (1 + _shape(d, date(year, 5, 23))) * (1 + practice.gauss(0, .008))
+            places = 2 if dist < 400 else 1
+            times = [round(best * (1 + abs(practice.gauss(0, .012)) * (n > 0)), places) for n in range(reps)]
+            logged[a.id].append(Workout(
+                athlete_id=a.id, season_id=season_for(db, team.id, d, "outdoor").id, date=d, workout_type=kind,
+                distance_m=dist, rep_times=times, rest_min=rest, timing="Hand", start=start, source="manual",
+                entered_by=coach.id, created_at=at(d)))
+    db.add_all([w for a, _ in athletes for w in logged[a.id]])
+
     # The next meet: everyone in their main event, plus relays.
     nxt = planned[NEXT_MEET]
     for a, r in athletes:
@@ -283,12 +328,13 @@ def build(db: Session, today: date) -> None:
     for a, r in athletes:
         marks = [P.MarkIn(m.date, m.event, m.mark, m.kind, m.venue, m.hand_timed, m.wind, m.season_id)
                  for m in rows[a.id]]
+        workouts = [P.WorkoutIn(w.date, w.workout_type, w.distance_m, w.rep_times) for w in logged[a.id]]
         said: dict = {}
         for d in past:
             before = [m for m in marks if m.date <= d]
             if not any(m.date == d for m in before):
                 continue
-            said = _slim(P.predict_all(before, [], a.sex, d))
+            said = _slim(P.predict_all(before, [w for w in workouts if w.date <= d], a.sex, d))
             db.add(PredictionSnapshot(athlete_id=a.id, season_id=season_for(db, team.id, d).id, as_of=d,
                                       created_at=at(d, 21), trigger="race", model_version=P.MODEL_VERSION, payload=said))
         # A few of the coach's own predictions, for the last meet and the next one.
