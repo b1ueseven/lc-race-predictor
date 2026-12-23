@@ -67,7 +67,7 @@ export default function FrontPage() {
           </span>
         </header>
         <div className="front-hero">
-          <h1>Know What Your Athletes Can Run Next</h1>
+          <h1>What Are Your Athletes Capable of Becoming?</h1>
           <p>
             Race Predictor turns your team&apos;s race results into predicted times from the 100m to the 1600m, and shows where
             each athlete and the whole team can improve.
