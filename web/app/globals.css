@@ -625,6 +625,7 @@ th[aria-sort] button.sort { color: var(--text); }
 /* ---------- Meet results and relays ---------- */
 .meet-stats { grid-template-columns: repeat(4, 1fr); }
 .result-entry { display: flex; gap: 6px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.result-entry .wind-box { width: 72px; }
 .relay-time { font-size: 19px; letter-spacing: -.02em; flex: none; margin-left: auto; }
 .relay-time + .chevron { margin-left: 0; }
 @media (min-width: 701px) { .collapse-head.show-mobile { display: none; } }

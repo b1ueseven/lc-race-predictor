@@ -8,7 +8,7 @@ import Shell from "@/components/Shell";
 import { PrBadge, PrCount, prGain } from "@/components/Pr";
 import { MeetFields, MeetForm } from "@/components/MeetFields";
 import { api, Candidate, MeetEntryRow, MeetPlan, Meta, RelayTeam } from "@/lib/api";
-import { eventName, fmtTime, parseTime, sexLabel, usDate, windClass } from "@/lib/format";
+import { eventName, fmtTime, parseTime, sexLabel, usDate, WIND_EVENTS, windClass } from "@/lib/format";
 
 const RELAYS = ["4x100", "4x200", "4x400", "4x800"];
 const diff = (e: number) => `${e > 0 ? "+" : ""}${e.toFixed(2)}`;
@@ -201,6 +201,8 @@ function PickCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onSav
 function ResultCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onSaved: () => void }) {
   const [text, setText] = useState("");
   const [hand, setHand] = useState(false);
+  const [wind, setWind] = useState(""); // optional, outdoor sprints only
+  const showWind = plan.venue === "outdoor" && WIND_EVENTS.includes(r.event);
   const [busy, setBusy] = useState(false);
   const [savedId, setSavedId] = useState<number | null>(null); // just entered here, so it can be undone here
   const [error, setError] = useState("");
@@ -209,11 +211,13 @@ function ResultCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onS
     if (busy) return;
     const mark = parseTime(text);
     if (mark === null) { setError("Enter a time, e.g. 52.31"); return; }
+    const w = showWind && wind.trim() !== "" ? Number(wind) : null;
+    if (w !== null && !(Math.abs(w) <= 20)) { setError("Enter wind like +1.2 or -0.5"); return; }
     setBusy(true); setError("");
     try {
       const saved = await api<{ mark: { id: number } }>(`/athletes/${r.athlete_id}/marks`, { method: "POST",
-        json: { date: plan.date, event: r.event, mark, kind: "race", venue: plan.venue, hand_timed: hand, meet: plan.name } });
-      setSavedId(saved.mark.id); setText(""); setHand(false);
+        json: { date: plan.date, event: r.event, mark, kind: "race", venue: plan.venue, hand_timed: hand, wind: w, meet: plan.name } });
+      setSavedId(saved.mark.id); setText(""); setHand(false); setWind("");
       onSaved();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
@@ -240,6 +244,8 @@ function ResultCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onS
              aria-label={`Result for ${r.name}`} onKeyDown={(e) => e.key === "Enter" && save()} />
       {text.trim() !== "" && (
         <>
+          {showWind && <input value={wind} onChange={(e) => setWind(e.target.value)} placeholder="Wind" className="pick-time wind-box"
+                              aria-label={`Wind for ${r.name}, optional`} onKeyDown={(e) => e.key === "Enter" && save()} />}
           <label className="check small"><input type="checkbox" checked={hand} onChange={(e) => setHand(e.target.checked)} />Hand</label>
           <button type="button" className="secondary" style={{ padding: "5px 10px" }} disabled={busy} onClick={save}>Save</button>
         </>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { PrBadge, prGain } from "@/components/Pr";
 import { api, Mark, Meta, Predictions } from "@/lib/api";
-import { eventName, fmtTime, parseTime, today, venueForDate, windClass } from "@/lib/format";
+import { eventName, fmtTime, parseTime, today, venueForDate, WIND_EVENTS, windClass } from "@/lib/format";
 
 type Done = (p: Predictions) => void;
 
@@ -23,7 +23,7 @@ export function RaceForm({ athleteId, meta, onSaved }: { athleteId: number; meta
     : isRelay
       ? meta.events.filter((e) => meta.relay_legs.includes(e.code))
       : meta.events;
-  const showWind = !isXc && ["55m", "60m", "100m", "200m", "100mH", "110mH"].includes(f.event);
+  const showWind = !isXc && WIND_EVENTS.includes(f.event);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

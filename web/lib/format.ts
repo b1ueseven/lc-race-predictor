@@ -74,3 +74,6 @@ export function venueForDate(iso: string): "xc" | "indoor" | "outdoor" {
 
 /** Class for a race time: red when the tailwind was over the legal +2.0 m/s. */
 export const windClass = (wind: number | null | undefined) => (wind != null && wind > 2 ? "wind-aided" : undefined);
+
+/** Events short enough for wind to be recorded. */
+export const WIND_EVENTS = ["55m", "60m", "100m", "200m", "100mH", "110mH"];

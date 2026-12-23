@@ -139,7 +139,8 @@ The **Meets** page lists upcoming and past meets. On a meet:
 * **Upcoming vs past.** An upcoming meet predicts from today's marks. Once the meet day comes, predictions use only
   races logged before it. From meet day on, results lead: a summary (results in, PRs, how many beat Expected, how many
   landed in range), then each event ranked by result. A missing result can be typed right in the table; it is saved as a
-  race on the athlete's page (date, venue and name come from the meet) and can be undone there. PR means faster than
+  race on the athlete's page (date, venue and name come from the meet) and can be undone there. Outdoor sprints also get an
+  optional Wind box once a time is typed. PR means faster than
   every earlier logged race in the event, so a first race isn't one. PRs are listed by name under the summary, counted
   on each event's line and tagged in solid green in the table. Add Entries moves to the bottom after meet day.
 * **Championship meet.** Uses Championship/Tapered for 100/200/400 and Current Fitness for 800/1600.
