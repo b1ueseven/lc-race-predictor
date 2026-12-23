@@ -251,9 +251,8 @@ function TrendItem({ r, trend }: { r: TrendRow; trend: TrendName }) {
       <Link href={`/athletes/${r.athlete_id}`} className="home-item">
         <div className="home-item-main">
           <b>{r.name}</b>
-          <span className="muted small">
-            {r.event_name} · SB {fmtTime(r.season_best)} · <span className="nowrap">{r.baseline_label} {fmtTime(r.baseline)}</span>
-          </span>
+          <span className="muted small">{r.event_name} · SB {fmtTime(r.season_best)}</span>
+          <span className="muted small">{r.baseline_label} {fmtTime(r.baseline)}</span>
           {r.note && <span className="muted small">{r.note}</span>}
         </div>
         <Spark values={r.recent} trend={trend} label={`${r.event_name} Races: ${r.recent.map(fmtTime).join(", ")}`} />
