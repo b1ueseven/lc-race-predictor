@@ -6,13 +6,13 @@ from datetime import date as Date
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .. import meets as M
 from ..db import get_db
 from ..events import EVENTS
-from ..models import Athlete, Meet, MeetEntry, MeetRelay, MeetRules
+from ..models import Athlete, Meet, MeetCalendarRef, MeetEntry, MeetRelay, MeetRules
 from ..schemas import _sex
 from ..security import Ctx, current
 
@@ -146,6 +146,7 @@ def delete_meet(meet_id: int, ctx: Ctx = Depends(current), db: Session = Depends
     for model in (MeetEntry, MeetRelay):  # explicit, for databases without foreign key cascades
         for row in db.scalars(select(model).where(model.meet_id == m.id)).all():
             db.delete(row)
+    db.execute(delete(MeetCalendarRef).where(MeetCalendarRef.meet_id == m.id))
     db.delete(m)
     db.commit()
     return {"ok": True}

@@ -209,6 +209,28 @@ The **Meets** page lists upcoming and past meets. On a meet:
 Code: `server/coach_api/meets.py`, `routers/meets.py` (tables `meets`, `meet_entries`, `meet_relays`), web
 `app/meets/`.
 
+### Importing meets
+
+**Import from Athletic.net** on the Meets page takes the team calendar's Subscribe link, its downloaded .ics file, or
+a copied schedule, and shows every meet before saving. Athletic.net pages are never scraped and no login is asked for.
+
+* The link is saved for the team. It is fetched only when a coach opens the import page or presses Check for Changes,
+  never on a schedule, and only from athletic.net or calendar.google.com (`calendar_import.HOSTS`).
+* Importing again doesn't duplicate or delete meets, and never touches entries, relays, notes, track or the
+  championship tick. A new date or name on the calendar is offered as an update, unless results are logged for the meet.
+  When a meet moves, the coaches' own predictions for its entries move with it. A name or date a coach changed in the
+  app stays until the calendar's own value changes.
+* A similar name on the same day, or the same name within three weeks, is shown as a likely match to confirm.
+* Past meets, cross country and events such as practices are listed but not ticked. Indoor or outdoor and Championship
+  are guessed from the date and name.
+* Athletic.net can link a meet to last year's page until the host sets up the new one, which gives last year's date. The
+  day on the team's own calendar is used instead, with a note to check it.
+* The app holds one date per meet, so a longer meet gets its first day and "Runs through ..." in its notes.
+* A pasted date without a year goes in the current school year (from June on, fall dates mean the coming fall).
+
+Code: `server/coach_api/calendar_import.py`, `routers/calendar.py` (tables `team_calendars`, `meet_calendar_refs`), web
+`app/meets/import/`.
+
 ## Student privacy
 
 * Coaches only; athletes have no logins. Every query is filtered by team,

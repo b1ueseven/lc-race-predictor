@@ -708,3 +708,8 @@ th[aria-sort] button.sort { color: var(--text); }
   .track-filters { display: grid; grid-template-columns: 1fr 1fr; }
   .track-filters > select:first-child { grid-column: 1 / -1; }
 }
+
+/* Import Meets: one calendar event per row, its choices on the right (below on a phone). */
+.import-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 0; }
+.import-row-main { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.import-row-sub { display: block; font-weight: 400; }
