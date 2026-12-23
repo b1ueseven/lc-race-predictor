@@ -196,7 +196,7 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
 
   const narrow = box < 560;
   const height = narrow ? 260 : 300;
-  const m = { top: 30, right: 12, bottom: 30, left: narrow ? 42 : 50 };
+  const m = { top: 30, right: 12, bottom: 30, left: narrow ? 46 : 54 };
   const gap = 14; // extra room between seasons, and before Now
   const breaks = ev.points.reduce((n, p, i) => n + (i > 0 && p.season_id !== ev.points[i - 1].season_id ? 1 : 0), 0)
     + (ev.now ? 1 : 0);
@@ -282,7 +282,7 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
               <g key={`${g.id}-${k}`}>
                 <rect x={g.a - slotW / 2 + 2} y={m.top - 4} width={w} height={H + 8} rx={8} className="pc-season" />
                 <text x={g.a - slotW / 2 + 6} y={m.top - 12} className="pc-label">
-                  {w > g.label.length * 6.6 + 8 ? g.label : w > shortSeason(g.label).length * 6.6 ? shortSeason(g.label) : ""}
+                  {w > g.label.length * 7.1 + 8 ? g.label : w > shortSeason(g.label).length * 7.1 ? shortSeason(g.label) : ""}
                 </text>
               </g>
             );

@@ -170,7 +170,7 @@ function PickCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onSav
   const changed = r.pick ? parseTime(text) !== r.pick.mark : text.trim() !== "";
   return (
     <div className="row" style={{ gap: 6, justifyContent: "flex-end", flexWrap: "nowrap" }}>
-      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Time" style={{ width: 92 }}
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Time" className="pick-time"
              aria-label={`Your prediction for ${r.name}`} onKeyDown={(e) => e.key === "Enter" && save()} />
       {changed && <button className="secondary" style={{ padding: "5px 10px" }} onClick={save}>{r.pick ? "Save" : "Lock In"}</button>}
       {error && <div className="err small">{error}</div>}
@@ -224,7 +224,9 @@ function Entries({ plan, reload }: { plan: MeetPlan; reload: () => void }) {
                       {r.in_range !== null && <div className="small muted">{r.in_range ? "In Range" : "Outside Range"}</div>}
                     </td>
                   </>}
-                  <td><button className="link small" onClick={() => remove(r)}>Remove</button></td>
+                  <td><button className="link small" onClick={() => remove(r)} aria-label={`Remove ${r.name}`}>
+                    <span className="hide-mobile">Remove</span><span className="show-mobile-inline remove-x" aria-hidden>✕</span>
+                  </button></td>
                 </tr>
               ))}
             </tbody>
