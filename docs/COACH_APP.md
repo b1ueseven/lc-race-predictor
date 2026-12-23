@@ -158,7 +158,7 @@ Code: `server/coach_api/meets.py`, `routers/meets.py` (tables `meets`, `meet_ent
 * Stored per athlete: name, Boys/Girls, grad year, event group, optional
   team athlete ID and notes, and what coaches log. No birthdates, contact
   details or school IDs.
-* "Download all data" and "Delete athlete" (removes every row about them)
+* "Download All Data" and "Delete Athlete" (removes every row about them)
   on each athlete page.
 * Login is an httpOnly, SameSite cookie; API responses are `no-store`.
 
