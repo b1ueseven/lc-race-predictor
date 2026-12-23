@@ -1,27 +1,92 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { initials, useMe } from "@/components/Shell";
 import { api, TeamHome, TeamProfile } from "@/lib/api";
 import { ImageKind, imageUrl, prepareImage } from "@/lib/images";
 
 type Stats = TeamHome["stats"];
 
+export type BannerView = { x: number; y: number; zoom: number };
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const viewOf = (t: TeamProfile): BannerView => ({ x: t.banner_x ?? 50, y: t.banner_position ?? 50, zoom: t.banner_zoom ?? 1 });
+
+/** Focal point stays put at every screen width: object-position and the zoom's origin are the same point. */
+export function bannerStyle(v: BannerView): React.CSSProperties {
+  return { objectPosition: `${v.x}% ${v.y}%`, transform: `scale(${v.zoom})`, transformOrigin: `${v.x}% ${v.y}%` };
+}
+
 export function TeamHero({ team, stats, seasonLabel, onChange }: {
   team: TeamProfile; stats: Stats; seasonLabel: string; onChange: (t: TeamProfile) => void;
 }) {
   const [editing, setEditing] = useState(false);
-  const [position, setPosition] = useState(team.banner_position);
-  const pos = editing ? position : team.banner_position;
+  const [view, setView] = useState<BannerView>(viewOf(team));
+  const banner = useRef<HTMLDivElement>(null);
+  const img = useRef<HTMLImageElement>(null);
+  const drag = useRef<{ px: number; py: number; start: BannerView } | null>(null);
+  const shown = editing ? view : viewOf(team);
+  const canDrag = editing && team.has_banner;
+
+  // Saved a moment after the coach stops dragging or zooming.
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [viewSaved, setViewSaved] = useState<"" | "saving" | "saved">("");
+  function changeView(v: BannerView, save = true) {
+    setView(v);
+    if (!save) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    setViewSaved("saving");
+    saveTimer.current = setTimeout(async () => {
+      try {
+        const p = await api<Omit<TeamProfile, "name">>("/team/profile", {
+          method: "PATCH", json: { banner_x: round(v.x), banner_position: round(v.y), banner_zoom: round(v.zoom) },
+        });
+        onChange({ ...team, ...p, version: team.version });
+        setViewSaved("saved");
+      } catch { setViewSaved(""); }
+    }, 500);
+  }
+  useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current); }, []);
+
+  function onDown(e: React.PointerEvent) {
+    if (!canDrag || (e.target as HTMLElement).closest("button")) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { px: e.clientX, py: e.clientY, start: view };
+  }
+  function onMove(e: React.PointerEvent) {
+    const d = drag.current, el = banner.current, im = img.current;
+    if (!d || !el || !im || !im.naturalWidth) return;
+    // How far the photo's edge moves per 1% of focal point: (frame - zoomed photo) / 100.
+    const cw = el.clientWidth, ch = el.clientHeight;
+    const cover = Math.max(cw / im.naturalWidth, ch / im.naturalHeight);
+    const spanX = cw - im.naturalWidth * cover * d.start.zoom;
+    const spanY = ch - im.naturalHeight * cover * d.start.zoom;
+    const x = spanX < -0.5 ? clamp(d.start.x + ((e.clientX - d.px) * 100) / spanX, 0, 100) : d.start.x;
+    const y = spanY < -0.5 ? clamp(d.start.y + ((e.clientY - d.py) * 100) / spanY, 0, 100) : d.start.y;
+    changeView({ ...d.start, x, y }, false);
+  }
+  function onUp() {
+    if (!drag.current) return;
+    drag.current = null;
+    changeView(view);
+  }
+
+  function toggle() {
+    if (!editing) setView(viewOf(team));
+    setViewSaved("");
+    setEditing(!editing);
+  }
 
   return (
     <section className="hero">
-      <div className={`hero-banner${team.has_banner ? " has-photo" : ""}`}>
+      <div ref={banner} className={`hero-banner${team.has_banner ? " has-photo" : ""}${canDrag ? " adjusting" : ""}`}
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
         {team.has_banner && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={imageUrl("banner", team.version)} alt="" style={{ objectPosition: `50% ${pos}%` }} />
+          <img ref={img} src={imageUrl("banner", team.version)} alt="" draggable={false} style={bannerStyle(shown)} />
         )}
-        <button className="hero-edit secondary" onClick={() => setEditing(!editing)}>
+        {canDrag && <span className="hero-hint">Drag to Move the Photo</span>}
+        <button className="hero-edit secondary" onClick={toggle}>
           {editing ? "Done" : "Edit Team Page"}
         </button>
       </div>
@@ -47,10 +112,13 @@ export function TeamHero({ team, stats, seasonLabel, onChange }: {
         <Stat label="Flat" value={stats.flat} tone="warn" />
         <Stat label="New PRs" value={stats.recent_prs} hint="Last 30 days of racing" />
       </div>
-      {editing && <Editor team={team} position={position} setPosition={setPosition} onChange={onChange} />}
+      {editing && <Editor team={team} view={view} viewSaved={viewSaved} changeView={changeView}
+        onChange={(t) => { onChange(t); setView(viewOf(t)); }} />}
     </section>
   );
 }
+
+const round = (n: number) => Math.round(n * 100) / 100;
 
 function Stat({ label, value, hint, tone }: { label: string; value: number; hint?: string; tone?: "good" | "warn" }) {
   return (
@@ -61,8 +129,8 @@ function Stat({ label, value, hint, tone }: { label: string; value: number; hint
   );
 }
 
-function Editor({ team, position, setPosition, onChange }: {
-  team: TeamProfile; position: number; setPosition: (n: number) => void; onChange: (t: TeamProfile) => void;
+function Editor({ team, view, viewSaved, changeView, onChange }: {
+  team: TeamProfile; view: BannerView; viewSaved: string; changeView: (v: BannerView) => void; onChange: (t: TeamProfile) => void;
 }) {
   const me = useMe();
   const [f, setF] = useState({ name: team.name, tagline: team.tagline ?? "", location: team.location ?? "" });
@@ -108,7 +176,7 @@ function Editor({ team, position, setPosition, onChange }: {
     setError(""); setMsg(""); setBusy("save");
     try {
       const p = await api<Omit<TeamProfile, "name">>("/team/profile", {
-        method: "PATCH", json: { tagline: f.tagline, location: f.location, banner_position: position },
+        method: "PATCH", json: { tagline: f.tagline, location: f.location },
       });
       let name = team.name;
       if (isHead && f.name.trim() && f.name.trim() !== team.name) {
@@ -137,9 +205,23 @@ function Editor({ team, position, setPosition, onChange }: {
               onChange={(e) => upload("banner", e.target.files?.[0])} />
           </div>
           {team.has_banner && (
-            <label style={{ marginTop: 12 }}>Banner Position
-              <input type="range" min={0} max={100} value={position} onChange={(e) => setPosition(Number(e.target.value))} />
-            </label>
+            <div className="banner-zoom">
+              <label htmlFor="banner-zoom">Zoom</label>
+              <div className="row" style={{ flexWrap: "nowrap", gap: 8 }}>
+                <button type="button" className="ghost zoom-step" aria-label="Zoom out"
+                  onClick={() => changeView({ ...view, zoom: Math.max(1, round(view.zoom - 0.1)) })}>−</button>
+                <input id="banner-zoom" type="range" min={1} max={3} step={0.01} value={view.zoom}
+                  onChange={(e) => changeView({ ...view, zoom: Number(e.target.value) })} />
+                <button type="button" className="ghost zoom-step" aria-label="Zoom in"
+                  onClick={() => changeView({ ...view, zoom: Math.min(3, round(view.zoom + 0.1)) })}>+</button>
+                <span className="muted small nowrap" style={{ minWidth: 40 }}>{Math.round(view.zoom * 100)}%</span>
+              </div>
+              <div className="muted small">
+                Drag the photo in the banner to choose what shows.{" "}
+                <button type="button" className="link small" onClick={() => changeView({ x: 50, y: 50, zoom: 1 })}>Reset</button>
+                {viewSaved && <span style={{ marginLeft: 8 }}>{viewSaved === "saving" ? "Saving…" : "Saved"}</span>}
+              </div>
+            </div>
           )}
         </div>
         <div>

@@ -228,7 +228,7 @@ export type Meta = {
 
 export type TeamProfile = {
   name: string; tagline: string | null; location: string | null;
-  has_banner: boolean; has_logo: boolean; banner_position: number; version: number;
+  has_banner: boolean; has_logo: boolean; banner_position: number; banner_x?: number; banner_zoom?: number; version: number;
 };
 
 type Who = { athlete_id: number; name: string; sex: "M" | "F"; event_group: string | null };
