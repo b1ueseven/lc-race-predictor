@@ -257,7 +257,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 16px 0; }
   .nav-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .nav .brand { font-size: 19px; }
   .nav-links { order: 1; gap: 1px; overflow-x: auto; margin: 0 -4px; }
-  /* All six links share the width, so none hides off the right edge; very narrow phones can still scroll. */
+  /* The links share the width, so none hides off the right edge; very narrow phones can still scroll. */
   .nav-links a { padding: 6px 3px; white-space: nowrap; flex: 1 0 auto; text-align: center; }
   .hide-mobile { display: none !important; }
   .show-mobile { display: block; }
@@ -849,3 +849,52 @@ button.front-go { background: #fff; color: #18181b; font-size: 17px; font-weight
 a.auth-brand { color: var(--text); }
 a.auth-brand:hover { text-decoration: none; }
 .auth-demo { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+
+/* ---------- Log a Workout: sized for a thumb at the track ---------- */
+.practice { max-width: 860px; margin: 0 auto; }
+.times-panel { scroll-margin-top: 104px; }
+.practice-plan { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: end; }
+.practice-plan input, .practice-plan select { width: 100%; }
+.practice-more { margin-top: 14px; }
+.practice-more .form { margin-top: 12px; }
+.link-like { color: var(--accent-text); font-weight: 500; }
+button.chip { box-shadow: none; font-weight: 500; }
+button.chip:hover:not(:disabled) { filter: none; }
+.chip.tap { font-size: 14.5px; padding: 7px 13px; }
+.chip.on, .who-name.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.chip.on:hover:not(:disabled) { background: var(--accent); }
+.who-search { flex: 1 1 160px; }
+.who { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.who > p { grid-column: 1 / -1; margin: 0; }
+.who-name { min-height: 44px; padding: 6px 12px; text-align: left; line-height: 1.25; font-weight: 500; box-shadow: none;
+  background: var(--panel); color: var(--text); border-color: var(--line-strong); overflow-wrap: anywhere; }
+.who-name:hover:not(:disabled):not(.on) { filter: none; background: var(--hover); }
+.times-row { display: flex; align-items: center; gap: 12px; padding: 7px 0; }
+.times-row + .times-row { border-top: 1px solid var(--line); }
+.times-name { flex: 0 0 190px; font-weight: 500; overflow-wrap: anywhere; }
+.times-cells { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 0; }
+.time-cell { width: 84px; height: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+.time-cell::placeholder { opacity: .45; }
+.time-cell.bad, .paste-line select.ask { border-color: var(--bad); }
+.time-cell.bad { color: var(--bad); }
+.time-cell.odd { border-color: var(--warn); }
+.save-bar { position: sticky; bottom: 12px; z-index: 10; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 12px 14px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-lg); }
+.save-bar > button:first-child { min-height: 44px; padding: 8px 22px; }
+.saved-bar { display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; border-radius: var(--radius-sm); font-weight: 550; color: var(--good);
+  background: color-mix(in oklab, var(--good) 12%, var(--panel)); border: 1px solid color-mix(in oklab, var(--good) 35%, var(--line)); }
+.practice-past { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; padding: 11px 0; }
+.practice textarea { width: 100%; }
+.paste-line { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; align-items: center; padding: 7px 0; }
+.paste-line + .paste-line { border-top: 1px solid var(--line); }
+@media (max-width: 700px) {
+  .practice-plan { grid-template-columns: 1fr 1fr; }
+  .practice-plan .plan-field { grid-column: 1 / -1; }
+  .who { grid-template-columns: 1fr 1fr; }
+  .times-row { flex-wrap: wrap; gap: 6px 12px; }
+  .times-name { flex: 1 1 110px; }
+  .times-cells { flex: 0 1 auto; }
+  .times-cells:has(> :nth-child(2)) { flex: 1 0 100%; }
+  .time-cell { width: 78px; padding: 8px 4px; }
+  .paste-line { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
