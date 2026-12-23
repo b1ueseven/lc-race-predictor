@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { api, Meta, Predictions } from "@/lib/api";
-import { parseTime, today, venueForDate } from "@/lib/format";
+import { PrBadge, prGain } from "@/components/Pr";
+import { api, Mark, Meta, Predictions } from "@/lib/api";
+import { eventName, fmtTime, parseTime, today, venueForDate, WIND_EVENTS, windClass } from "@/lib/format";
 
 type Done = (p: Predictions) => void;
 
@@ -14,6 +15,7 @@ export function RaceForm({ athleteId, meta, onSaved }: { athleteId: number; meta
   const [venuePicked, setVenuePicked] = useState(false); // once the coach chooses Where, the date stops changing it
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [newPr, setNewPr] = useState<Mark | null>(null); // the race just saved, when it is the athlete's PR
   const isXc = f.venue === "xc";
   const isRelay = f.kind === "relay_split";
   const eventChoices = isXc
@@ -21,21 +23,22 @@ export function RaceForm({ athleteId, meta, onSaved }: { athleteId: number; meta
     : isRelay
       ? meta.events.filter((e) => meta.relay_legs.includes(e.code))
       : meta.events;
-  const showWind = !isXc && ["55m", "60m", "100m", "200m", "100mH", "110mH"].includes(f.event);
+  const showWind = !isXc && WIND_EVENTS.includes(f.event);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const mark = parseTime(f.time);
     if (mark === null) { setError("Enter a time like 52.31 or 2:05.4."); return; }
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setNewPr(null);
     try {
-      const r = await api<{ predictions: Predictions }>(`/athletes/${athleteId}/marks`, {
+      const r = await api<{ mark: Mark; predictions: Predictions }>(`/athletes/${athleteId}/marks`, {
         method: "POST",
         json: { date: f.date, event: f.event, mark, kind: f.kind, venue: f.venue, hand_timed: f.hand_timed,
           wind: showWind && f.wind !== "" ? Number(f.wind) : null, meet: f.meet || null },
       });
       onSaved(r.predictions);
       setF({ ...f, time: "", wind: "" });
+      if (r.mark.pr?.current) setNewPr(r.mark);
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
 
@@ -74,6 +77,11 @@ export function RaceForm({ athleteId, meta, onSaved }: { athleteId: number; meta
         <label className="wide">Meet<input value={f.meet} onChange={(e) => setF({ ...f, meet: e.target.value })} /></label>
         {!isXc && <label className="check"><input type="checkbox" checked={f.hand_timed} onChange={(e) => setF({ ...f, hand_timed: e.target.checked })} />Hand Timed</label>}
         <button disabled={busy}>Save Race</button>
+      </div>
+      <div role="status">
+        {newPr?.pr && (
+          <div className="pr-saved"><PrBadge /> <span>New {eventName(newPr.pr.event)} PR: <b className={windClass(newPr.wind)}>{fmtTime(newPr.mark)}</b>, {prGain(newPr.pr.improvement)} faster than before</span></div>
+        )}
       </div>
       {error && <div className="err" style={{ marginTop: 8 }}>{error}</div>}
     </form>

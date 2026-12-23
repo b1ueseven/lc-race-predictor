@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, Progress, ProgressEvent, ProgressPoint, ProgressSeason, RangePoint } from "@/lib/api";
-import { eventName, fmtTime, usDate } from "@/lib/format";
+import { eventName, fmtTime, usDate, windClass } from "@/lib/format";
 
 /*
  * Progress for one athlete and event, race by race.
@@ -108,7 +108,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
   return (
     <>
       <div className="progress-stats">
-        <Stat label={`${eventName(ev.event)} PR`} value={fmtTime(best.time)} sub={[usDate(best.date), best.meet].filter(Boolean).join(" · ")} />
+        <Stat label={`${eventName(ev.event)} PR`} value={fmtTime(best.time)} valueClass={windClass(best.wind)} sub={[usDate(best.date), best.meet].filter(Boolean).join(" · ")} />
         {main.length > 1 && (
           <Stat label={`Improvement Since ${shortSeason(main[0].label)}`} value={changeText(main[main.length - 1].best - main[0].best)}
             sub={`${KIND_WORD[kind]} season best to season best`} />
@@ -128,6 +128,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
       </div>
       <div className="chart-legend" aria-hidden>
         <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" className="pc-dot" /></svg>Actual Race Time</span>
+        {ev.points.length > 1 && <span><svg width="16" height="16"><circle cx="8" cy="8" r="7.5" className="pc-pr-ring" /><circle cx="8" cy="8" r="4.5" className="pc-dot pr" /></svg>PR</span>}
         {hasModel && <>
           <span><svg width="16" height="12"><line x1="1" y1="6" x2="15" y2="6" className="pc-tick" /></svg>App&apos;s Predicted Time</span>
           <span><svg width="12" height="14"><rect x="2" y="1" width="8" height="12" rx="3" className="pc-range" /></svg>App&apos;s Likely Range</span>
@@ -152,7 +153,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
           {[...ev.seasons].reverse().map((s) => (
             <tr key={s.season_id}>
               <td><span className="hide-mobile">{s.label}</span><span className="show-mobile-inline">{shortSeason(s.label)}</span></td>
-              <td className="num">{fmtTime(s.best)}</td>
+              <td className={`num ${windClass(ev.points.find((p) => p.id === s.best_id)?.wind) ?? ""}`}>{fmtTime(s.best)}</td>
               <td className={`num nowrap ${s.change !== null && s.change < 0 ? "good-text" : "muted"}`}>
                 {s.change === null ? "First Season" : <>{s.change < 0 ? "▲ " : s.change > 0 ? "▼ " : ""}{changeText(s.change)}</>}
               </td>
@@ -166,11 +167,11 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function Stat({ label, value, sub, valueClass = "" }: { label: string; value: string; sub?: string; valueClass?: string }) {
   return (
     <div className="stat-block">
       <div className="stat-label">{label}</div>
-      <div className="stat-value">{value}</div>
+      <div className={`stat-value ${valueClass}`}>{value}</div>
       {sub && <div className="stat-sub">{sub}</div>}
     </div>
   );
@@ -249,6 +250,9 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
   });
 
   // Date labels: every race when there is room, otherwise every k-th.
+  // The standing PR, marked in green (one race alone isn't a PR).
+  const prId = ev.points.length > 1 ? ev.points.reduce((b, p) => (p.time < b.time ? p : b), ev.points[0]).id : null;
+
   const every = Math.max(1, Math.ceil((narrow ? 40 : 46) / slotW));
 
   const hs = hover !== null ? slots[hover] : null;
@@ -321,7 +325,8 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
                   <line x1={x} x2={x} y1={y(p.predicted)} y2={y(p.time)} className="pc-gap" />
                   <line x1={x - tickW / 2} x2={x + tickW / 2} y1={y(p.predicted)} y2={y(p.predicted)} className="pc-tick" />
                 </>}
-                <circle cx={x} cy={y(p.time)} r={5} className={p.indoor ? "pc-dot indoor" : "pc-dot"} />
+                {p.id === prId && <circle cx={x} cy={y(p.time)} r={10} className="pc-pr-ring" />}
+                <circle cx={x} cy={y(p.time)} r={p.id === prId ? 6 : 5} className={`pc-dot${p.id === prId ? " pr" : ""}${p.indoor ? " indoor" : ""}`} />
               </g>
             );
           })}
@@ -346,7 +351,7 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
                 <>
                   <div className="muted">{usDate(p.date)}{p.indoor ? " · Indoor" : ""}</div>
                   {p.meet && <div className="pc-tip-meet">{p.meet}</div>}
-                  <div className="pc-tip-row"><span>Actual</span><b>{fmtTime(p.mark)}{p.hand_timed && " h"}</b></div>
+                  <div className="pc-tip-row"><span>Actual</span><b className={windClass(p.wind)}>{fmtTime(p.mark)}{p.hand_timed && " h"}</b></div>
                   {p.predicted !== undefined && p.diff !== undefined ? <>
                     <div className="pc-tip-row"><span>App Predicted</span><b>{fmtTime(p.predicted)}</b></div>
                     {p.pred_low !== undefined && p.pred_high !== undefined && (

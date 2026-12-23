@@ -113,7 +113,13 @@ export type Mark = {
   round: string | null;
   notes: string | null;
   source: string;
+  /** Set on races that were a PR when they were run (race lists and just-saved races). */
+  pr?: PrInfo | null;
 };
+
+/** A race that beat every earlier race in the event. current: it still stands. */
+export type PrInfo = { event: string; previous: number; improvement: number; current: boolean };
+export type StandingPr = PrInfo & { id: number; mark: number; hand_timed: boolean; wind: number | null; date: string; meet: string | null };
 
 export type Workout = {
   id: number;
@@ -132,6 +138,7 @@ export type TimelineRow = {
   date: string;
   event: string;
   actual: number;
+  wind: number | null;
   // App model (null when the model had no prediction for that race)
   predicted: number | null;
   range_low: number | null;
@@ -180,6 +187,7 @@ export type Pick = {
   updated_at: string | null;
   locked: boolean;
   result: number | null;
+  result_wind: number | null;
   error: number | null;
 };
 
@@ -246,7 +254,7 @@ export type PrRow = Who & {
   chance: "likely" | "possible" | null;
 };
 
-export type NewPr = Who & { event: string; event_name: string; mark: number; date: string; meet: string | null; improvement: number };
+export type NewPr = Who & { event: string; event_name: string; mark: number; wind: number | null; date: string; meet: string | null; improvement: number };
 
 export type Standard = { id: number; name: string; event: string; sex: "M" | "F" | null; mark: number };
 
@@ -273,7 +281,7 @@ export type TeamHome = {
 /** GET /athletes/{id}/progress: races per event across seasons, season bests and the app's range over time. */
 export type RangePoint = { date: string; predicted: number; low: number; high: number };
 export type ProgressPoint = {
-  id: number; date: string; time: number; mark: number; hand_timed: boolean; indoor: boolean;
+  id: number; date: string; time: number; mark: number; hand_timed: boolean; wind: number | null; indoor: boolean;
   meet: string | null; season_id: number;
   /** The app's prediction going into this race (events the app predicts, with races logged before). */
   predicted?: number; pred_low?: number; pred_high?: number; diff?: number; in_range?: boolean;
@@ -304,9 +312,11 @@ export type Candidate = {
 export type MeetEntryRow = Candidate & {
   id: number; event: string; events_at_meet: number;
   pick: { id: number; mark: number; locked: boolean } | null;
-  result: number | null; error: number | null; in_range: boolean | null;
+  result: number | null; result_wind: number | null; error: number | null; in_range: boolean | null;
   /** The result beat every earlier race in the event. */
   pr: boolean;
+  /** Seconds it took off the earlier best. */
+  pr_gain: number | null;
 };
 
 export type RelayLeg = Candidate & { leg_estimate: number | null; last_split: { mark: number; date: string } | null; events_at_meet: number };
@@ -336,7 +346,7 @@ export type Report = {
   races: number;
   first_race: string | null;
   personal_records: { event: string; label: string; mark: number; hand_timed: boolean; wind: number | null; indoor: boolean; date: string; meet: string | null }[];
-  season_bests: { season: string; kind: string; races: number; bests: { event: string; label: string; mark: number; hand_timed: boolean }[] }[];
+  season_bests: { season: string; kind: string; races: number; bests: { event: string; label: string; mark: number; hand_timed: boolean; wind: number | null }[] }[];
   projections: { event: string; label: string; prediction: number; range_low: number; range_high: number; tapered: number | null }[] | null;
   opportunity: { limiter: string; event: string | null; behind: string | null } | null;
   note: string | null;

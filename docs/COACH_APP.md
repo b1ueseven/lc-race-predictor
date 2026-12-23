@@ -139,8 +139,10 @@ The **Meets** page lists upcoming and past meets. On a meet:
 * **Upcoming vs past.** An upcoming meet predicts from today's marks. Once the meet day comes, predictions use only
   races logged before it. From meet day on, results lead: a summary (results in, PRs, how many beat Expected, how many
   landed in range), then each event ranked by result. A missing result can be typed right in the table; it is saved as a
-  race on the athlete's page (date, venue and name come from the meet) and can be undone there. PR means faster than
-  every earlier logged race in the event, so a first race isn't one. Add Entries moves to the bottom after meet day.
+  race on the athlete's page (date, venue and name come from the meet) and can be undone there. Outdoor sprints also get an
+  optional Wind box once a time is typed. PR means faster than
+  every earlier logged race in the event, so a first race isn't one. PRs are listed by name under the summary, counted
+  on each event's line and tagged in solid green in the table. Add Entries moves to the bottom after meet day.
 * **Championship meet.** Uses Championship/Tapered for 100/200/400 and Current Fitness for 800/1600.
 * **Relays.** 4x100, 4x200, 4x400 and 4x800, teams A to D. Each is one line with its names and estimated time; tap it
   to change legs. "Fill Fastest 4" puts the four fastest predicted athletes
@@ -304,7 +306,9 @@ latest season with races, when the current one has none yet):
   from the prediction to the end of its 80% range); **PR Possible** =
   predicted at or under the PR by less than that; otherwise the gap is shown.
 * **New PRs**: races beating the athlete's earlier best, in the last 30 days
-  of team racing.
+  of team racing. One rule decides PRs everywhere (`prs.py`): faster than every
+  race in the event on an earlier day, with hand times adjusted to FAT.
+  Wind-aided times still count; a time with a tailwind over +2.0 shows in red.
 * **Qualifying Marks**: the team's own standards (`team_standards`); met =
   season best at or under the mark, close = Most Likely (or SB) within 4%.
 * **Next Meet**: the soonest meet from today on, with its entry and relay counts.

@@ -39,6 +39,7 @@ from sqlalchemy.orm import Session
 
 from .events import event_name
 from .models import Athlete, Mark, Meet, MeetEntry, MeetRelay, PredictionSnapshot, Season, TeamStandard
+from .prs import NEW_PR_DAYS, pr_races
 from .seasons import current_season, label
 
 IMPROVING_PCT = 0.5   # season best at least this % faster than the baseline
@@ -46,7 +47,7 @@ FLAT_RACES = 3        # races in the event before an athlete can count as flat
 STALL_RACES = 3       # races without a new season best before an improving athlete's row says so
 PR_WINDOW_PCT = 1.5   # predicted within this % of the PR
 STANDARD_WINDOW_PCT = 4.0
-RECENT_PR_DAYS = 30
+RECENT_PR_DAYS = NEW_PR_DAYS
 
 
 def _key(m: Mark) -> str:
@@ -175,21 +176,23 @@ def closest_to_pr(athletes: dict[int, Athlete], marks: list[Mark], snaps: dict[i
 
 
 def recent_prs(athletes: dict[int, Athlete], marks: list[Mark]) -> list[dict]:
-    """Races that beat the athlete's earlier best in that event, in the 30 days up to the team's latest race."""
+    """PRs (see prs.py) set in the 30 days up to the team's latest race."""
     if not marks:
         return []
-    end = max(m.date for m in marks)
-    start = end - timedelta(days=RECENT_PR_DAYS)
-    best: dict[tuple[int, str], float] = {}
+    start = max(m.date for m in marks) - timedelta(days=RECENT_PR_DAYS)
+    by_athlete: dict[int, list[Mark]] = defaultdict(list)
+    for m in marks:
+        by_athlete[m.athlete_id].append(m)
     out = []
-    for m in sorted(marks, key=lambda m: (m.date, m.id)):
-        k = (m.athlete_id, _key(m))
-        prev = best.get(k)
-        if prev is not None and m.mark < prev and m.date >= start and m.athlete_id in athletes:
-            out.append({**_athlete(athletes[m.athlete_id]), "event": k[1], "event_name": key_name(k[1]),
-                        "mark": m.mark, "date": m.date, "meet": m.meet, "improvement": round(prev - m.mark, 2)})
-        if prev is None or m.mark < prev:
-            best[k] = m.mark
+    for aid, rows in by_athlete.items():
+        if aid not in athletes:
+            continue
+        found = pr_races(rows)
+        for m in rows:
+            if m.id in found and m.date >= start:
+                pr = found[m.id]
+                out.append({**_athlete(athletes[aid]), "event": pr["event"], "event_name": key_name(pr["event"]),
+                            "mark": m.mark, "wind": m.wind, "date": m.date, "meet": m.meet, "improvement": pr["improvement"]})
     out.sort(key=lambda r: (r["date"], r["improvement"]), reverse=True)
     return out
 

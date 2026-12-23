@@ -6,7 +6,7 @@ import { HowItWorks } from "@/components/HowItWorks";
 import Shell from "@/components/Shell";
 import { TeamHero } from "@/components/TeamHero";
 import { api, Meta, Standard, StandardView, TeamHome, TrendRow } from "@/lib/api";
-import { fmtTime, longDate, parseTime, sexLabel, shortDate } from "@/lib/format";
+import { fmtTime, longDate, parseTime, sexLabel, shortDate, windClass } from "@/lib/format";
 
 const pct = (p: number) => `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p).toFixed(1)}%`;
 const secs = (s: number) => `${s > 0 ? "+" : "−"}${fmtTime(Math.abs(s))}`;
@@ -87,7 +87,7 @@ function Home() {
                       <span className="muted small">{r.event_name} · {shortDate(r.date)}{r.meet ? ` · ${r.meet}` : ""}</span>
                     </div>
                     <div className="home-item-side">
-                      <b className="mono">{fmtTime(r.mark)}</b>
+                      <b className={`mono ${windClass(r.wind) ?? ""}`}>{fmtTime(r.mark)}</b>
                       <span className="delta good">{secs(-r.improvement)}</span>
                     </div>
                   </Link>

@@ -5,9 +5,10 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { HowItWorks } from "@/components/HowItWorks";
 import Shell from "@/components/Shell";
+import { PrBadge, PrCount, prGain } from "@/components/Pr";
 import { MeetFields, MeetForm } from "@/components/MeetFields";
 import { api, Candidate, MeetEntryRow, MeetPlan, Meta, RelayTeam } from "@/lib/api";
-import { eventName, fmtTime, parseTime, sexLabel, usDate } from "@/lib/format";
+import { eventName, fmtTime, parseTime, sexLabel, usDate, WIND_EVENTS, windClass } from "@/lib/format";
 
 const RELAYS = ["4x100", "4x200", "4x400", "4x800"];
 const diff = (e: number) => `${e > 0 ? "+" : ""}${e.toFixed(2)}`;
@@ -200,6 +201,8 @@ function PickCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onSav
 function ResultCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onSaved: () => void }) {
   const [text, setText] = useState("");
   const [hand, setHand] = useState(false);
+  const [wind, setWind] = useState(""); // optional, outdoor sprints only
+  const showWind = plan.venue === "outdoor" && WIND_EVENTS.includes(r.event);
   const [busy, setBusy] = useState(false);
   const [savedId, setSavedId] = useState<number | null>(null); // just entered here, so it can be undone here
   const [error, setError] = useState("");
@@ -208,11 +211,13 @@ function ResultCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onS
     if (busy) return;
     const mark = parseTime(text);
     if (mark === null) { setError("Enter a time, e.g. 52.31"); return; }
+    const w = showWind && wind.trim() !== "" ? Number(wind) : null;
+    if (w !== null && !(Math.abs(w) <= 20)) { setError("Enter wind like +1.2 or -0.5"); return; }
     setBusy(true); setError("");
     try {
       const saved = await api<{ mark: { id: number } }>(`/athletes/${r.athlete_id}/marks`, { method: "POST",
-        json: { date: plan.date, event: r.event, mark, kind: "race", venue: plan.venue, hand_timed: hand, meet: plan.name } });
-      setSavedId(saved.mark.id); setText(""); setHand(false);
+        json: { date: plan.date, event: r.event, mark, kind: "race", venue: plan.venue, hand_timed: hand, wind: w, meet: plan.name } });
+      setSavedId(saved.mark.id); setText(""); setHand(false); setWind("");
       onSaved();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
@@ -226,7 +231,8 @@ function ResultCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onS
   if (r.result !== null) {
     return (
       <>
-        <b>{fmtTime(r.result)}</b>{r.pr && <span className="badge pr sb">PR</span>}
+        <b className={windClass(r.result_wind)}>{fmtTime(r.result)}</b>{r.pr && <PrBadge pop={savedId !== null} />}
+        {r.pr_gain !== null && <div className="small good-text nowrap">{prGain(r.pr_gain)} faster</div>}
         {savedId !== null && <div><button type="button" className="link small" disabled={busy} onClick={undo}>Undo</button></div>}
         {error && <div className="err small">{error}</div>}
       </>
@@ -238,6 +244,8 @@ function ResultCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onS
              aria-label={`Result for ${r.name}`} onKeyDown={(e) => e.key === "Enter" && save()} />
       {text.trim() !== "" && (
         <>
+          {showWind && <input value={wind} onChange={(e) => setWind(e.target.value)} placeholder="Wind" className="pick-time wind-box"
+                              aria-label={`Wind for ${r.name}, optional`} onKeyDown={(e) => e.key === "Enter" && save()} />}
           <label className="check small"><input type="checkbox" checked={hand} onChange={(e) => setHand(e.target.checked)} />Hand</label>
           <button type="button" className="secondary" style={{ padding: "5px 10px" }} disabled={busy} onClick={save}>Save</button>
         </>
@@ -251,6 +259,7 @@ function ResultCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onS
 function MeetSummaryBar({ plan, onEnter }: { plan: MeetPlan; onEnter: () => void }) {
   const ran = plan.entries.filter((r) => r.result !== null);
   const judged = ran.filter((r) => r.error !== null);
+  const prs = ran.filter((r) => r.pr);
   const missing = plan.entries.length - ran.length;
   if (!plan.entries.length) return null;
   return (
@@ -263,7 +272,7 @@ function MeetSummaryBar({ plan, onEnter }: { plan: MeetPlan; onEnter: () => void
         </div>
         <div className="stat-block">
           <div className="stat-label">PRs</div>
-          <div className="stat-value">{ran.filter((r) => r.pr).length}</div>
+          <div className={`stat-value${prs.length ? " good" : ""}`}>{prs.length}</div>
           <div className="stat-sub">Beat every earlier race</div>
         </div>
         <div className="stat-block">
@@ -277,6 +286,35 @@ function MeetSummaryBar({ plan, onEnter }: { plan: MeetPlan; onEnter: () => void
           <div className="stat-sub">Inside the likely range</div>
         </div>
       </div>
+      <MeetPrs rows={prs} />
+    </div>
+  );
+}
+
+const PRS_SHOWN = 6;
+
+/** Everyone who set a PR at the meet, biggest improvement for the distance first. */
+function MeetPrs({ rows }: { rows: MeetEntryRow[] }) {
+  const [all, setAll] = useState(false);
+  if (!rows.length) return null;
+  const size = (r: MeetEntryRow) => (r.pr_gain ?? 0) / (r.result ?? 1);
+  const ranked = [...rows].sort((a, b) => size(b) - size(a));
+  return (
+    <div className="meet-prs">
+      <h2>New PRs</h2>
+      <ul>
+        {(all ? ranked : ranked.slice(0, PRS_SHOWN)).map((r) => (
+          <li key={r.id}>
+            <Link href={`/athletes/${r.athlete_id}`}>
+              <span className="meet-pr-who"><b>{r.name}</b><span className="muted small">{eventName(r.event)}</span></span>
+              <span className="meet-pr-time"><b className={`mono ${windClass(r.result_wind) ?? ""}`}>{fmtTime(r.result)}</b><span className="good-text small">{prGain(r.pr_gain ?? 0)} faster</span></span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {rows.length > PRS_SHOWN && (
+        <button type="button" className="link small see-all" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show Fewer" : `See All ${rows.length}`}</button>
+      )}
     </div>
   );
 }
@@ -324,11 +362,11 @@ function Entries({ plan, reload, open, setOpen }: {
       {groups.map((g) => (
         <section className="event-group" key={g.key}>
           <button className="collapse-head" aria-expanded={open.has(g.key)} onClick={() => toggle(g.key)}>
-            <h2 style={{ margin: 0 }}>{sexLabel(g.sex)} {eventName(g.event)} <span className="muted small">({g.rows.length})</span></h2>
+            <h2 style={{ margin: 0 }}>{sexLabel(g.sex)} {eventName(g.event)} <span className="muted small">({g.rows.length})</span>{raced && <PrCount n={g.rows.filter((r) => r.pr).length} />}</h2>
             <span className="muted small event-preview">
               {!open.has(g.key) && g.rows.slice(0, PREVIEW).map((r) => {
                 const t = raced ? r.result : r.predicted ?? r.season_best ?? r.year_best;
-                return <span key={r.id}>{r.name}{t !== null && <> <b className="mono">{fmtTime(t)}</b></>}</span>;
+                return <span key={r.id}>{r.name}{t !== null && <> <b className={`mono ${raced ? windClass(r.result_wind) ?? "" : ""}`}>{fmtTime(t)}</b></>}</span>;
               })}
             </span>
             <span className="chevron" aria-hidden>▾</span>
@@ -344,7 +382,7 @@ function Entries({ plan, reload, open, setOpen }: {
             </tr></thead>
             <tbody>
               {g.rows.map((r, i) => (
-                <tr key={r.id}>
+                <tr key={r.id} className={raced && r.pr ? "pr-row" : undefined}>
                   <td className={`muted${raced ? " hide-mobile" : ""}`}>{i + 1}</td>
                   <td>
                     <Link href={`/athletes/${r.athlete_id}`}>{r.name}</Link>{!raced && <EventsBadge n={r.events_at_meet} limit={plan.event_limit} />}

@@ -107,15 +107,22 @@ class Planner:
         rows = [m for m in self._races(athlete_id, event) if start <= m.date <= self.as_of]
         return round(min(P._fat(m) for m in rows), 2) if rows else None
 
-    def result(self, athlete_id: int, event: str) -> float | None:
+    def result_race(self, athlete_id: int, event: str) -> P.MarkIn | None:
+        """The athlete's best race in the event at this meet."""
         rows = [m for m in self._races(athlete_id, event) if m.date == self.meet.date]
-        return round(min(P._fat(m) for m in rows), 2) if rows else None
+        return min(rows, key=P._fat) if rows else None
 
-    def is_pr(self, athlete_id: int, event: str) -> bool:
-        """The result at this meet beats every earlier race in the event (a first-ever race isn't a PR)."""
+    def result(self, athlete_id: int, event: str) -> float | None:
+        race = self.result_race(athlete_id, event)
+        return round(P._fat(race), 2) if race else None
+
+    def pr_gain(self, athlete_id: int, event: str) -> float | None:
+        """Seconds the result at this meet took off the athlete's earlier best; None if it wasn't a PR (see prs.py)."""
         got = self.result(athlete_id, event)
         earlier = [P._fat(m) for m in self._races(athlete_id, event) if m.date < self.meet.date]
-        return got is not None and bool(earlier) and got < round(min(earlier), 2)
+        if got is None or not earlier or got >= round(min(earlier), 2):
+            return None
+        return round(min(earlier) - got, 2)
 
     def last_split(self, athlete_id: int, leg_event: str) -> dict | None:
         marks, _ = self.inputs[athlete_id]
@@ -171,7 +178,10 @@ def entry_rows(db: Session, plan: Planner, entries: list[MeetEntry]) -> list[dic
                        if pick else None)
         actual = plan.result(e.athlete_id, e.event)
         row["result"] = actual
-        row["pr"] = plan.is_pr(e.athlete_id, e.event)
+        race = plan.result_race(e.athlete_id, e.event)
+        row["result_wind"] = race.wind if race else None
+        row["pr_gain"] = plan.pr_gain(e.athlete_id, e.event)
+        row["pr"] = row["pr_gain"] is not None
         row["error"] = (round(actual - row["predicted"], 2)
                         if actual is not None and row["predicted"] is not None else None)
         row["in_range"] = (row["range_low"] <= actual <= row["range_high"]

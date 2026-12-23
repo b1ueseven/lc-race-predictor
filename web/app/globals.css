@@ -21,6 +21,7 @@
   --line-strong: #d4d4d8;
   --hover: #f4f4f5;
   --good: #15803d;
+  --good-ink: #ffffff;                /* text on a solid green fill */
   --warn: #a16207;
   --bad: #dc2626;
   --shadow: 0 1px 2px rgb(0 0 0 / .04), 0 4px 16px -4px rgb(0 0 0 / .06);
@@ -39,6 +40,7 @@
   --line-strong: #3f3f46;
   --hover: #1c1c20;
   --good: #4ade80;
+  --good-ink: #052e16;
   --warn: #fbbf24;
   --bad: #f87171;
   --shadow: 0 1px 2px rgb(0 0 0 / .4);
@@ -514,6 +516,42 @@ input[type="range"] { padding: 0; border: none; box-shadow: none; accent-color: 
   .progress-stats .stat-value { font-size: 18px; }
 }
 
+.pc-dot.pr { fill: var(--good); }
+.pc-dot.pr.indoor { fill: var(--panel); stroke: var(--good); }
+.pc-pr-ring { fill: var(--good); fill-opacity: .22; }
+
+/* ---------- New PRs (components/Pr.tsx): solid green is only ever a PR that was run ---------- */
+.badge.new-pr { background: var(--good); color: var(--good-ink); border-color: transparent; font-weight: 700; letter-spacing: .02em; }
+.badge.new-pr.pop { animation: pr-pop .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes pr-pop { from { opacity: 0; transform: scale(.4); } }
+.pr-row td { background: color-mix(in oklab, var(--good) 7%, transparent); }
+.new-prs { padding: 14px 20px; background: color-mix(in oklab, var(--good) 8%, var(--panel));
+  border-color: color-mix(in oklab, var(--good) 35%, var(--line)); }
+.new-prs ul, .meet-prs ul { list-style: none; margin: 0; padding: 0; }
+.new-prs li { display: flex; align-items: center; gap: 4px 14px; }
+.new-prs li + li { margin-top: 10px; padding-top: 10px; border-top: 1px solid color-mix(in oklab, var(--good) 20%, var(--line)); }
+.new-prs .badge { margin: 0; font-size: 13px; padding: 2px 10px; }
+.new-pr-event { font-weight: 620; }
+.new-pr-time { font-size: 24px; font-weight: 680; letter-spacing: -.03em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.new-pr-sub { margin-left: auto; text-align: right; }
+.meet-prs { margin-top: 16px; }
+.meet-prs h2 { margin-bottom: 4px; }
+.meet-prs ul { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
+.meet-prs li a { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; margin: 0;
+  color: var(--text); border-bottom: 1px solid var(--line); }
+.meet-pr-who, .meet-pr-time { display: flex; flex-direction: column; min-width: 0; }
+.meet-pr-time { align-items: flex-end; flex: none; }
+.wind-aided, .stat-value.wind-aided { color: var(--bad); }   /* a time run with a tailwind over +2.0 */
+.pr-saved { margin-top: 12px; display: flex; align-items: center; gap: 10px; }
+.pr-saved .badge { margin: 0; flex: none; }
+@media (max-width: 700px) {
+  .new-prs { padding: 12px 13px; }
+  .new-prs li { flex-wrap: wrap; }
+  .new-pr-time { margin-left: auto; font-size: 20px; }
+  .new-pr-sub { margin-left: 0; flex: 1 0 100%; text-align: left; }
+  .meet-prs ul { grid-template-columns: 1fr; }
+}
+
 /* Import Races preview: meet and season share one column so the table fits the box (no cut-off status badge). */
 table.import-preview th, table.import-preview td { padding-left: 8px; padding-right: 8px; }
 table.import-preview td.meet-cell { min-width: 180px; width: 100%; }
@@ -588,6 +626,7 @@ th[aria-sort] button.sort { color: var(--text); }
 /* ---------- Meet results and relays ---------- */
 .meet-stats { grid-template-columns: repeat(4, 1fr); }
 .result-entry { display: flex; gap: 6px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.result-entry .wind-box { width: 72px; }
 .relay-time { font-size: 19px; letter-spacing: -.02em; flex: none; margin-left: auto; }
 .relay-time + .chevron { margin-left: 0; }
 @media (min-width: 701px) { .collapse-head.show-mobile { display: none; } }
