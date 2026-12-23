@@ -196,7 +196,11 @@ function ImportMeets() {
         <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6 }}>
           <li>Open your <strong>team page</strong> on Athletic.net and choose the season.</li>
           <li>Click the <strong>Electronic Calendar Options</strong> icon by the calendar.</li>
-          <li>Right-click <strong>Subscribe to calendar</strong>, copy the link and paste it below. Or click <strong>Download calendar</strong> and choose that file.</li>
+          <li>
+            <strong>Don&apos;t click</strong> Subscribe to calendar, because that opens your computer&apos;s calendar app. <strong>Right-click</strong> it
+            (press and hold on a phone), choose <strong>Copy Link</strong> or <strong>Copy Link Address</strong>, and paste it below. It may start with webcal://, which is fine.
+          </li>
+          <li>No copy option? Click <strong>Download calendar</strong> instead and choose that file below.</li>
         </ol>
         <label>Calendar Link or Copied Schedule
           <textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} style={{ width: "100%" }}
