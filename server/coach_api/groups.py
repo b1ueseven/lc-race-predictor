@@ -56,6 +56,7 @@ class Group:
     second: str | None = None
     picked: bool = False
     auto: str | None = None  # what their races say, whether or not a coach picked
+    races: int = 0  # races in the year up to their latest one
 
     @property
     def all(self) -> list[str]:
@@ -80,13 +81,18 @@ def of_event(code: str) -> str | None:
     return _EITHER if metres < 2000 else DISTANCE
 
 
-def automatic(races) -> str | None:
-    """The group an athlete's races put them in. races: objects with date, event, venue and kind."""
+def last_year(races) -> list:
+    """Races (not relay splits) in the year up to the athlete's latest one."""
     races = [r for r in races if r.kind == "race"]
     if not races:
-        return None
+        return []
     start = max(r.date for r in races) - timedelta(days=WINDOW_DAYS)
-    races = [r for r in races if r.date >= start]
+    return [r for r in races if r.date >= start]
+
+
+def automatic(races) -> str | None:
+    """The group an athlete's races put them in. races: objects with date, event, venue and kind."""
+    races = last_year(races)
     track = [(of_event(r.event), r.date) for r in races if r.venue != "xc" and of_event(r.event)]
     runs_xc = any(r.venue == "xc" for r in races)
     if not track:
@@ -131,7 +137,8 @@ def resolve(typed: str | None, second: str | None, races) -> Group:
     auto = automatic(races)
     primary = found[0] if found else other or auto
     second = second or (found[1] if len(found) > 1 else None)
-    return Group(primary, second if second != primary else None, bool(found or other), auto)
+    return Group(primary, second if second != primary else None, bool(found or other), auto,
+                 len(last_year(races)))
 
 
 def for_athletes(db: Session, athletes: list[Athlete], marks=None) -> dict[int, Group]:

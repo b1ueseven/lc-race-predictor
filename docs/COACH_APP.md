@@ -399,6 +399,8 @@ latest season with races, when the current one has none yet):
 * **Event Groups**: athletes, Improving, Flat and New PRs for each group, and the area most of its athletes are furthest
   behind in (at least three of them, from "Furthest Behind Other Events" on the athlete page). Picking a group narrows the
   four lists to it. An athlete with two groups counts in both.
+  Athletes with fewer than two races in their last year of racing are left out of the counts (and of a list narrowed to a
+  group), but stay on the roster and in the full lists.
 * **Qualifying Marks**: the team's own standards (`team_standards`); met =
   season best at or under the mark, close = Most Likely (or SB) within 4%.
 * **Next Meet**: the soonest meet from today on, with its entry and relay counts.

@@ -90,6 +90,22 @@ def test_home_summarizes_each_group(coach):
     assert {tuple(r["groups"]) for r in home["recent_prs"] if r["name"].startswith("Ann")} == {("Sprints", "Mid Distance")}
 
 
+def test_one_race_athletes_are_left_out_of_the_counts_only(coach):
+    a = add_athlete(coach, first_name="Ann", event_group=None)
+    b = add_athlete(coach, first_name="Bo", event_group="Sprints")
+    log(coach, a, "400m", 54.0, 53.0, start=20)
+    log(coach, b, "400m", 56.0, start=500)
+    log(coach, b, "400m", 55.0, start=20)  # a PR, but the only race in the past year
+    home = coach.get("/team/home").json()
+    [g] = home["groups"]
+    assert (g["athletes"], g["recent_prs"], home["few_races"], home["ungrouped"]) == (1, 1, 1, 0)
+    assert {r["athlete_id"]: r["groups"] for r in home["recent_prs"]} == {a["id"]: ["Sprints"], b["id"]: []}
+    assert [r["event_group"] for r in coach.get("/athletes").json()] == ["Sprints", "Sprints"]
+    log(coach, b, "200m", 25.0, start=10)
+    home = coach.get("/team/home").json()
+    assert (home["groups"][0]["athletes"], home["few_races"]) == (2, 0)
+
+
 def test_shared_gap_needs_three_athletes():
     from coach_api.team_home import group_summary
     found = {i: G.Group("Sprints") for i in range(5)}

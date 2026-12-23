@@ -54,7 +54,7 @@ function Home() {
         </div>
       ) : (
         <>
-          {data.groups.length > 0 && <Groups groups={data.groups} ungrouped={data.ungrouped} picked={group} onPick={setGroup} />}
+          {(data.groups.length > 0 || data.few_races > 0) && <Groups groups={data.groups} ungrouped={data.ungrouped} fewRaces={data.few_races} picked={group} onPick={setGroup} />}
           <div className="home-grid" key={group}>
             <Card title="Improving" tone="good" count={improving.length}
               hint={`Season best at least ${d.improving_pct}% faster than before the season, in their main event.`}
@@ -116,8 +116,8 @@ function Home() {
 }
 
 /** How each event group is doing as a whole. Picking one narrows the lists below to it. */
-function Groups({ groups, ungrouped, picked, onPick }: {
-  groups: GroupSummary[]; ungrouped: number; picked: string; onPick: (group: string) => void;
+function Groups({ groups, ungrouped, fewRaces, picked, onPick }: {
+  groups: GroupSummary[]; ungrouped: number; fewRaces: number; picked: string; onPick: (group: string) => void;
 }) {
   return (
     <section className="panel">
@@ -156,6 +156,11 @@ function Groups({ groups, ungrouped, picked, onPick }: {
           </button>
         ))}
       </div>
+      {fewRaces > 0 && (
+        <p className="muted small" style={{ margin: "10px 0 0" }}>
+          {fewRaces} {fewRaces === 1 ? "athlete" : "athletes"} with fewer than two races in their last year of racing {fewRaces === 1 ? "isn't" : "aren't"} counted here.
+        </p>
+      )}
       {ungrouped > 0 && (
         <p className="muted small" style={{ margin: "10px 0 0" }}>
           {ungrouped} {ungrouped === 1 ? "athlete isn't" : "athletes aren't"} in one of these groups yet. Log a race, or pick a group under Edit Athlete.
@@ -164,7 +169,8 @@ function Groups({ groups, ungrouped, picked, onPick }: {
       <HowItWorks>
         Athletes are grouped by the races they ran most in their last year of racing, unless a coach picked a group under
         Edit Athlete. The 1600 counts as Mid Distance for athletes who race the 800 more, and as Distance for those who
-        race the 3200 more. Anyone with two groups counts in both. Most Often Furthest Behind is the area at least three
+        race the 3200 more. Anyone with two groups counts in both. Athletes with fewer than two
+        races in that year are left out of these counts until they race again, but they stay on the roster. Most Often Furthest Behind is the area at least three
         athletes in the group are furthest behind in, next to their own other events, out of those
         with enough events to compare. It compares today&apos;s marks and
         doesn&apos;t forecast improvement.
