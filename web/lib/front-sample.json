@@ -1,0 +1,728 @@
+{
+ "chart": {
+  "name": "Maya Okonvale",
+  "event": {
+   "event": "800m",
+   "races": 17,
+   "points": [
+    {
+     "id": 1104,
+     "date": "2024-03-16",
+     "time": 149.22,
+     "mark": 149.22,
+     "hand_timed": false,
+     "wind": null,
+     "indoor": false,
+     "meet": "Season Opener Invite",
+     "season_id": 1
+    },
+    {
+     "id": 1106,
+     "date": "2024-03-23",
+     "time": 145.41,
+     "mark": 145.41,
+     "hand_timed": false,
+     "wind": null,
+     "indoor": false,
+     "meet": "League Meet 1",
+     "season_id": 1,
+     "predicted": 149.62,
+     "pred_low": 144.0,
+     "pred_high": 155.55,
+     "diff": -4.21,
+     "in_range": true
+    },
+    {
+     "id": 1108,
+     "date": "2024-03-30",
+     "time": 146.35,
+     "mark": 146.35,
+     "hand_timed": false,
+     "wind": null,
+     "indoor": false,
+     "meet": "Spring Relays",
+     "season_id": 1,
+     "predicted": 145.61,
+     "pred_low": 140.0,
+     "pred_high": 151.55,
+     "diff": 0.74,
+     "in_range": true
+    },
+    {
+     "id": 1111,
+     "date": "2024-04-13",
+     "time": 142.27,
+     "mark": 142.27,
+     "hand_timed": false,
+     "wind": null,
+     "indoor": false,
+     "meet": "River City Classic",
+     "season_id": 1,
+     "predicted": 145.86,
+     "pred_low": 140.25,
+     "pred_high": 151.79,
+     "diff": -3.59,
+     "in_range": true
+    },
+    {
+     "id": 1113,
+     "date": "2024-04-27",
+     "time": 150.34,
+     "mark": 150.34,
+     "hand_timed": false,
+     "wind": null,
+     "indoor": false,
+     "meet": "Twilight Invite",
+     "season_id": 1,
+     "predicted": 143.35,
+     "pred_low": 137.73,
+     "pred_high": 149.28,
+     "diff": 6.99,
+     "in_range": false
+    },
+    {
+     "id": 1116,
+     "date": "2024-05-18",
+     "time": 146.18,
+     "mark": 146.18,
+     "hand_timed": false,
+     "wind": null,
+     "indoor": false,
+     "meet": "District Championships",
+     "season_id": 1,
+     "predicted": 144.3,
+     "pred_low": 138.68,
+     "pred_high": 150.23,
+     "diff": 1.88,
+     "in_range": true
+    },
+    {
+     "id": 1118,
+     "date": "2025-03-15",
+     "time": 147.9,
+     "mark": 147.9,
+     "hand_timed": false,
+     "wind": null,
+     "indoor": false,
+     "meet": "Season Opener Invite",
+     "season_id": 4,
+     "predicted": 148.54,
+     "pred_low": 143.47,
+     "pred_high": 156.76,
+     "diff": -0.64,
+     "in_range": true
+    },
+    {
+     "id": 1120,
+     "date": "2025-03-22",
+     "time": 139.54,
+     "mark": 139.54,
+     "hand_timed": false,
+     "wind": null,
+     "indoor": false,
+     "meet": "League Meet 1",
+     "season_id": 4,
+     "predicted": 146.32,
+     "pred_low": 140.7,
+     "pred_high": 152.25,
+     "diff": -6.78,
+     "in_range": false
+    },
+    {
+     "id": 1122,
+     "date": "2025-03-29",
+     "time": 139.82,
+     "mark": 139.82,
+     "hand_timed": false,
+     "wind": null,
+     "indoor": false,
+     "meet": "Spring Relays",
+     "season_id": 4,
+     "predicted": 140.73,
+     "pred_low": 135.11,
+     "pred_high": 146.66,
+     "diff": -0.91,
+     "in_range": true
+    },
+    {
+     "id": 1125,
+     "date": "2025-04-19",
+     "time": 140.95,
+     "mark": 140.95,
+     "hand_timed": false,
+     "wind": null,
+     "indoor": false,
+     "meet": "League Meet 3",
+     "season_id": 4,
+     "predicted": 140.88,
+     "pred_low": 135.27,
+     "pred_high": 146.81,
+     "diff": 0.07,
+     "in_range": true
+    },
+    {
+     "id": 1127,
+     "date": "2025-04-26",
+     "time": 139.07,
+     "mark": 139.07,
+     "hand_timed": false,
+     "wind": null,
+     "indoor": false,
+     "meet": "Twilight Invite",
+     "season_id": 4,
+     "predicted": 140.93,
+     "pred_low": 135.31,
+     "pred_high": 146.86,
+     "diff": -1.86,
+     "in_range": true
+    },
+    {
+     "id": 1130,
+     "date": "2025-05-17",
+     "time": 149.72,
+     "mark": 149.72,
+     "hand_timed": false,
+     "wind": null,
+     "indoor": false,
+     "meet": "District Championships",
+     "season_id": 4,
+     "predicted": 140.47,
+     "pred_low": 134.86,
+     "pred_high": 146.41,
+     "diff": 9.25,
+     "in_range": false
+    },
+    {
+     "id": 1132,
+     "date": "2026-03-14",
+     "time": 145.63,
+     "mark": 145.63,
+     "hand_timed": false,
+     "wind": null,
+     "indoor": false,
+     "meet": "Season Opener Invite",
+     "season_id": 7,
+     "predicted": 146.07,
+     "pred_low": 141.25,
+     "pred_high": 153.88,
+     "diff": -0.44,
+     "in_range": true
+    },
+    {
+     "id": 1134,
+     "date": "2026-03-21",
+     "time": 137.63,
+     "mark": 137.63,
+     "hand_timed": false,
+     "wind": null,
+     "indoor": false,
+     "meet": "League Meet 1",
+     "season_id": 7,
+     "predicted": 143.6,
+     "pred_low": 137.99,
+     "pred_high": 149.54,
+     "diff": -5.97,
+     "in_range": false
+    },
+    {
+     "id": 1136,
+     "date": "2026-03-28",
+     "time": 144.64,
+     "mark": 144.64,
+     "hand_timed": false,
+     "wind": null,
+     "indoor": false,
+     "meet": "Spring Relays",
+     "season_id": 7,
+     "predicted": 138.17,
+     "pred_low": 132.55,
+     "pred_high": 144.1,
+     "diff": 6.47,
+     "in_range": false
+    },
+    {
+     "id": 1139,
+     "date": "2026-04-11",
+     "time": 141.52,
+     "mark": 141.52,
+     "hand_timed": false,
+     "wind": null,
+     "indoor": false,
+     "meet": "River City Classic",
+     "season_id": 7,
+     "predicted": 139.33,
+     "pred_low": 133.72,
+     "pred_high": 145.27,
+     "diff": 2.19,
+     "in_range": true
+    },
+    {
+     "id": 1141,
+     "date": "2026-04-18",
+     "time": 138.81,
+     "mark": 138.81,
+     "hand_timed": false,
+     "wind": null,
+     "indoor": false,
+     "meet": "League Meet 3",
+     "season_id": 7,
+     "predicted": 138.94,
+     "pred_low": 133.33,
+     "pred_high": 144.88,
+     "diff": -0.13,
+     "in_range": true
+    }
+   ],
+   "seasons": [
+    {
+     "season_id": 1,
+     "label": "2024 Outdoor Track",
+     "kind": "outdoor",
+     "best": 142.27,
+     "best_date": "2024-04-13",
+     "best_id": 1111,
+     "change": null,
+     "vs_app": {
+      "races": 5,
+      "faster": 2,
+      "in_range": 4,
+      "avg_miss": 3.48,
+      "avg_diff": 0.36
+     }
+    },
+    {
+     "season_id": 4,
+     "label": "2025 Outdoor Track",
+     "kind": "outdoor",
+     "best": 139.07,
+     "best_date": "2025-04-26",
+     "best_id": 1127,
+     "change": -3.2,
+     "vs_app": {
+      "races": 6,
+      "faster": 4,
+      "in_range": 4,
+      "avg_miss": 3.25,
+      "avg_diff": -0.15
+     }
+    },
+    {
+     "season_id": 7,
+     "label": "2026 Outdoor Track",
+     "kind": "outdoor",
+     "best": 137.63,
+     "best_date": "2026-03-21",
+     "best_id": 1134,
+     "change": -1.44,
+     "vs_app": {
+      "races": 5,
+      "faster": 3,
+      "in_range": 3,
+      "avg_miss": 3.04,
+      "avg_diff": 0.42
+     }
+    }
+   ],
+   "band": [
+    {
+     "date": "2024-03-23",
+     "predicted": 149.62,
+     "low": 144.0,
+     "high": 155.55
+    },
+    {
+     "date": "2024-03-30",
+     "predicted": 145.61,
+     "low": 140.0,
+     "high": 151.55
+    },
+    {
+     "date": "2024-04-06",
+     "predicted": 145.88,
+     "low": 140.26,
+     "high": 151.81
+    },
+    {
+     "date": "2024-04-13",
+     "predicted": 145.86,
+     "low": 140.25,
+     "high": 151.79
+    },
+    {
+     "date": "2024-04-27",
+     "predicted": 143.35,
+     "low": 137.73,
+     "high": 149.28
+    },
+    {
+     "date": "2024-05-04",
+     "predicted": 144.23,
+     "low": 138.62,
+     "high": 150.17
+    },
+    {
+     "date": "2024-05-18",
+     "predicted": 144.3,
+     "low": 138.68,
+     "high": 150.23
+    },
+    {
+     "date": "2025-03-15",
+     "predicted": 148.54,
+     "low": 143.47,
+     "high": 156.76
+    },
+    {
+     "date": "2025-03-22",
+     "predicted": 146.32,
+     "low": 140.7,
+     "high": 152.25
+    },
+    {
+     "date": "2025-03-29",
+     "predicted": 140.73,
+     "low": 135.11,
+     "high": 146.66
+    },
+    {
+     "date": "2025-04-05",
+     "predicted": 140.7,
+     "low": 135.09,
+     "high": 146.64
+    },
+    {
+     "date": "2025-04-19",
+     "predicted": 140.88,
+     "low": 135.27,
+     "high": 146.81
+    },
+    {
+     "date": "2025-04-26",
+     "predicted": 140.93,
+     "low": 135.31,
+     "high": 146.86
+    },
+    {
+     "date": "2025-05-03",
+     "predicted": 140.5,
+     "low": 134.89,
+     "high": 146.44
+    },
+    {
+     "date": "2025-05-17",
+     "predicted": 140.47,
+     "low": 134.86,
+     "high": 146.41
+    },
+    {
+     "date": "2026-03-14",
+     "predicted": 146.07,
+     "low": 141.25,
+     "high": 153.88
+    },
+    {
+     "date": "2026-03-21",
+     "predicted": 143.6,
+     "low": 137.99,
+     "high": 149.54
+    },
+    {
+     "date": "2026-03-28",
+     "predicted": 138.17,
+     "low": 132.55,
+     "high": 144.1
+    },
+    {
+     "date": "2026-04-04",
+     "predicted": 139.19,
+     "low": 133.57,
+     "high": 145.12
+    },
+    {
+     "date": "2026-04-11",
+     "predicted": 139.33,
+     "low": 133.72,
+     "high": 145.27
+    },
+    {
+     "date": "2026-04-18",
+     "predicted": 138.94,
+     "low": 133.33,
+     "high": 144.88
+    }
+   ],
+   "vs_app": {
+    "races": 16,
+    "faster": 9,
+    "in_range": 11,
+    "avg_miss": 3.26,
+    "avg_diff": 0.19
+   },
+   "now": {
+    "date": "2026-04-22",
+    "predicted": 138.47,
+    "low": 131.84,
+    "high": 145.71
+   }
+  }
+ },
+ "improving": [
+  {
+   "athlete_id": 900000004,
+   "name": "Kellan Brightwater",
+   "sex": "M",
+   "event": "100m",
+   "event_name": "100m",
+   "season_best": 11.57,
+   "season_best_date": "2026-04-18",
+   "baseline": 12.13,
+   "baseline_label": "Pre-Season Best",
+   "change": -0.56,
+   "pct": -4.6,
+   "races": 4,
+   "races_since_best": 0,
+   "last_race": "2026-04-18",
+   "recent": [
+    12.24,
+    12.06,
+    11.8,
+    11.57
+   ],
+   "groups": [
+    "Sprints"
+   ]
+  },
+  {
+   "athlete_id": 900000009,
+   "name": "Emeka Oduyale",
+   "sex": "M",
+   "event": "400m",
+   "event_name": "400m",
+   "season_best": 51.57,
+   "season_best_date": "2026-04-18",
+   "baseline": 53.92,
+   "baseline_label": "Pre-Season Best",
+   "change": -2.35,
+   "pct": -4.4,
+   "races": 5,
+   "races_since_best": 0,
+   "last_race": "2026-04-18",
+   "recent": [
+    52.89,
+    52.58,
+    53.31,
+    55.71,
+    51.57
+   ],
+   "groups": [
+    "Sprints"
+   ]
+  },
+  {
+   "athlete_id": 900000020,
+   "name": "Gideon Marsh-Okoro",
+   "sex": "M",
+   "event": "110mH",
+   "event_name": "110m Hurdles",
+   "season_best": 16.46,
+   "season_best_date": "2026-03-28",
+   "baseline": 17.03,
+   "baseline_label": "Pre-Season Best",
+   "change": -0.57,
+   "pct": -3.4,
+   "races": 3,
+   "races_since_best": 1,
+   "last_race": "2026-04-11",
+   "recent": [
+    16.75,
+    16.46,
+    17.12
+   ],
+   "groups": [
+    "Hurdles"
+   ]
+  },
+  {
+   "athlete_id": 900000003,
+   "name": "Mateo Villaseca",
+   "sex": "M",
+   "event": "100m",
+   "event_name": "100m",
+   "season_best": 11.18,
+   "season_best_date": "2026-03-28",
+   "baseline": 11.52,
+   "baseline_label": "Pre-Season Best",
+   "change": -0.34,
+   "pct": -3.0,
+   "races": 4,
+   "races_since_best": 2,
+   "last_race": "2026-04-18",
+   "recent": [
+    11.69,
+    11.18,
+    11.57,
+    11.46
+   ],
+   "groups": [
+    "Sprints"
+   ]
+  }
+ ],
+ "flat": [
+  {
+   "athlete_id": 900000017,
+   "name": "Bennett Rookwood",
+   "sex": "M",
+   "event": "1600m",
+   "event_name": "1600m",
+   "season_best": 280.98,
+   "season_best_date": "2026-03-14",
+   "baseline": 266.28,
+   "baseline_label": "Pre-Season Best",
+   "change": 14.7,
+   "pct": 5.5,
+   "races": 5,
+   "races_since_best": 4,
+   "last_race": "2026-04-18",
+   "recent": [
+    280.98,
+    290.21,
+    288.65,
+    283.88,
+    285.04
+   ],
+   "groups": [
+    "Distance"
+   ]
+  },
+  {
+   "athlete_id": 900000036,
+   "name": "Leila Farrokhan",
+   "sex": "F",
+   "event": "1600m",
+   "event_name": "1600m",
+   "season_best": 326.8,
+   "season_best_date": "2026-03-21",
+   "baseline": 316.12,
+   "baseline_label": "Pre-Season Best",
+   "change": 10.68,
+   "pct": 3.4,
+   "races": 4,
+   "races_since_best": 2,
+   "last_race": "2026-04-18",
+   "recent": [
+    331.33,
+    326.8,
+    326.87,
+    330.17
+   ],
+   "groups": [
+    "Distance"
+   ]
+  },
+  {
+   "athlete_id": 900000012,
+   "name": "Marcus Delacorte-Hale",
+   "sex": "M",
+   "event": "800m",
+   "event_name": "800m",
+   "season_best": 125.19,
+   "season_best_date": "2026-03-14",
+   "baseline": 121.56,
+   "baseline_label": "Pre-Season Best",
+   "change": 3.63,
+   "pct": 3.0,
+   "races": 5,
+   "races_since_best": 4,
+   "last_race": "2026-04-18",
+   "recent": [
+    125.19,
+    127.93,
+    126.5,
+    128.27,
+    128.73
+   ],
+   "groups": [
+    "Mid Distance"
+   ]
+  }
+ ],
+ "gap": {
+  "name": "Tessa Kingsolver-Ray",
+  "profile": {
+   "events": [
+    {
+     "event": "100",
+     "mark": 13.14,
+     "expected": 13.375463409740776,
+     "gap": -0.23546340974077573,
+     "spreads": -0.5646604550138506,
+     "label": "100m"
+    },
+    {
+     "event": "200",
+     "mark": 27.31,
+     "expected": 27.672733995024018,
+     "gap": -0.36273399502401915,
+     "spreads": -0.33868720357051274,
+     "label": "200m"
+    },
+    {
+     "event": "400",
+     "mark": 64.34,
+     "expected": 61.41434991080094,
+     "gap": 2.925650089199067,
+     "spreads": 1.0060694942225128,
+     "label": "400m"
+    }
+   ],
+   "biggest_gap": "400",
+   "behind": "shorter",
+   "limiter": "Special Endurance",
+   "notes": []
+  }
+ },
+ "entries": {
+  "meet": "Twilight Invite",
+  "date": "2026-04-25",
+  "event": "800m",
+  "sex": "M",
+  "rows": [
+   {
+    "name": "Silas Wrenhaven",
+    "predicted": 118.32,
+    "range_low": 115.25,
+    "range_high": 121.83,
+    "season_best": 116.56
+   },
+   {
+    "name": "Theo Lindqvarn",
+    "predicted": 119.47,
+    "range_low": 116.4,
+    "range_high": 122.98,
+    "season_best": 119.88
+   },
+   {
+    "name": "Isaiah Thornfield",
+    "predicted": 122.04,
+    "range_low": 117.61,
+    "range_high": 126.93,
+    "season_best": 122.72
+   },
+   {
+    "name": "Caleb Stonemere",
+    "predicted": 122.83,
+    "range_low": 118.4,
+    "range_high": 127.72,
+    "season_best": 125.1
+   },
+   {
+    "name": "Emeka Oduyale",
+    "predicted": 123.39,
+    "range_low": 118.96,
+    "range_high": 128.28,
+    "season_best": 123.53
+   }
+  ]
+ }
+}

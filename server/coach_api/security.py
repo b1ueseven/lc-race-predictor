@@ -20,9 +20,10 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .db import get_db
+from .demo import BLOCKED, ID_BASE, SESSION_COOKIE, demo_mode
 from .models import Coach, CoachSecurity, Membership, utcnow
 
-COOKIE = "coach_session"
+COOKIE = SESSION_COOKIE
 DEVICE_COOKIE = "coach_device"
 DEVICE_DAYS = 180
 _N, _R, _P = 2**14, 8, 1
@@ -111,21 +112,37 @@ def _coach_from_token(db: Session, token: str) -> tuple[Coach, bool] | None:
         return None
 
 
+def coach_from_request(request: Request, db: Session) -> tuple[Coach, bool] | None:
+    token = _token_from(request)
+    return _coach_from_token(db, token) if token else None
+
+
 class Ctx:
     """The signed-in coach and the team they are working in."""
 
-    def __init__(self, coach: Coach, membership: Membership, temporary_password: bool = False):
+    def __init__(self, coach: Coach, membership: Membership, temporary_password: bool = False,
+                 demo: bool = False):
         self.coach = coach
         self.membership = membership
         self.team_id = membership.team_id
         self.is_head = membership.role == "head"
         self.temporary_password = temporary_password
+        self.demo = demo
 
 
-def signed_in(request: Request, db: Session = Depends(get_db)) -> Ctx:
-    """The logged-in coach, even if they still have to replace a temporary password."""
-    token = _token_from(request)
-    found = _coach_from_token(db, token) if token else None
+def demo_ctx(request: Request, db: Session) -> Ctx:
+    """A demo visitor: sees the demo team as its head coach would, and can't change anything."""
+    if request.method not in ("GET", "HEAD"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, BLOCKED, headers={"X-Demo-Blocked": "1"})
+    membership = db.get(Membership, ID_BASE + 1)
+    return Ctx(membership.coach, membership, demo=True)
+
+
+def signed_in(request: Request, demo: bool = Depends(demo_mode), db: Session = Depends(get_db)) -> Ctx:
+    """The logged-in coach, even if they still have to replace a temporary password, or a demo visitor."""
+    if demo:
+        return demo_ctx(request, db)
+    found = coach_from_request(request, db)
     if found is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Please log in.")
     coach, temporary = found

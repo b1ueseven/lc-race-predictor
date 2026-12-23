@@ -15,7 +15,7 @@ from .. import calendar_check as K
 from .. import calendar_import as I
 from ..coach_inputs import today_local
 from ..config import settings
-from ..db import get_db
+from ..db import get_app_db, get_db
 from ..models import CalendarCheck, Meet, TeamCalendar, utcnow
 from ..security import Ctx, current
 
@@ -67,7 +67,7 @@ def saved_calendar(ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
 
 
 @router.get("/weekly")
-def weekly(authorization: str = Header(default=""), db: Session = Depends(get_db)):
+def weekly(authorization: str = Header(default=""), db: Session = Depends(get_app_db)):
     """Check every saved calendar. Called by the host's scheduler (vercel.json), so there is no coach login.
 
     Outside the check hour it does nothing, and a calendar checked in the last few hours is skipped, so

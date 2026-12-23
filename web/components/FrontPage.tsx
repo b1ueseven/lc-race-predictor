@@ -1,0 +1,223 @@
+"use client";
+
+import Link from "next/link";
+import { DemoButton } from "@/components/Demo";
+import { OpportunityPanel } from "@/components/Insights";
+import { RaceChart } from "@/components/ProgressChart";
+import { Spark } from "@/components/Spark";
+import { ThemePicker } from "@/components/Theme";
+import { Profile, ProgressEvent, TrendRow } from "@/lib/api";
+import { eventName, fmtTime } from "@/lib/format";
+import { DATA, VERSUS } from "@/lib/front-numbers";
+import sample from "@/lib/front-sample.json";
+
+/*
+ * What someone sees before they log in: what the app does, how close it has come, and a way in. Every
+ * example is the demo team's own screen, drawn with the app's components from numbers the app worked out
+ * (lib/front-sample.json, made by server/coach_api/demo.py), so it follows the visitor's color and theme.
+ */
+
+const n = (x: number) => x.toLocaleString("en-US");
+const about = (x: number, to = 1000) => n(Math.round(x / to) * to);
+const chart = sample.chart.event as unknown as ProgressEvent;
+const entries = sample.entries;
+
+/** The bend of a track with its lane numbers. Decoration only. */
+function Lanes() {
+  const lanes = Array.from({ length: 9 }, (_, i) => 150 + i * 46);
+  return (
+    <svg className="front-lanes" viewBox="0 0 620 560" aria-hidden>
+      {lanes.map((r) => <path key={r} d={`M ${620 - r} 560 A ${r} ${r} 0 0 1 620 ${560 - r}`} />)}
+      <line x1={620 - lanes[8]} y1={520} x2={620 - lanes[0]} y2={520} />
+      {lanes.slice(0, 8).map((r, i) => <text key={r} x={620 - r - 23} y={506} textAnchor="middle">{i + 1}</text>)}
+    </svg>
+  );
+}
+
+function Trend({ rows, title, tone }: { rows: TrendRow[]; title: string; tone: "good" | "warn" }) {
+  return (
+    <div className={`panel home-card ${tone}`}>
+      <h3 style={{ margin: "0 0 4px" }}>{title}</h3>
+      <ul className="home-list">
+        {rows.map((r) => (
+          <li key={r.athlete_id} className="front-trend">
+            <div className="home-item-main">
+              <b>{r.name}</b>
+              <span className="muted small">{r.event_name} · SB {fmtTime(r.season_best)}</span>
+            </div>
+            <Spark values={r.recent} tone={tone} label={`${r.event_name} races: ${r.recent.map(fmtTime).join(", ")}`} />
+            <span className={`delta ${tone === "good" ? "good" : ""}`}>{r.pct > 0 ? "+" : "−"}{Math.abs(r.pct).toFixed(1)}%</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export default function FrontPage() {
+  return (
+    <div className="front">
+      <div className="front-field">
+        <Lanes />
+        <header className="front-top">
+          <span className="front-brand">Race Predictor</span>
+          <span className="front-top-actions">
+            <ThemePicker compact />
+            <Link href="/login" className="front-login">Log In</Link>
+          </span>
+        </header>
+        <div className="front-hero">
+          <h1>What Are Your Athletes Capable of Becoming?</h1>
+          <p>
+            Race Predictor turns your team&apos;s race results into predicted times from the 100m to the 1600m, and shows where
+            each athlete and the whole team can improve.
+          </p>
+          <div className="front-cta">
+            <DemoButton className="front-go">Try the Demo Team</DemoButton>
+            <span className="small">No account needed. The whole app, with made-up athletes.</span>
+          </div>
+        </div>
+      </div>
+
+      <main className="front-main">
+        <section className="panel front-chart">
+          <div className="front-chart-head">
+            <h2>Every Race Next to Its Prediction</h2>
+            <span className="muted small">{sample.chart.name}, {eventName(chart.event)}. Faster is higher.</span>
+          </div>
+          <RaceChart ev={chart} idle={0} />
+          <p className="muted small" style={{ margin: "8px 0 0" }}>
+            The bar is the likely range going into the race, and the dot is what the athlete ran. Some races land outside it.
+          </p>
+        </section>
+
+        <section className="front-split">
+          <div className="front-words">
+            <h2>See Who&apos;s Improving and Who&apos;s Flat</h2>
+            <p>
+              Log a meet and the team page sorts itself: who is ahead of last season, who has stalled, who is close to a PR and
+              how each event group is doing.
+            </p>
+          </div>
+          <div className="front-trends">
+            <Trend title="Improving" tone="good" rows={sample.improving as unknown as TrendRow[]} />
+            <Trend title="Flat" tone="warn" rows={sample.flat as unknown as TrendRow[]} />
+          </div>
+        </section>
+
+        <section className="front-split flip">
+          <div className="front-words">
+            <h2>Find Where an Athlete Can Improve</h2>
+            <p>
+              Each event is measured against what the athlete&apos;s other events point to. When one is well behind, the app flags
+              it, so you know where to look first. What to do about it stays your call.
+            </p>
+          </div>
+          <div>
+            <div className="front-caption muted small">{sample.gap.name}</div>
+            <OpportunityPanel profile={sample.gap.profile as unknown as Profile} />
+          </div>
+        </section>
+
+        <section className="front-split">
+          <div className="front-words">
+            <h2>Plan a Meet Around Predicted Times</h2>
+            <p>
+              Rank the team in every event, fill relays with the fastest four, and lock in your own predictions to see how they
+              compare with the app&apos;s.
+            </p>
+          </div>
+          <div className="panel">
+            <h3 style={{ margin: "0 0 4px" }}>{entries.meet}: Boys {eventName(entries.event)}</h3>
+            <table>
+              <thead><tr><th>Athlete</th><th className="num">Expected</th><th className="num hide-mobile">Likely Range</th><th className="num">Season Best</th></tr></thead>
+              <tbody>
+                {entries.rows.map((r) => (
+                  <tr key={r.name}>
+                    <td>{r.name}</td>
+                    <td className="num"><b>{fmtTime(r.predicted)}</b></td>
+                    <td className="num range hide-mobile">{fmtTime(r.range_low)}–{fmtTime(r.range_high)}</td>
+                    <td className="num">{fmtTime(r.season_best)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="front-data" id="accuracy">
+          <h2>Built on About {about(DATA.results)} Race Results</h2>
+          <p className="front-lede">
+            The models learned from and were tested on {n(DATA.highSchoolResults)} results from {DATA.highSchoolTeams} high school
+            teams and {n(DATA.collegeResults)} from college club runners, about {about(DATA.athletes)} athletes in all, with no
+            names attached.
+          </p>
+          <div className="front-data-grid">
+            <div>
+              <div className="front-figure"><b>{n(DATA.checked)}</b><span>high school races predicted from earlier results only, then checked against what was run</span></div>
+              <div className="front-figure"><b>{DATA.avgMissPct}%</b><span>average miss, either way. That&apos;s about 1.2 seconds in a 55-second 400m</span></div>
+              <div className="front-figure"><b>{DATA.inRangePct}%</b><span>of those races landed inside the likely range, which is built to hold 80%</span></div>
+            </div>
+            <div>
+              <h3 style={{ marginTop: 0 }}>Average Miss Against Repeating the Season Best</h3>
+              <table>
+                <thead><tr><th>Event</th><th className="num">Races</th><th className="num">App</th><th className="num">Season Best</th></tr></thead>
+                <tbody>
+                  {VERSUS.map((v) => (
+                    <tr key={v.event}>
+                      <td><b>{v.event}</b></td>
+                      <td className="num">{n(v.races)}</td>
+                      <td className="num"><b>{v.app.toFixed(2)} s</b></td>
+                      <td className="num">{v.best.toFixed(2)} s</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="muted small">
+                Races where the athlete had already run the event that season. First races of a season are harder: they miss by
+                3.2% on average. The 800m and 1600m were tuned on these same teams; tested on teams left out, they missed by 3.37
+                and 6.12 seconds.
+              </p>
+            </div>
+          </div>
+          <p className="front-lede">
+            The work isn&apos;t finished. As teams log more results, they can be added without names when the models are updated and
+            tested again. A head coach can keep their team&apos;s results out.
+          </p>
+        </section>
+
+        <section className="front-facts">
+          <div>
+            <h3>Works Next to Athletic.net</h3>
+            <p>Paste in results you already have, or use a spreadsheet. Bring in your meet calendar with its link.</p>
+          </div>
+          <div>
+            <h3>Your Numbers Count Too</h3>
+            <p>Add your own conversion formulas and predictions, and see how they do against the app over a season.</p>
+          </div>
+          <div>
+            <h3>Rosters Stay Private</h3>
+            <p>Only your team&apos;s coaches can log in to see your athletes. You choose if you share an athlete&apos;s report.</p>
+          </div>
+        </section>
+
+        <section className="front-end">
+          <div>
+            <h2>Look Around Before You Sign Up</h2>
+            <p>The demo is the full app. To use it with your own athletes, set up a team. Sign-up is by invite code for now.</p>
+          </div>
+          <div className="front-end-actions">
+            <DemoButton>Try the Demo Team</DemoButton>
+            <Link href="/login?signup" className="front-second">Set Up Your Team</Link>
+          </div>
+        </section>
+      </main>
+
+      <footer className="front-foot muted small">
+        Athletes shown here are made up. College club results: {" "}
+        <a href="https://zenodo.org/records/17917357">National Running Club Database</a> (Karr, Darden and Pell, 2026),{" "}
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+      </footer>
+    </div>
+  );
+}

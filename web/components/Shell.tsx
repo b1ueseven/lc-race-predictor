@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
+import { DemoBar } from "@/components/Demo";
 import { api, Me } from "@/lib/api";
 import { syncAccountTheme, ThemePicker } from "@/components/Theme";
+import { setDemoDay } from "@/lib/format";
 import { imageUrl } from "@/lib/images";
 import { PasswordForm } from "@/components/PasswordForm";
 
@@ -32,7 +34,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     api<Me>("/auth/me")
-      .then((m) => { setMe(m); syncAccountTheme(m.theme); })
+      .then((m) => { setDemoDay(m.demo_today ?? null); setMe(m); if (!m.demo_today) syncAccountTheme(m.theme); })
       .catch(() => (window.location.href = "/login"));
     // The home page's editor announces a new logo or team name.
     const reload = () => api<Me>("/auth/me").then(setMe).catch(() => {});
@@ -41,8 +43,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }, []);
 
   async function logout() {
-    await api("/auth/logout", { method: "POST" });
-    window.location.href = "/login";
+    const demo = !!me?.demo_today;
+    await api(demo ? "/demo/exit" : "/auth/logout", { method: "POST" });
+    window.location.href = demo ? "/" : "/login";
   }
 
   if (!me) return <div className="page muted">Loading…</div>;
@@ -60,6 +63,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }
   return (
     <MeContext.Provider value={me}>
+      {me.demo_today && <DemoBar today={me.demo_today} />}
       <nav className="nav">
         <div className="nav-top">
           <Link href="/" className="brand">
@@ -70,9 +74,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <span className="brand-name">{me.team_name}</span>
           </Link>
           <span className="spacer" />
-          <Link href="/account" className="muted small hide-mobile coach-name" title="Your account">{me.name}</Link>
-          <ThemePicker />
-          <button className="secondary nowrap" style={{ padding: "6px 12px" }} onClick={logout}>Log Out</button>
+          {!me.demo_today && <Link href="/account" className="muted small hide-mobile coach-name" title="Your account">{me.name}</Link>}
+          <ThemePicker account={!me.demo_today} />
+          <button className="secondary nowrap" style={{ padding: "6px 12px" }} onClick={logout}>{me.demo_today ? "Exit Demo" : "Log Out"}</button>
         </div>
         <div className="nav-links">
           {LINKS.map((l) => {

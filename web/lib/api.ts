@@ -8,6 +8,8 @@ export class ApiError extends Error {
   }
 }
 
+export const DEMO_BLOCKED = "demo-blocked";
+
 function detail(body: unknown, fallback: string): string {
   if (body && typeof body === "object" && "detail" in body) {
     const d = (body as { detail: unknown }).detail;
@@ -35,6 +37,8 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
   const text = await res.text();
   const body = text ? JSON.parse(text) : null;
   if (!res.ok) {
+    // A change tried on the demo team: Shell says why nothing happened, whatever the page does with the error.
+    if (res.headers.get("x-demo-blocked") && path !== "/auth/theme") window.dispatchEvent(new Event(DEMO_BLOCKED));
     if (res.status === 401 && typeof window !== "undefined" && !path.startsWith("/auth/")) {
       window.location.href = "/login";
     }
@@ -48,7 +52,9 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
 export type Me = { coach_id: number; name: string; email: string; team_id: number; team_name: string; role: string; share_for_models: boolean;
   theme?: { accent: string | null; mode: "system" | "light" | "dark" } | null; team_logo?: number | null;
   /** A head coach set this password: choose a new one before using the app. */
-  temporary_password?: boolean };
+  temporary_password?: boolean;
+  /** Looking at the demo team: the day it is set on. */
+  demo_today?: string | null };
 
 export type Summary = {
   predictions: Record<string, [number, number, number]>;

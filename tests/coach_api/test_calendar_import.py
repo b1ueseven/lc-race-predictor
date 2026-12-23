@@ -266,10 +266,10 @@ def test_results_hold_the_date(coach, monkeypatch):
     later = TODAY + timedelta(days=30)
     monkeypatch.setattr(C, "today_local", lambda: later)
     monkeypatch.setattr(R, "today_local", lambda: later)
-    from coach_api.db import get_db
+    from coach_api import db as dbmod
     from coach_api.models import Mark
     from coach_api.seasons import season_for
-    db = next(app.dependency_overrides[get_db]())
+    db = dbmod.SessionLocal()
     team = db.get(I.Meet, m["id"]).team_id
     db.add(Mark(athlete_id=a["id"], date=date(2027, 3, 13), event="400m", mark=60.0, kind="race", venue="outdoor",
                 source="manual", season_id=season_for(db, team, date(2027, 3, 13), "outdoor").id))

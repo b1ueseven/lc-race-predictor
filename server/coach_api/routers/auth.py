@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 
 from .. import login_limit
 from ..config import settings
-from ..db import get_db
+from ..db import get_app_db, get_db
+from ..demo import DEMO_COOKIE, demo_today
 from ..models import Coach, CoachSecurity, CoachSettings, Membership, Team, TeamProfile
 from ..schemas import CoachIn, Login, Me, PasswordChange, PasswordReset, Signup, TeamPatch, ThemeIn
 from ..security import (
@@ -26,6 +27,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 def _set_cookie(response: Response, coach_id: int, version: int = 0) -> None:
     response.set_cookie(COOKIE, make_token(coach_id, version), httponly=True, samesite="lax",
                         secure=settings.cookie_secure, max_age=settings.token_hours * 3600, path="/")
+    response.delete_cookie(DEMO_COOKIE, path="/")
 
 
 def _remember_device(request: Request, response: Response, coach_id: int) -> None:
@@ -48,7 +50,8 @@ def _me(ctx: Ctx, db: Session | None = None) -> Me:
     return Me(coach_id=ctx.coach.id, name=ctx.coach.name, email=ctx.coach.email, team_id=ctx.team_id,
               team_name=ctx.membership.team.name, role=ctx.membership.role,
               share_for_models=ctx.membership.team.share_for_models, theme=_theme(db, ctx.coach.id),
-              team_logo=_logo(db, ctx.team_id), temporary_password=ctx.temporary_password)
+              team_logo=_logo(db, ctx.team_id), temporary_password=ctx.temporary_password,
+              demo_today=demo_today() if ctx.demo else None)
 
 
 def _logo(db: Session | None, team_id: int) -> int | None:
@@ -64,7 +67,7 @@ def _local_only():
 
 
 @router.post("/signup", response_model=Me)
-def signup(body: Signup, request: Request, response: Response, db: Session = Depends(get_db)):
+def signup(body: Signup, request: Request, response: Response, db: Session = Depends(get_app_db)):
     _local_only()
     if settings.signup_code and not hmac.compare_digest(body.invite_code.strip(), settings.signup_code):
         raise HTTPException(403, "That invite code isn't right. Ask the app owner for one.")
@@ -83,7 +86,7 @@ def signup(body: Signup, request: Request, response: Response, db: Session = Dep
 
 
 @router.post("/login", response_model=Me)
-def login(body: Login, request: Request, response: Response, db: Session = Depends(get_db)):
+def login(body: Login, request: Request, response: Response, db: Session = Depends(get_app_db)):
     _local_only()
     coach = db.scalar(select(Coach).where(Coach.email == body.email))
     sec = db.get(CoachSecurity, coach.id) if coach else None
