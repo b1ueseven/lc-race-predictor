@@ -20,6 +20,7 @@ function ReportPage() {
   const [days, setDays] = useState(90);
   const [made, setMade] = useState<ShareLink | null>(null);
   const [copied, setCopied] = useState<number | null>(null);
+  const [settings, setSettings] = useState(false); // phones: folded so the report shows first
   const [error, setError] = useState("");
 
   const load = useCallback(() => {
@@ -69,7 +70,12 @@ function ReportPage() {
 
       <div className="report-layout">
         <div className="panel report-controls no-print">
-          <div className="stack">
+          <button type="button" className="collapse-head show-mobile" aria-expanded={settings} onClick={() => setSettings(!settings)}>
+            <h2 style={{ margin: 0 }}>Options and Sharing</h2>
+            <span className="muted small">{active.length > 0 && `${active.length} ${active.length === 1 ? "Link" : "Links"} On`}</span>
+            <span className="chevron" aria-hidden>▾</span>
+          </button>
+          <div className={`stack${settings ? " settings-open" : " hide-mobile"}`}>
             <div>
               <h2>What to Show</h2>
               <div className="stack" style={{ gap: 8 }}>

@@ -491,6 +491,7 @@ input[type="range"] { padding: 0; border: none; box-shadow: none; accent-color: 
 .pc-grid { stroke: var(--line); stroke-width: 1; }
 .pc-axis { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .pc-range { fill: var(--accent); fill-opacity: .18; }
+:root[data-theme="dark"] .pc-range { fill-opacity: .42; }
 .pc-tick { stroke: var(--text); stroke-opacity: .75; stroke-width: 2; stroke-linecap: round; }
 .pc-gap { stroke: var(--muted); stroke-width: 1.25; stroke-opacity: .8; }
 .pc-path { fill: none; stroke: var(--accent); stroke-opacity: .45; stroke-width: 1.5; stroke-linejoin: round; }
@@ -542,7 +543,7 @@ table.import-preview td.meet-cell { min-width: 180px; width: 100%; }
 .pick-main .small { overflow-wrap: anywhere; }
 .pick-side { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
 #log { scroll-margin-top: 70px; }
-@media (max-width: 700px) { #log { scroll-margin-top: 106px; } .log-shortcut { width: 100%; } }
+@media (max-width: 700px) { #log { scroll-margin-top: 106px; } }
 
 /* ---------- Roster ---------- */
 .filters { margin-bottom: 12px; }
@@ -581,4 +582,60 @@ th[aria-sort] button.sort { color: var(--text); }
   .events .event-preview { order: 3; flex: 1 0 100%; }
   .events .event-preview:empty { display: none; }
   .next-meet { padding: 13px; flex-wrap: wrap; }
+}
+
+/* ---------- Meet results and relays ---------- */
+.meet-stats { grid-template-columns: repeat(4, 1fr); }
+.result-entry { display: flex; gap: 6px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.relay-time { font-size: 19px; letter-spacing: -.02em; flex: none; margin-left: auto; }
+.relay-time + .chevron { margin-left: 0; }
+@media (min-width: 701px) { .collapse-head.show-mobile { display: none; } }
+@media (min-width: 701px) and (max-width: 760px) { .nav { gap: 10px; padding: 10px 14px; } .nav-links a { padding: 6px 8px; } }
+.movers { display: flex; gap: 6px; justify-content: flex-end; }
+.movers button { width: 36px; height: 34px; padding: 0; }
+.leg-name { min-width: 170px; }
+.wrap { overflow-wrap: anywhere; }
+.picks .race-sources { display: block; }
+.athlete-actions { align-items: flex-end; }
+
+@media (max-width: 700px) {
+  .meet-stats { grid-template-columns: 1fr 1fr; }
+  .result-entry { flex-direction: column; align-items: flex-end; }
+  .leg-name { min-width: 0; width: 100%; }
+  .leg-name select { width: 100%; }
+  .leg-name .badge { margin-left: 0; margin-top: 4px; }
+  .movers { flex-direction: column; gap: 4px; }
+  .events .relay-names { white-space: normal; }
+  .result-cell { white-space: nowrap; }
+  .result-cell .err { white-space: normal; }
+  .accuracy th, .accuracy td { padding-left: 3px; padding-right: 3px; }
+
+  /* Page tops: the title, then one row of buttons. */
+  .page-top { flex-wrap: nowrap; }
+  .athlete-actions { width: 100%; align-items: center; }
+  .athlete-actions > button { flex: 1; }
+  .athlete-actions .season-pick { flex: 1 0 100%; order: 2; flex-direction: row; align-items: center; gap: 8px; }
+  .athlete-actions .season-pick select { flex: 1; }
+  .filters { grid-template-columns: 1fr 1fr; }
+  .filters > input { grid-column: auto; width: 100%; }
+  .filters:not(.open) { grid-template-columns: 1fr auto; }
+  .filters:not(.open) > select, .filters:not(.open) > label, .filters:not(.open) > .filter-season { display: none; }
+  .filter-season { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 12px; }
+  .settings-open { margin-top: 14px; }
+
+  /* Race history fits the screen, delete button included. */
+  table.races { table-layout: fixed; }
+  table.races th:nth-child(1) { width: 23% !important; }
+  table.races th:nth-child(2) { width: 18.5% !important; }
+  table.races th:nth-child(3) { width: 23% !important; }
+  table.races th:nth-child(5) { width: 24px !important; }
+  table.races td { overflow-wrap: break-word; hyphens: auto; }
+  table.races td:nth-child(3) { white-space: normal; } /* the SB mark drops under a long time */
+  .badge.sb { margin-left: 4px; padding: 0 5px; }
+
+  /* Text buttons and links get a taller tap area without moving anything around them. */
+  button.link, td a, .how summary { padding: 7px 4px; margin: -7px -4px; }
+  .how summary { display: inline-block; }
+  .see-all { margin-top: 3px; }
+  .events .collapse-head { padding: 9px 0; margin: -9px 0; }
 }

@@ -196,11 +196,100 @@ function PickCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onSav
   );
 }
 
+/** A result from the meet, or a box to enter the missing one. Saving logs it as a race on the athlete's page. */
+function ResultCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onSaved: () => void }) {
+  const [text, setText] = useState("");
+  const [hand, setHand] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [savedId, setSavedId] = useState<number | null>(null); // just entered here, so it can be undone here
+  const [error, setError] = useState("");
+
+  async function save() {
+    if (busy) return;
+    const mark = parseTime(text);
+    if (mark === null) { setError("Enter a time, e.g. 52.31"); return; }
+    setBusy(true); setError("");
+    try {
+      const saved = await api<{ mark: { id: number } }>(`/athletes/${r.athlete_id}/marks`, { method: "POST",
+        json: { date: plan.date, event: r.event, mark, kind: "race", venue: plan.venue, hand_timed: hand, meet: plan.name } });
+      setSavedId(saved.mark.id); setText(""); setHand(false);
+      onSaved();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function undo() {
+    if (savedId === null || busy) return;
+    setBusy(true); setError("");
+    try { await api(`/marks/${savedId}`, { method: "DELETE" }); setSavedId(null); onSaved(); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+
+  if (r.result !== null) {
+    return (
+      <>
+        <b>{fmtTime(r.result)}</b>{r.pr && <span className="badge pr sb">PR</span>}
+        {savedId !== null && <div><button type="button" className="link small" disabled={busy} onClick={undo}>Undo</button></div>}
+        {error && <div className="err small">{error}</div>}
+      </>
+    );
+  }
+  return (
+    <div className="result-entry">
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Result" className="pick-time"
+             aria-label={`Result for ${r.name}`} onKeyDown={(e) => e.key === "Enter" && save()} />
+      {text.trim() !== "" && (
+        <>
+          <label className="check small"><input type="checkbox" checked={hand} onChange={(e) => setHand(e.target.checked)} />Hand</label>
+          <button type="button" className="secondary" style={{ padding: "5px 10px" }} disabled={busy} onClick={save}>Save</button>
+        </>
+      )}
+      {error && <div className="err small">{error}</div>}
+    </div>
+  );
+}
+
+/** How the meet went, from the results logged so far. */
+function MeetSummaryBar({ plan, onEnter }: { plan: MeetPlan; onEnter: () => void }) {
+  const ran = plan.entries.filter((r) => r.result !== null);
+  const judged = ran.filter((r) => r.error !== null);
+  const missing = plan.entries.length - ran.length;
+  if (!plan.entries.length) return null;
+  return (
+    <div className="panel">
+      <div className="progress-stats meet-stats">
+        <div className="stat-block">
+          <div className="stat-label">Results In</div>
+          <div className="stat-value">{ran.length} of {plan.entries.length}</div>
+          <div className="stat-sub">{missing ? <button type="button" className="link small" onClick={onEnter}>Enter {missing} Missing</button> : "All entered"}</div>
+        </div>
+        <div className="stat-block">
+          <div className="stat-label">PRs</div>
+          <div className="stat-value">{ran.filter((r) => r.pr).length}</div>
+          <div className="stat-sub">Beat every earlier race</div>
+        </div>
+        <div className="stat-block">
+          <div className="stat-label">Beat Expected</div>
+          <div className="stat-value">{judged.length ? `${judged.filter((r) => (r.error ?? 0) < 0).length} of ${judged.length}` : "–"}</div>
+          <div className="stat-sub">Faster than the app&apos;s time</div>
+        </div>
+        <div className="stat-block">
+          <div className="stat-label">In Range</div>
+          <div className="stat-value">{judged.length ? `${judged.filter((r) => r.in_range).length} of ${judged.length}` : "–"}</div>
+          <div className="stat-sub">Inside the likely range</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Raced events rank by result, with missing results after them. */
+const byResult = (a: MeetEntryRow, b: MeetEntryRow) => (a.result ?? Infinity) - (b.result ?? Infinity) || 0;
+
 const PREVIEW = 3;
 
 function Entries({ plan, reload, open, setOpen }: {
   plan: MeetPlan; reload: () => void; open: Set<string>; setOpen: (s: Set<string>) => void;
 }) {
+  const raced = plan.date <= plan.today; // from meet day on, results lead
   const groups = useMemo(() => {
     const out: { key: string; event: string; sex: Sex; rows: MeetEntryRow[] }[] = [];
     for (const r of plan.entries) {
@@ -209,15 +298,15 @@ function Entries({ plan, reload, open, setOpen }: {
       if (!g) { g = { key, event: r.event, sex: r.sex, rows: [] }; out.push(g); }
       g.rows.push(r);
     }
+    if (raced) for (const g of out) g.rows = [...g.rows].sort((a, b) => (a.result === null && b.result === null ? 0 : byResult(a, b)));
     return out;
-  }, [plan.entries]);
+  }, [plan.entries, raced]);
 
   async function remove(r: MeetEntryRow) {
     await api(`/meets/${plan.id}/entries/${r.id}`, { method: "DELETE" });
     reload();
   }
-  if (!groups.length) return <div className="panel"><h2>Entries</h2><p className="muted">No entries yet. Add athletes above.</p></div>;
-  const done = !plan.upcoming;
+  if (!groups.length) return <div className="panel"><h2>Entries</h2><p className="muted">No entries yet. Add athletes {raced && !plan.upcoming ? "below" : "above"}.</p></div>;
   const allOpen = groups.every((g) => open.has(g.key));
   const toggle = (key: string) => {
     const next = new Set(open);
@@ -227,7 +316,7 @@ function Entries({ plan, reload, open, setOpen }: {
   return (
     <div className="panel events">
       <div className="row between" style={{ flexWrap: "nowrap" }}>
-        <h2 style={{ margin: 0 }}>Entries by Event</h2>
+        <h2 style={{ margin: 0 }}>{raced ? "Results by Event" : "Entries by Event"}</h2>
         <button type="button" className="link small" onClick={() => setOpen(allOpen ? new Set() : new Set(groups.map((g) => g.key)))}>
           {allOpen ? "Close All" : "Open All"}
         </button>
@@ -238,7 +327,7 @@ function Entries({ plan, reload, open, setOpen }: {
             <h2 style={{ margin: 0 }}>{sexLabel(g.sex)} {eventName(g.event)} <span className="muted small">({g.rows.length})</span></h2>
             <span className="muted small event-preview">
               {!open.has(g.key) && g.rows.slice(0, PREVIEW).map((r) => {
-                const t = done && r.result !== null ? r.result : r.predicted ?? r.season_best ?? r.year_best;
+                const t = raced ? r.result : r.predicted ?? r.season_best ?? r.year_best;
                 return <span key={r.id}>{r.name}{t !== null && <> <b className="mono">{fmtTime(t)}</b></>}</span>;
               })}
             </span>
@@ -247,27 +336,36 @@ function Entries({ plan, reload, open, setOpen }: {
           {/* Hidden, not removed, so a time being typed survives closing the event. */}
           <div className="table-scroll" hidden={!open.has(g.key)} style={{ marginTop: 6 }}><table>
             <thead><tr>
-              <th>#</th><th>Athlete</th><th className="num">Expected</th><th className="num">Your Prediction</th>
-              <th className="num hide-mobile">Season Best</th><th className="num hide-mobile">Best (Past Year)</th>
-              {done && <><th className="num">Result</th><th className="num">Vs Expected</th></>}
+              <th className={raced ? "hide-mobile" : undefined}>#</th><th>Athlete</th>
+              {raced && <><th className="num">Result</th><th className={`num${plan.upcoming ? " hide-mobile" : ""}`}>Vs Expected</th></>}
+              <th className={`num${raced ? " hide-mobile" : ""}`}>Expected</th><th className={`num${raced && !plan.upcoming ? " hide-mobile" : ""}`}>Your Prediction</th>
+              {!raced && <th className="num hide-mobile">Season Best</th>}<th className="num hide-mobile">Best (Past Year)</th>
               <th></th>
             </tr></thead>
             <tbody>
               {g.rows.map((r, i) => (
                 <tr key={r.id}>
-                  <td className="muted">{i + 1}</td>
-                  <td><Link href={`/athletes/${r.athlete_id}`}>{r.name}</Link><EventsBadge n={r.events_at_meet} limit={plan.event_limit} /></td>
-                  <td className="num"><Expected r={r} /></td>
-                  <td className="num"><PickCell key={`${r.id}-${r.pick?.mark}`} plan={plan} r={r} onSaved={reload} /></td>
-                  <td className="num hide-mobile">{fmtTime(r.season_best)}</td>
-                  <td className="num hide-mobile">{fmtTime(r.year_best)}</td>
-                  {done && <>
-                    <td className="num">{r.result !== null ? <b>{fmtTime(r.result)}</b> : <span className="muted small">Not Logged</span>}</td>
-                    <td className="num" style={{ color: r.error !== null && r.error < 0 ? "var(--good)" : undefined }}>
+                  <td className={`muted${raced ? " hide-mobile" : ""}`}>{i + 1}</td>
+                  <td>
+                    <Link href={`/athletes/${r.athlete_id}`}>{r.name}</Link>{!raced && <EventsBadge n={r.events_at_meet} limit={plan.event_limit} />}
+                    {raced && (
+                      <div className="show-mobile small muted">
+                        {r.predicted !== null && <>Expected {fmtTime(r.predicted)}{plan.upcoming && r.error !== null && ` (${diff(r.error)})`}</>}
+                        {!plan.upcoming && r.pick && <div>Yours {fmtTime(r.pick.mark)}</div>}
+                      </div>
+                    )}
+                  </td>
+                  {raced && <>
+                    <td className="num result-cell"><ResultCell plan={plan} r={r} onSaved={reload} /></td>
+                    <td className={`num${plan.upcoming ? " hide-mobile" : ""}`} style={{ color: r.error !== null && r.error < 0 ? "var(--good)" : undefined }}>
                       {r.error !== null ? diff(r.error) : ""}
                       {r.in_range !== null && <div className="small muted">{r.in_range ? "In Range" : "Outside Range"}</div>}
                     </td>
                   </>}
+                  <td className={`num${raced ? " hide-mobile" : ""}`}><Expected r={r} /></td>
+                  <td className={`num${raced && !plan.upcoming ? " hide-mobile" : ""}`}><PickCell key={`${r.id}-${r.pick?.mark}`} plan={plan} r={r} onSaved={reload} /></td>
+                  {!raced && <td className="num hide-mobile">{fmtTime(r.season_best)}</td>}
+                  <td className="num hide-mobile">{fmtTime(r.year_best)}</td>
                   <td><button className="link small" onClick={() => remove(r)} aria-label={`Remove ${r.name}`}>
                     <span className="hide-mobile">Remove</span><span className="show-mobile-inline remove-x" aria-hidden>✕</span>
                   </button></td>
@@ -283,7 +381,9 @@ function Entries({ plan, reload, open, setOpen }: {
 
 // ---- relays --------------------------------------------------------------------
 
-function RelayCard({ plan, team, options, reload }: { plan: MeetPlan; team: RelayTeam; options: Candidate[]; reload: () => void }) {
+function RelayCard({ plan, team, options, reload, open, onToggle }: {
+  plan: MeetPlan; team: RelayTeam; options: Candidate[]; reload: () => void; open: boolean; onToggle: () => void;
+}) {
   const [skip, setSkip] = useState(false);
   const [start, setStart] = useState(String(team.running_start));
   const [error, setError] = useState("");
@@ -325,21 +425,22 @@ function RelayCard({ plan, team, options, reload }: { plan: MeetPlan; team: Rela
   for (const l of team.legs) if (l && !usable.some((o) => o.athlete_id === l.athlete_id)) usable.push(l);
 
   return (
-    <div className="panel">
-      <div className="row between">
-        <h2 style={{ margin: 0 }}>{sexLabel(team.sex)} {team.relay} <span className="muted">{team.squad}</span></h2>
-        <div style={{ textAlign: "right" }}>
-          <div className="big">{team.estimate !== null ? fmtTime(team.estimate) : "–"}</div>
-          <div className="small muted">{team.estimate !== null ? "Estimated Time" : "Fill All 4 Legs for an Estimate"}</div>
-        </div>
-      </div>
-      <div className="table-scroll" style={{ marginTop: 10 }}><table>
+    <section className="event-group">
+      <button className="collapse-head" aria-expanded={open} onClick={onToggle}>
+        <h2 style={{ margin: 0 }}>{sexLabel(team.sex)} {team.relay} {team.squad}</h2>
+        <span className="muted small event-preview relay-names">{team.legs.map((l) => l?.name ?? "Open Leg").join(", ")}</span>
+        <b className="relay-time mono">{team.estimate !== null ? fmtTime(team.estimate) : "–"}</b>
+        <span className="chevron" aria-hidden>▾</span>
+      </button>
+      {open && <>
+      {team.estimate === null && <p className="muted small" style={{ margin: "6px 0 0" }}>Fill all 4 legs for an estimated time.</p>}
+      <div className="table-scroll" style={{ marginTop: 6 }}><table className="relay-table">
         <thead><tr><th>Leg</th><th>Athlete</th><th className="num hide-mobile">Open {eventName(team.leg_event)}</th><th className="num">Leg Estimate</th><th className="num hide-mobile">Last Relay Split</th><th></th></tr></thead>
         <tbody>
           {team.legs.map((l, i) => (
             <tr key={i}>
               <td className="muted">{i + 1}</td>
-              <td style={{ minWidth: 170 }}>
+              <td className="leg-name">
                 <select value={l ? String(l.athlete_id) : ""} onChange={(e) => setLeg(i, e.target.value)} aria-label={`Leg ${i + 1}`}>
                   <option value="">Open Leg</option>
                   {usable.map((o) => (
@@ -353,10 +454,10 @@ function RelayCard({ plan, team, options, reload }: { plan: MeetPlan; team: Rela
               <td className="num hide-mobile">{l ? (l.predicted !== null ? fmtTime(l.predicted) : <span className="small muted">Best {fmtTime(l.season_best ?? l.year_best)}</span>) : ""}</td>
               <td className="num">{l?.leg_estimate !== null && l ? <b>{fmtTime(l.leg_estimate)}</b> : ""}</td>
               <td className="num hide-mobile">{l?.last_split ? <>{fmtTime(l.last_split.mark)}<div className="small muted">{usDate(l.last_split.date)}</div></> : ""}</td>
-              <td className="nowrap">
-                <button className="link small" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">↑</button>{" "}
-                <button className="link small" disabled={i === 3} onClick={() => move(i, 1)} aria-label="Move down">↓</button>
-              </td>
+              <td><div className="movers">
+                <button type="button" className="secondary" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move leg ${i + 1} up`}>↑</button>
+                <button type="button" className="secondary" disabled={i === 3} onClick={() => move(i, 1)} aria-label={`Move leg ${i + 1} down`}>↓</button>
+              </div></td>
             </tr>
           ))}
         </tbody>
@@ -378,11 +479,20 @@ function RelayCard({ plan, team, options, reload }: { plan: MeetPlan; team: Rela
       </div>
       {note && <p className="muted small" style={{ marginBottom: 0 }}>{note}</p>}
       {error && <p className="err">{error}</p>}
-    </div>
+      </>}
+    </section>
   );
 }
 
-function Relays({ plan, reload }: { plan: MeetPlan; reload: () => void }) {
+function Relays({ plan, reload, open, setOpen }: {
+  plan: MeetPlan; reload: () => void; open: Set<number>; setOpen: (s: Set<number>) => void;
+}) {
+  const allOpen = plan.relay_teams.every((t) => open.has(t.id));
+  const toggle = (id: number) => {
+    const next = new Set(open);
+    if (!next.delete(id)) next.add(id);
+    setOpen(next);
+  };
   const [relay, setRelay] = useState("4x100");
   const [sex, setSex] = useState<Sex>("M");
   const [squad, setSquad] = useState("A");
@@ -406,6 +516,7 @@ function Relays({ plan, reload }: { plan: MeetPlan; reload: () => void }) {
     try {
       const r = await api<{ id: number }>(`/meets/${plan.id}/relays`, { method: "POST", json: { relay, sex, squad } });
       setNote(passedOver(await api<Filled>(`/meets/${plan.id}/relays/${r.id}/fill`, { method: "POST" })));
+      setOpen(new Set(open).add(r.id));
       reload();
     } catch (err) { setError((err as Error).message); }
   }
@@ -440,9 +551,20 @@ function Relays({ plan, reload }: { plan: MeetPlan; reload: () => void }) {
           These are medians from high school crews in our data (the 4x800 is slower than open 800s, so it adds time). Change it per relay to match your team.
         </HowItWorks>
       </form>
-      {plan.relay_teams.map((t) => (
-        <RelayCard key={t.id} plan={plan} team={t} options={options[`${t.leg_event}|${t.sex}`] ?? []} reload={reload} />
-      ))}
+      {plan.relay_teams.length > 0 && (
+        <div className="panel events">
+          <div className="row between" style={{ flexWrap: "nowrap" }}>
+            <h2 style={{ margin: 0 }}>Relays <span className="muted small">Estimated Times</span></h2>
+            <button type="button" className="link small" onClick={() => setOpen(allOpen ? new Set() : new Set(plan.relay_teams.map((t) => t.id)))}>
+              {allOpen ? "Close All" : "Open All"}
+            </button>
+          </div>
+          {plan.relay_teams.map((t) => (
+            <RelayCard key={t.id} plan={plan} team={t} options={options[`${t.leg_event}|${t.sex}`] ?? []} reload={reload}
+              open={open.has(t.id)} onToggle={() => toggle(t.id)} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -457,6 +579,7 @@ function MeetPage() {
   const [tab, setTab] = useState<"entries" | "relays">("entries");
   const [editing, setEditing] = useState<MeetForm | null>(null);
   const [openEvents, setOpenEvents] = useState<Set<string>>(new Set());
+  const [openRelays, setOpenRelays] = useState<Set<number>>(new Set());
   const [error, setError] = useState("");
 
   const load = useCallback(() => api<MeetPlan>(`/meets/${id}`).then(setPlan).catch((e) => setError(e.message)), [id]);
@@ -477,6 +600,8 @@ function MeetPage() {
 
   if (!plan || !meta) return error ? <p className="err">{error}</p> : <p className="muted">Loading…</p>;
   const relayCount = plan.relay_teams.length;
+  const raced = plan.date <= plan.today;
+  const addEntries = <AddEntries plan={plan} meta={meta} onAdded={(key) => { setOpenEvents((s) => new Set(s).add(key)); load(); }} />;
   return (
     <div className="stack">
       <div className="row between">
@@ -509,18 +634,20 @@ function MeetPage() {
       {error && <p className="err">{error}</p>}
       <div className="row between">
         <div className="tabs" style={{ marginBottom: 0 }}>
-          <button className={tab === "entries" ? "active" : undefined} onClick={() => setTab("entries")}>Entries ({plan.entries.length})</button>
+          <button className={tab === "entries" ? "active" : undefined} onClick={() => setTab("entries")}>{raced ? "Results" : "Entries"} ({plan.entries.length})</button>
           <button className={tab === "relays" ? "active" : undefined} onClick={() => setTab("relays")}>Relays ({relayCount})</button>
         </div>
-        <EventLimit plan={plan} reload={load} />
+        {plan.upcoming && <EventLimit plan={plan} reload={load} />}
       </div>
       <OverLimit plan={plan} />
       {tab === "entries" ? (
         <>
-          <AddEntries plan={plan} meta={meta} onAdded={(key) => { setOpenEvents((s) => new Set(s).add(key)); load(); }} />
+          {raced && <MeetSummaryBar plan={plan} onEnter={() => setOpenEvents(new Set(plan.entries.filter((r) => r.result === null).map((r) => groupKey(r.event, r.sex))))} />}
+          {plan.upcoming && addEntries}
           <Entries plan={plan} reload={load} open={openEvents} setOpen={setOpenEvents} />
+          {!plan.upcoming && addEntries}
         </>
-      ) : <Relays plan={plan} reload={load} />}
+      ) : <Relays plan={plan} reload={load} open={openRelays} setOpen={setOpenRelays} />}
     </div>
   );
 }

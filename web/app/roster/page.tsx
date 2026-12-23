@@ -64,6 +64,7 @@ function Roster() {
   const [group, setGroup] = useState("");
   const [event, setEvent] = useState("");
   const [sort, setSort] = useState<Sort>({ key: "name", desc: false });
+  const [filtering, setFiltering] = useState(false); // phones only: the filters are always out on a computer
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState({ first_name: "", last_name: "", sex: "M", grad_year: "", event_group: "" });
@@ -122,29 +123,35 @@ function Roster() {
     }
   }
 
+  // Above the list on a computer; behind the Filter button on phones.
+  const seasonBox = seasons && (
+    <>
+      <SeasonBar data={seasons} onChange={setSeasons} />
+      <HowItWorks>
+        The current season is what athlete pages, season bests and formulas use. Automatic follows the calendar: cross
+        country from August to December 9, indoor from December 10 through February, outdoor from March to July. Pick a
+        season to stay on it.
+      </HowItWorks>
+    </>
+  );
+  const filtersOn = [sex, group, event, showInactive].filter(Boolean).length;
+
   return (
     <div className="stack roster">
-      <div className="row between">
+      <div className="row between page-top">
         <div>
           <h1>Roster</h1>
           <div className="muted small">{rows ? `${rows.length} athletes${seasonLabel ? ` · ${seasonLabel}` : ""}` : "Loading…"}</div>
         </div>
         <div className="row">
           <Link href="/import" className="hide-mobile"><button className="secondary">Import Spreadsheet</button></Link>
-          <Link href="/import/athletic"><button className="secondary">Import from Athletic.net</button></Link>
+          <Link href="/import/athletic" className="hide-mobile"><button className="secondary">Import from Athletic.net</button></Link>
           <button onClick={() => setAdding(!adding)}>Add Athlete</button>
         </div>
       </div>
 
       {seasons && (
-        <div>
-          <SeasonBar data={seasons} onChange={setSeasons} />
-          <HowItWorks>
-            The current season is what athlete pages, season bests and formulas use. Automatic follows the calendar: cross
-            country from August to December 9, indoor from December 10 through February, outdoor from March to July. Pick a
-            season to stay on it.
-          </HowItWorks>
-        </div>
+        <div className="hide-mobile">{seasonBox}</div>
       )}
 
       {adding && (
@@ -164,8 +171,11 @@ function Roster() {
       {error && <div className="err">{error}</div>}
 
       <div className="panel">
-        <div className="row filters">
+        <div className={`row filters${filtering ? " open" : ""}`}>
           <input placeholder="Search Name" aria-label="Search name" value={q} onChange={(e) => setQ(e.target.value)} />
+          <button type="button" className="secondary show-mobile" aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>
+            {filtering ? "Done" : `Filter${filtersOn ? ` (${filtersOn})` : ""}`}
+          </button>
           <select value={sex} onChange={(e) => setSex(e.target.value)} aria-label="Boys or girls">
             <option value="">Boys and Girls</option><option value="M">Boys</option><option value="F">Girls</option>
           </select>
@@ -189,6 +199,7 @@ function Roster() {
             <option value="behind">Sort: Furthest Behind</option>
           </select>
           <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Show Inactive</label>
+          <div className="show-mobile filter-season">{seasonBox}</div>
         </div>
         {rows && rows.length === 0 ? (
           <p className="muted">No athletes yet. Add one, or import your roster from a spreadsheet.</p>
