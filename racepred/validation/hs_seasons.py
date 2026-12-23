@@ -47,7 +47,7 @@ import numpy as np
 
 from racepred.db import connect
 from racepred.models import hs_middle
-from server.coach_api.predictions import MarkIn, predict_all
+from server.coach_api.predictions import LOOKBACK_DAYS, MarkIn, predict_all
 
 EVENTS = ("100m", "200m", "400m", "800m", "1600m")
 SANE = {"100m": (9.8, 20.0), "200m": (19.5, 40.0), "400m": (44.0, 95.0), "800m": (100.0, 240.0),
@@ -78,6 +78,8 @@ class Case:
     xc: float | None = None  # best XC of the most recent fall, as a target-distance time
     xc_growth: float | None = None  # change in that from the fall before (negative = faster)
     opener: float | None = None  # opener fit (leave one team out)
+    n_year: int = 0  # races in the event in the year before
+    app_range: tuple[float, float] | None = None  # the app's range around `app`
     extra: dict = field(default_factory=dict)
 
 
@@ -136,7 +138,8 @@ def build_cases(hist, info) -> list[Case]:
             if not prior:
                 continue
             res = predict_all(prior, [], sex, t.date - dt.timedelta(days=1), hs_adjust=False)
-            app = next((p["prediction"] for p in res["predictions"] if p["event"] == t.event), None)
+            got = next((p for p in res["predictions"] if p["event"] == t.event), None)
+            app = got["prediction"] if got else None
             xc, growth = _xc_inputs(prior, t.event, t.date)
             cases.append(Case(
                 aid, team, sex, t.event, season, t.mark,
@@ -144,6 +147,8 @@ def build_cases(hist, info) -> list[Case]:
                 sb=min(map(_fat, same)) if same else None,
                 prev_best=min(map(_fat, prev)) if prev else None,
                 n_prior=len(same), app=app, xc=xc, xc_growth=growth,
+                n_year=sum(m.event == t.event and (t.date - m.date).days <= LOOKBACK_DAYS for m in track),
+                app_range=(got["range_low"], got["range_high"]) if got else None,
             ))
     return cases
 

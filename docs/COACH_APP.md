@@ -125,8 +125,12 @@ the same kind, indoor against indoor).
 
 Current Fitness after a long gap is slower and wider than the last race's
 range on purpose: the middle-distance model counts days since the last race,
-and the high school correction treats the next race as a season opener. The
-panel says so when the last race is more than two months old.
+and the high school correction treats the next race as a season opener. In
+every event the range stays wider until the athlete has raced it this season
+(August to July, so an indoor race counts), because the first race of a season
+is the hardest to call; the 100 and 200 predictions also shift slightly, toward
+slower for athletes with many races last year. Measured on 10 high school
+teams, see reports/season_openers_v1.md. The panel says so when the last race is more than two months old.
 
 ## Meet planner
 

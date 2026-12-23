@@ -34,4 +34,9 @@ def test_app_applies_correction_and_can_turn_it_off():
     on = _p(predict_all(marks, [], "M", day), "1600m")
     assert on["prediction"] != off["prediction"]
     assert any("season opener" in u and "cross country" in u for u in on["inputs_used"])
+    assert on["range_low"] < on["prediction"] < on["range_high"]
+    # Once there is a race this spring, the correction moves the range without resizing it.
+    marks.append(MarkIn(dt.date(2027, 3, 25), "1600m", 284.0))
+    off = _p(predict_all(marks, [], "M", day, hs_adjust=False), "1600m")
+    on = _p(predict_all(marks, [], "M", day), "1600m")
     assert abs((on["range_high"] - on["range_low"]) - (off["range_high"] - off["range_low"])) < 0.02
