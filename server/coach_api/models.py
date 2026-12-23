@@ -217,7 +217,7 @@ class Workout(Base):
     """One set of a logged workout (same shape as the 2027 workout log sheet).
 
     Optional: coaches log only what they choose. Only a few types feed the
-    models today (flying 30s, 150/200/300 special endurance reps); the rest
+    models today (flying 30s, 120/150/200/300 sprint reps); the rest
     are kept so they can be tested against race results later.
     """
     __tablename__ = "workouts"

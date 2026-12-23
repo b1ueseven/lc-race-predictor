@@ -24,6 +24,8 @@ What the data cannot tell us yet:
 * Hand times. A hand-timed 100 PR gets the standard +0.24 s conversion.
 * Flying 30 (hand-timed, ~30 m run-in). **The conversion is a guess**,
   not fitted, because no results data has workouts.
+* 120/150/200/300 workout reps nudge the blend by at most 0.10 s. **Also a
+  guess**, see sprint_reps.
 * Fatigue and "Championship/Tapered" adjustments. **Also guesses**, at
   about half the 200m values.
 
@@ -33,6 +35,7 @@ numbers in reports/model_100_v1.md.
 
 from __future__ import annotations
 
+from racepred.models import model_200, sprint_reps
 from racepred.models.baseline_400 import SEXES, InputError
 from racepred.models.model_200 import PREDICTION_TYPES
 
@@ -102,6 +105,7 @@ def predict_100(
     fatigue=3,
     prediction_type="Current Fitness",
     sex="M",
+    reps=(),
 ):
     """Predict a 100m time (electronic) in seconds. None when nothing is entered.
 
@@ -110,6 +114,7 @@ def predict_100(
     pr_100_wind and recent_100_wind are the wind readings for those marks,
     if known: the marks are converted to still air before blending, so a
     wind-aided mark still counts but isn't taken at face value.
+    reps are workout reps (sprint_reps.Rep); they need another mark to nudge.
     """
     for name, value in (("100m PR", pr_100), ("Recent 100m", recent_100), ("200m PR", pr_200),
                         ("60m PR", pr_60), ("400m PR", pr_400), ("Flying 30", fly_30)):
@@ -160,6 +165,10 @@ def predict_100(
         return None
 
     prediction = sum(v * w for _, v, w in estimates) / sum(w for _, _, w in estimates)
+    mult, offset = model_200.CONVERSIONS[sex]["100"]
+    nudge = sprint_reps.nudge("100m", sex, prediction, prediction * mult + offset, reps)
+    prediction += nudge["shift"]
+    warnings += nudge["warnings"]
     prediction += (fatigue - FATIGUE_NEUTRAL) * FATIGUE_PER_POINT
     if prediction_type == "Championship/Tapered":
         prediction -= TAPER_GAIN
@@ -174,4 +183,5 @@ def predict_100(
         "range_high": prediction + high,
         "range_coverage": RANGE_COVERAGE,
         "warnings": warnings,
+        "rep_notes": nudge["notes"],
     }

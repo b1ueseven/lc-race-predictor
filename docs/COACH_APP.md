@@ -42,6 +42,7 @@ using the past year of marks:
 | 4x400 split | most recent 400 relay split |
 | Flying 30 (100/200) | best rep of the most recent flying 30 workout, past 6 weeks |
 | Special endurance (400) | best rep of the most recent 150/200/300 special endurance set, past 6 weeks |
+| Sprint reps (100/200) | fastest 120, 150, 200 and 300 rep from special endurance, speed endurance, acceleration and time trial workouts, past 6 weeks |
 | 800/1600 | every 400-5000 track race and XC 5K/6K/8K race in the past year |
 
 Sprint hand times get +0.24 s (55-200) or +0.14 s (400) before use. In
@@ -49,6 +50,14 @@ spreadsheet imports, a sprint time given to tenths is treated as hand
 timed unless a timing column says otherwise. Other workout types and
 mileage are stored, not yet used: they will be fitted once a season of
 logs sits next to race results.
+
+Sprint reps nudge the 100 by at most 0.10 s and the 200 by at most 0.20 s
+(`racepred/models/sprint_reps.py`). Shorter reps count more for the 100,
+longer ones for the 200. The sizes are guesses until a season of workouts
+sits next to race results. Training reps only count when they are faster than
+the other marks suggest, because a controlled rep says little about top
+speed; time trials count both ways. Reps are treated as hand timed (+0.24 s)
+unless logged as FAT, and running starts are left out.
 
 After every change (new race, edit, delete, workout, import) the app
 saves a prediction snapshot in the current season. Each athlete page also

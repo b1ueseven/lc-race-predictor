@@ -1,0 +1,98 @@
+from datetime import date, timedelta
+
+import pytest
+
+from racepred.models.baseline_400 import InputError
+from racepred.models.model_100 import predict_100
+from racepred.models.model_200 import predict_200
+from racepred.models.sprint_reps import DISTANCES, MAX_SHIFT, PULL, Rep, expected_time, nudge
+from server.coach_api.predictions import MarkIn, WorkoutIn, predict_all
+
+TODAY = date(2026, 5, 1)
+MARKS = [MarkIn(TODAY - timedelta(days=20), "100m", 11.5), MarkIn(TODAY - timedelta(days=10), "200m", 23.4)]
+
+
+def workout(kind, dist, times, days=5, **kw):
+    return WorkoutIn(TODAY - timedelta(days=days), kind, dist, times, **kw)
+
+
+def run(*workouts):
+    res = predict_all(MARKS, list(workouts), "M", TODAY)
+    return {p["event"]: p for p in res["predictions"]}
+
+
+def test_curve_passes_through_the_races_and_is_ordered():
+    for d, t in ((100, 11.0), (200, 22.4), (400, 50.6)):
+        assert expected_time(d, 11.0, 22.4, 50.6) == pytest.approx(t)
+    times = [expected_time(d, 11.0, 22.4, 50.6) for d in (100, 120, 150, 200, 300, 400)]
+    assert times == sorted(times)
+
+
+@pytest.mark.parametrize("distance", DISTANCES)
+def test_fast_rep_helps_both_events(distance):
+    fast = Rep(distance, expected_time(distance, 11.5, 23.4, 52.6) * 0.96, hand_timed=False)
+    assert predict_100(pr_100=11.5, reps=[fast])["prediction"] < 11.5
+    assert predict_200(pr_200=23.4, reps=[fast])["prediction"] < 23.4
+
+
+def test_short_reps_count_more_for_the_100_and_long_ones_for_the_200():
+    assert PULL["100m"][120] > PULL["100m"][150] > PULL["100m"][200] > PULL["100m"][300]
+    assert PULL["200m"][120] < PULL["200m"][150] < PULL["200m"][300]
+
+
+def test_controlled_training_rep_never_slows_but_time_trial_does():
+    slow = expected_time(150, 11.5, 23.4, 52.6) * 1.04
+    assert nudge("100m", "M", 11.5, 23.4, [Rep(150, slow)])["shift"] == 0
+    assert nudge("100m", "M", 11.5, 23.4, [Rep(150, slow, all_out=True)])["shift"] > 0
+
+
+@pytest.mark.parametrize("event", ["100m", "200m"])
+def test_all_reps_together_stay_under_the_cap(event):
+    for factor in (0.93, 1.07):
+        reps = [Rep(d, expected_time(d, 11.5, 23.4, 52.6) * factor, True, False) for d in DISTANCES]
+        assert abs(nudge(event, "M", 11.5, 23.4, reps)["shift"]) == pytest.approx(MAX_SHIFT[event])
+
+
+def test_unlikely_rep_is_left_out_with_a_warning():
+    got = nudge("200m", "M", 11.5, 23.4, [Rep(150, 14.0)])
+    assert got["shift"] == 0 and got["warnings"]
+
+
+def test_bad_rep_and_reps_alone():
+    with pytest.raises(InputError):
+        predict_100(pr_100=11.5, reps=[Rep(130, 15.0)])
+    with pytest.raises(InputError):
+        predict_200(pr_200=23.4, reps=[Rep(150, 0)])
+    assert predict_100(reps=[Rep(150, 17.0)]) is None
+
+
+@pytest.mark.parametrize("kind", ["Special endurance", "Speed endurance", "Acceleration / speed", "Other time trial"])
+def test_logged_120_moves_the_100_and_200(kind):
+    base, got = run(), run(workout(kind, 120, [13.4, 13.1]))
+    for event in ("100m", "200m"):
+        assert got[event]["prediction"] < base[event]["prediction"]
+        assert any(x.startswith("120 ") and "13.10" in x for x in got[event]["inputs_used"])
+    # The likely range moves with the prediction and keeps its width.
+    width = lambda p: p["range_high"] - p["range_low"]  # noqa: E731
+    assert width(got["100m"]) == pytest.approx(width(base["100m"]), abs=0.021)
+
+
+@pytest.mark.parametrize("w", [
+    workout("Tempo", 150, [16.5]),
+    workout("Relay split (practice)", 200, [22.5]),
+    workout("Special endurance", 150, [16.5], days=50),
+    workout("Special endurance", 150, [16.5], start="Flying"),
+    workout("Special endurance", 250, [29.0]),
+])
+def test_workouts_that_do_not_count(w):
+    base, got = run(), run(w)
+    assert got["100m"] == base["100m"] and got["200m"] == base["200m"]
+
+
+def test_hand_timing_and_fastest_rep():
+    hand = run(workout("Special endurance", 150, [16.4]))
+    fat = run(workout("Special endurance", 150, [16.4], timing="FAT"))
+    assert fat["200m"]["prediction"] < hand["200m"]["prediction"]
+    # A later, slower session doesn't hide a faster one.
+    both = run(workout("Special endurance", 150, [16.4]), workout("Special endurance", 150, [18.5], days=1))
+    assert both["200m"] == hand["200m"]

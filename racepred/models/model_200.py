@@ -20,9 +20,10 @@ Coach-entered extras (all optional, never required):
 * Flying 30 (hand-timed, ~30 m run-in), the way the coach records it.
   **This conversion is a guess**, not fitted, because no results data has
   workouts. Refit it once the team logs flying 30s alongside races.
-* No 150 rep: the coach's 150s are run at about 95% of 400 PR pace, so
-  the rep time mostly repeats the 400 PR (already an input) and says
-  little about 200 speed.
+* 120/150/200/300 workout reps nudge the blend by at most 0.20 s. **Also a
+  guess**, see sprint_reps. The coach's 150s are often run at about 95% of
+  400 PR pace, which says little about 200 speed, so training reps only
+  count when they are faster than the other marks suggest.
 * Fatigue and "Championship/Tapered" adjustments. **Also guesses**, kept
   at about half the 400m values.
 
@@ -32,6 +33,7 @@ numbers above.
 
 from __future__ import annotations
 
+from racepred.models import sprint_reps
 from racepred.models.baseline_400 import PREDICTION_TYPES as _ALL_TYPES
 from racepred.models.baseline_400 import SEXES, InputError
 
@@ -76,8 +78,12 @@ def predict_200(
     fatigue=3,
     prediction_type="Current Fitness",
     sex="M",
+    reps=(),
 ):
-    """Predict a 200m time in seconds. Returns None when nothing is entered."""
+    """Predict a 200m time in seconds. Returns None when nothing is entered.
+
+    reps are workout reps (sprint_reps.Rep); they need another mark to nudge.
+    """
     for name, value in (("100m PR", pr_100), ("200m PR", pr_200), ("Recent 200m", recent_200),
                         ("400m PR", pr_400), ("Flying 30", fly_30)):
         if value is not None and value <= 0:
@@ -113,6 +119,10 @@ def predict_200(
         return None
 
     prediction = sum(v * w for _, v, w in estimates) / sum(w for _, _, w in estimates)
+    mult, offset = conv["100"]
+    nudge = sprint_reps.nudge("200m", sex, (prediction - offset) / mult, prediction, reps)
+    prediction += nudge["shift"]
+    warnings += nudge["warnings"]
     prediction += (fatigue - FATIGUE_NEUTRAL) * FATIGUE_PER_POINT
     if prediction_type == "Championship/Tapered":
         prediction -= TAPER_GAIN
@@ -126,4 +136,5 @@ def predict_200(
         "range_high": prediction + high,
         "range_coverage": RANGE_COVERAGE,
         "warnings": warnings,
+        "rep_notes": nudge["notes"],
     }
