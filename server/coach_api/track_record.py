@@ -153,8 +153,7 @@ def build(db: Session, team_id: int, today: date, season_id: int | None = None, 
         marks_by_id.update({m.id: m for m in rows})
         marks = [P.MarkIn(m.date, m.event, m.mark, m.kind, m.venue, m.hand_timed, m.wind, m.season_id, m.id)
                  for m in rows]
-        workouts = [P.WorkoutIn(w.date, w.workout_type, w.distance_m, list(w.rep_times or []), w.fatigue)
-                    for w in by["workouts"][a.id]]
+        workouts = [P.WorkoutIn.from_row(w) for w in by["workouts"][a.id]]
         engine = {m.id: m for m in marks}
         checked = set()
         for r in C.replay(marks, workouts, a.sex, None, formulas, by["picks"][a.id],

@@ -4,10 +4,12 @@ import { Prediction, Predictions, Profile } from "@/lib/api";
 import { HowItWorks } from "@/components/HowItWorks";
 import { eventName, fmtTime } from "@/lib/format";
 
+const FATIGUE = ["Fatigue 1 (Fresh)", "Fatigue 2", "Fatigue 3 (Normal)", "Fatigue 4", "Fatigue 5 (Exhausted)"];
 const ORDER = ["100m", "200m", "400m", "800m", "1600m"];
 
-export function PredictionsPanel({ data, seasonBests, type, setType, types }: {
+export function PredictionsPanel({ data, seasonBests, type, setType, types, fatigue, setFatigue }: {
   data: Predictions; seasonBests: Record<string, number>; type: string; setType: (t: string) => void; types: string[];
+  fatigue: number; setFatigue: (n: number) => void;
 }) {
   const preds = [...data.predictions].sort((a, b) => ORDER.indexOf(a.event) - ORDER.indexOf(b.event));
   const own = preds.filter((p) => p.has_own_mark);
@@ -16,12 +18,20 @@ export function PredictionsPanel({ data, seasonBests, type, setType, types }: {
     <div className="panel">
       <div className="row between">
         <h2 style={{ margin: 0 }}>Predictions</h2>
-        <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Prediction type">
-          {types.map((t) => <option key={t}>{t}</option>)}
-        </select>
+        <div className="row">
+          <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Prediction type">
+            {types.map((t) => <option key={t}>{t}</option>)}
+          </select>
+          <select value={fatigue} onChange={(e) => setFatigue(Number(e.target.value))} aria-label="Fatigue level">
+            {FATIGUE.map((label, i) => <option key={label} value={i + 1}>{label}</option>)}
+          </select>
+        </div>
       </div>
       {type === "Next Season Potential" && (
         <p className="muted small">Next spring&apos;s likely season best. For the 800m and 1600m it comes from last spring and this fall&apos;s cross country.</p>
+      )}
+      {fatigue !== 3 && (
+        <p className="muted small">Fatigue changes the 100m, 200m and 400m here only. It isn&apos;t saved or used on other pages.</p>
       )}
       {(data.notes ?? []).map((n) => <p key={n} className="muted small">{n}</p>)}
       {preds.length === 0 ? (

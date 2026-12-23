@@ -124,6 +124,25 @@ def test_workouts_are_optional_and_refine(coach):
     assert again["prediction"] == after["prediction"]
 
 
+def test_workout_effort_is_saved_used_and_deleted(coach):
+    from coach_api.db import SessionLocal
+    from coach_api.models import WorkoutEffort
+    a = add_athlete(coach)
+    coach.post(f"/athletes/{a['id']}/marks", json={"date": d(10), "event": "200m", "mark": 23.5})
+    body = {"date": d(3), "workout_type": "Special endurance", "distance_m": 150, "rep_times": [17.6]}
+    pred = lambda r: next(p["prediction"] for p in r.json()["predictions"]["predictions"]  # noqa: E731
+                          if p["event"] == "200m")
+    plain = coach.post(f"/athletes/{a['id']}/workouts", json=body)
+    rated = coach.post(f"/athletes/{a['id']}/workouts", json={**body, "effort": 93})
+    assert plain.json()["workout"]["effort"] is None and rated.json()["workout"]["effort"] == 93
+    assert pred(rated) < pred(plain)
+    assert coach.post(f"/athletes/{a['id']}/workouts", json={**body, "effort": 20}).status_code == 422
+    wid = rated.json()["workout"]["id"]
+    assert pred(coach.delete(f"/workouts/{wid}")) == pred(plain)
+    with SessionLocal() as db:
+        assert db.get(WorkoutEffort, wid) is None
+
+
 def test_middle_distance_and_xc(coach):
     a = add_athlete(coach, sex="F", event_group="Distance")
     coach.post(f"/athletes/{a['id']}/marks", json={"date": d(30), "event": "5000m", "mark": "19:40",
@@ -290,13 +309,13 @@ def test_workout_log_import(coach):
     from datetime import datetime
     header = ["Date", "Athlete ID", "Workout type", "Workout description", "Reps", "Distance (m)",
               "Rep times (s)", "Rest between reps (min)", "Timing", "Start", "Fatigue 1-5", "Relay leg",
-              "Conditions", "Notes", "Entered by", "Target time per rep (s)"]
+              "Conditions", "Notes", "Entered by", "Target time per rep (s)", "Effort %"]
     log = _xlsx({"Log": [header,
                          [datetime(2027, 3, 9), "EX-001", "Special endurance", None, 3, 300, "38.2, 38.9", 10,
-                          "Hand", "Standing", 3, None, None, "EXAMPLE ROW, delete", "AB", None],
+                          "Hand", "Standing", 3, None, None, "EXAMPLE ROW, delete", "AB", None, None],
                          [datetime.combine(TODAY - timedelta(days=2), datetime.min.time()), "LC-001",
                           "Flying 30 test", None, 2, 30, "3.41, 3.38", 4, "Hand", "Flying", 2, None, None,
-                          None, "AB", None]]})
+                          None, "AB", None, 0.95]]})
     pv = _upload(coach, "/imports/preview", "workouts", "log.xlsx", log).json()
     assert pv["sheet"] == "Log"
     res = _upload(coach, "/imports/commit", "workouts", "log.xlsx", log, mapping=json.dumps(pv["suggested"]),
@@ -305,6 +324,7 @@ def test_workout_log_import(coach):
     a = coach.get("/athletes").json()[0]
     hist = coach.get(f"/athletes/{a['id']}/history").json()
     assert hist["workouts"][0]["rep_times"] == [3.41, 3.38]
+    assert hist["workouts"][0]["effort"] == 95
 
 
 def test_import_requires_columns(coach):

@@ -127,12 +127,19 @@ def predict_400(
     prediction_type,
     sex: str = "M",
     next_season_gain: float | None = None,
+    special_controlled: bool = False,
 ):
     """Predict a 400m time. Same inputs and outputs as the original model,
     plus sex ("M" by default, which reproduces the original numbers).
 
     next_season_gain overrides the Next Season Potential gain that the
     original limiter would pick (the app passes the event profile's).
+
+    special_controlled marks the special endurance rep as a training rep of
+    unknown effort. It then only counts when it converts to something faster
+    than the other marks, because a controlled rep says nothing about how fast
+    the athlete can run, and it can't make a prediction on its own. False (the
+    default) always counts it, as the original model did.
 
     Returns None when no marks are given. Raises InputError for invalid
     input. The result dict has the original keys plus "warnings".
@@ -156,6 +163,7 @@ def predict_400(
 
     warnings = []
     estimates = []
+    special_counted = False
 
     if pr_400 is not None:
         estimates.append(("400 PR", pr_400, PR_400_WEIGHT))
@@ -188,7 +196,12 @@ def predict_400(
                 f"(supported: {supported})."
             )
         mult, offset, weight, label = SPECIAL_ENDURANCE[special_distance]
-        estimates.append((label, special_time * mult + offset, weight))
+        converted = special_time * mult + offset
+        others = sum(w for _, _, w in estimates)
+        special_counted = not special_controlled or (
+            others > 0 and converted < sum(v * w for _, v, w in estimates) / others)
+        if special_counted:
+            estimates.append((label, converted, weight))
         warning = special_endurance_warning(special_distance, special_time)
         if warning:
             warnings.append(warning)
@@ -221,6 +234,7 @@ def predict_400(
         "range_coverage": RANGE_COVERAGE,
         "limiter": limiter,
         "warnings": warnings,
+        "special_counted": special_counted,
     }
 
 
