@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { HowItWorks } from "@/components/HowItWorks";
 import Shell from "@/components/Shell";
+import { PrBadge, PrCount, prGain } from "@/components/Pr";
 import { MeetFields, MeetForm } from "@/components/MeetFields";
 import { api, Candidate, MeetEntryRow, MeetPlan, Meta, RelayTeam } from "@/lib/api";
 import { eventName, fmtTime, parseTime, sexLabel, usDate } from "@/lib/format";
@@ -226,7 +227,8 @@ function ResultCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onS
   if (r.result !== null) {
     return (
       <>
-        <b>{fmtTime(r.result)}</b>{r.pr && <span className="badge pr sb">PR</span>}
+        <b>{fmtTime(r.result)}</b>{r.pr && <PrBadge pop={savedId !== null} />}
+        {r.pr_gain !== null && <div className="small good-text nowrap">{prGain(r.pr_gain)} faster</div>}
         {savedId !== null && <div><button type="button" className="link small" disabled={busy} onClick={undo}>Undo</button></div>}
         {error && <div className="err small">{error}</div>}
       </>
@@ -251,6 +253,7 @@ function ResultCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onS
 function MeetSummaryBar({ plan, onEnter }: { plan: MeetPlan; onEnter: () => void }) {
   const ran = plan.entries.filter((r) => r.result !== null);
   const judged = ran.filter((r) => r.error !== null);
+  const prs = ran.filter((r) => r.pr);
   const missing = plan.entries.length - ran.length;
   if (!plan.entries.length) return null;
   return (
@@ -263,7 +266,7 @@ function MeetSummaryBar({ plan, onEnter }: { plan: MeetPlan; onEnter: () => void
         </div>
         <div className="stat-block">
           <div className="stat-label">PRs</div>
-          <div className="stat-value">{ran.filter((r) => r.pr).length}</div>
+          <div className={`stat-value${prs.length ? " good" : ""}`}>{prs.length}</div>
           <div className="stat-sub">Beat every earlier race</div>
         </div>
         <div className="stat-block">
@@ -277,6 +280,35 @@ function MeetSummaryBar({ plan, onEnter }: { plan: MeetPlan; onEnter: () => void
           <div className="stat-sub">Inside the likely range</div>
         </div>
       </div>
+      <MeetPrs rows={prs} />
+    </div>
+  );
+}
+
+const PRS_SHOWN = 6;
+
+/** Everyone who set a PR at the meet, biggest improvement for the distance first. */
+function MeetPrs({ rows }: { rows: MeetEntryRow[] }) {
+  const [all, setAll] = useState(false);
+  if (!rows.length) return null;
+  const size = (r: MeetEntryRow) => (r.pr_gain ?? 0) / (r.result ?? 1);
+  const ranked = [...rows].sort((a, b) => size(b) - size(a));
+  return (
+    <div className="meet-prs">
+      <h2>New PRs</h2>
+      <ul>
+        {(all ? ranked : ranked.slice(0, PRS_SHOWN)).map((r) => (
+          <li key={r.id}>
+            <Link href={`/athletes/${r.athlete_id}`}>
+              <span className="meet-pr-who"><b>{r.name}</b><span className="muted small">{eventName(r.event)}</span></span>
+              <span className="meet-pr-time"><b className="mono">{fmtTime(r.result)}</b><span className="good-text small">{prGain(r.pr_gain ?? 0)} faster</span></span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {rows.length > PRS_SHOWN && (
+        <button type="button" className="link small see-all" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show Fewer" : `See All ${rows.length}`}</button>
+      )}
     </div>
   );
 }
@@ -324,7 +356,7 @@ function Entries({ plan, reload, open, setOpen }: {
       {groups.map((g) => (
         <section className="event-group" key={g.key}>
           <button className="collapse-head" aria-expanded={open.has(g.key)} onClick={() => toggle(g.key)}>
-            <h2 style={{ margin: 0 }}>{sexLabel(g.sex)} {eventName(g.event)} <span className="muted small">({g.rows.length})</span></h2>
+            <h2 style={{ margin: 0 }}>{sexLabel(g.sex)} {eventName(g.event)} <span className="muted small">({g.rows.length})</span>{raced && <PrCount n={g.rows.filter((r) => r.pr).length} />}</h2>
             <span className="muted small event-preview">
               {!open.has(g.key) && g.rows.slice(0, PREVIEW).map((r) => {
                 const t = raced ? r.result : r.predicted ?? r.season_best ?? r.year_best;
@@ -344,7 +376,7 @@ function Entries({ plan, reload, open, setOpen }: {
             </tr></thead>
             <tbody>
               {g.rows.map((r, i) => (
-                <tr key={r.id}>
+                <tr key={r.id} className={raced && r.pr ? "pr-row" : undefined}>
                   <td className={`muted${raced ? " hide-mobile" : ""}`}>{i + 1}</td>
                   <td>
                     <Link href={`/athletes/${r.athlete_id}`}>{r.name}</Link>{!raced && <EventsBadge n={r.events_at_meet} limit={plan.event_limit} />}

@@ -15,6 +15,7 @@ from .. import athlete_import as AI
 from .. import coach_inputs as C
 from .. import predictions as P
 from .. import progress as PG
+from .. import prs as PR
 from ..db import get_db
 from ..events import EVENTS, KINDS, RELAY_LEGS, VENUES, XC_EVENTS
 from ..models import Athlete, CoachPick, Mark, Mileage, PredictionSnapshot, Season, Workout
@@ -107,8 +108,10 @@ def create_athlete(body: AthleteIn, ctx: Ctx = Depends(current), db: Session = D
 def get_profile(athlete_id: int, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
     a = get_athlete(db, ctx.team_id, athlete_id)
     counts: dict[int, int] = {}
-    for sid in db.scalars(select(Mark.season_id).where(Mark.athlete_id == a.id)).all():
-        counts[sid] = counts.get(sid, 0) + 1
+    marks = db.scalars(select(Mark).where(Mark.athlete_id == a.id)).all()
+    for m in marks:
+        counts[m.season_id] = counts.get(m.season_id, 0) + 1
+    new_prs = PR.new_prs(marks, C.today_local())
     current = _default_season(db, ctx.team_id, a.id)
     db.commit()
     # Every season the team has (so a newly added one can be picked), with this athlete's race count.
@@ -117,6 +120,7 @@ def get_profile(athlete_id: int, ctx: Ctx = Depends(current), db: Session = Depe
         "athlete": AthleteOut.model_validate(a).model_dump(),
         "seasons": [{**_season(s), "races": counts.get(s.id, 0)} for s in seasons],
         "current_season_id": current.id,
+        "new_prs": new_prs,
     }
 
 
@@ -209,9 +213,11 @@ def get_all_races(athlete_id: int, year: int | None = None, latest: bool = False
         whole = {}
         for m in db.scalars(select(Mark).where(Mark.athlete_id == a.id, Mark.season_id.in_(list(by_season)))):
             whole.setdefault(m.season_id, []).append(m)
+    prs = PR.pr_races(db.scalars(select(Mark).where(Mark.athlete_id == a.id, Mark.kind == "race")).all())
     return {"year": year, "years": [{"year": y, "races": counts[y]} for y in sorted(counts, reverse=True)],
             "seasons": [{**_season(s),
-                         "marks": [MarkOut.model_validate(m).model_dump(mode="json") for m in by_season[s.id]],
+                         "marks": [{**MarkOut.model_validate(m).model_dump(mode="json"), "pr": prs.get(m.id)}
+                                   for m in by_season[s.id]],
                          "season_bests": P.season_bests(whole[s.id])}
                         for s in seasons if s.team_id == ctx.team_id]}
 
@@ -284,8 +290,9 @@ def add_mark(athlete_id: int, body: MarkIn, ctx: Ctx = Depends(current), db: Ses
     db.add(m)
     db.flush()
     result = refresh(db, a, f"mark:{m.id}", m.season_id)
+    pr = PR.pr_races(db.scalars(select(Mark).where(Mark.athlete_id == a.id)).all()).get(m.id)
     db.commit()
-    return {"mark": MarkOut.model_validate(m).model_dump(mode="json"), "predictions": result}
+    return {"mark": {**MarkOut.model_validate(m).model_dump(mode="json"), "pr": pr}, "predictions": result}
 
 
 def _own_mark(db: Session, ctx: Ctx, mark_id: int) -> tuple[Mark, Athlete]:

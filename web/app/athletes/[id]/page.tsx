@@ -7,11 +7,12 @@ import { OpportunityPanel, PredictionsPanel } from "@/components/Insights";
 import { RaceForm, WorkoutForm } from "@/components/LogForms";
 import { ImportRaces } from "@/components/ImportRaces";
 import { AccuracyTab, CoachPanel } from "@/components/CoachPanel";
+import { NewPrs, PrBadge } from "@/components/Pr";
 import { ProgressPanel } from "@/components/ProgressChart";
-import { api, Athlete, CoachView, History, Mark, Meta, Predictions, Season } from "@/lib/api";
+import { api, Athlete, CoachView, History, Mark, Meta, StandingPr, Predictions, Season } from "@/lib/api";
 import { eventName, fmtTime, sexLabel, shortDate, usDate } from "@/lib/format";
 
-type ProfileResp = { athlete: Athlete; seasons: Season[]; current_season_id: number };
+type ProfileResp = { athlete: Athlete; seasons: Season[]; current_season_id: number; new_prs: StandingPr[] };
 type SeasonRaces = Season & { marks: Mark[]; season_bests: Record<string, number> };
 type RaceYear = { year: number; races: number };
 type RacesResp = { year: number | null; years: RaceYear[]; seasons: SeasonRaces[] };
@@ -140,6 +141,8 @@ function AthletePage() {
 
       {editing && <EditAthlete athlete={a} onDone={(deleted) => { if (deleted) router.push("/roster"); else { setEditing(false); loadInfo(); loadPreds(); } }} />}
 
+      {info.new_prs.length > 0 && <NewPrs prs={info.new_prs} />}
+
       {/* Top: predictions beside Furthest Behind and Your Prediction, both columns ending level (phones: one column, in that order). */}
       {!isNew && <div className="grid2 level">
         <div className="stack">
@@ -209,7 +212,7 @@ function AthletePage() {
                       <tr key={m.id}>
                         <td className="nowrap"><span className="hide-mobile">{usDate(m.date)}</span><span className="show-mobile-inline">{shortDate(m.date)}</span></td>
                         <td>{eventName(key)}{m.kind === "relay_split" && " Split"}{m.venue === "indoor" && <span className="hide-mobile"> (Indoor)</span>}</td>
-                        <td className="num nowrap">{fmtTime(m.mark)}{m.hand_timed && " h"}{m.wind !== null && <span className="muted small"> ({m.wind > 0 ? "+" : ""}{m.wind})</span>}{pb && <span className="badge sb">SB</span>}</td>
+                        <td className="num nowrap">{fmtTime(m.mark)}{m.hand_timed && " h"}{m.wind !== null && <span className="muted small"> ({m.wind > 0 ? "+" : ""}{m.wind})</span>}{m.pr && <PrBadge past={!m.pr.current} />}{pb && !m.pr?.current && <span className="badge sb">SB</span>}</td>
                         <td className="small">{meetText(m)}</td>
                         <td className="num"><button className="link small" onClick={() => del(`/marks/${m.id}`)} aria-label="Delete race"><span className="hide-mobile">Delete</span><span className="show-mobile-inline">✕</span></button></td>
                       </tr>

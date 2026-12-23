@@ -113,7 +113,13 @@ export type Mark = {
   round: string | null;
   notes: string | null;
   source: string;
+  /** Set on races that were a PR when they were run (race lists and just-saved races). */
+  pr?: PrInfo | null;
 };
+
+/** A race that beat every earlier race in the event. current: it still stands. */
+export type PrInfo = { event: string; previous: number; improvement: number; current: boolean };
+export type StandingPr = PrInfo & { id: number; mark: number; hand_timed: boolean; date: string; meet: string | null };
 
 export type Workout = {
   id: number;
@@ -307,6 +313,8 @@ export type MeetEntryRow = Candidate & {
   result: number | null; error: number | null; in_range: boolean | null;
   /** The result beat every earlier race in the event. */
   pr: boolean;
+  /** Seconds it took off the earlier best. */
+  pr_gain: number | null;
 };
 
 export type RelayLeg = Candidate & { leg_estimate: number | null; last_split: { mark: number; date: string } | null; events_at_meet: number };

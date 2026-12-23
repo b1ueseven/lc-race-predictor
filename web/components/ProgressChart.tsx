@@ -128,6 +128,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
       </div>
       <div className="chart-legend" aria-hidden>
         <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" className="pc-dot" /></svg>Actual Race Time</span>
+        {ev.points.length > 1 && <span><svg width="16" height="16"><circle cx="8" cy="8" r="7.5" className="pc-pr-ring" /><circle cx="8" cy="8" r="4.5" className="pc-dot pr" /></svg>PR</span>}
         {hasModel && <>
           <span><svg width="16" height="12"><line x1="1" y1="6" x2="15" y2="6" className="pc-tick" /></svg>App&apos;s Predicted Time</span>
           <span><svg width="12" height="14"><rect x="2" y="1" width="8" height="12" rx="3" className="pc-range" /></svg>App&apos;s Likely Range</span>
@@ -249,6 +250,9 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
   });
 
   // Date labels: every race when there is room, otherwise every k-th.
+  // The standing PR, marked in green (one race alone isn't a PR).
+  const prId = ev.points.length > 1 ? ev.points.reduce((b, p) => (p.time < b.time ? p : b), ev.points[0]).id : null;
+
   const every = Math.max(1, Math.ceil((narrow ? 40 : 46) / slotW));
 
   const hs = hover !== null ? slots[hover] : null;
@@ -321,7 +325,8 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
                   <line x1={x} x2={x} y1={y(p.predicted)} y2={y(p.time)} className="pc-gap" />
                   <line x1={x - tickW / 2} x2={x + tickW / 2} y1={y(p.predicted)} y2={y(p.predicted)} className="pc-tick" />
                 </>}
-                <circle cx={x} cy={y(p.time)} r={5} className={p.indoor ? "pc-dot indoor" : "pc-dot"} />
+                {p.id === prId && <circle cx={x} cy={y(p.time)} r={10} className="pc-pr-ring" />}
+                <circle cx={x} cy={y(p.time)} r={p.id === prId ? 6 : 5} className={`pc-dot${p.id === prId ? " pr" : ""}${p.indoor ? " indoor" : ""}`} />
               </g>
             );
           })}
