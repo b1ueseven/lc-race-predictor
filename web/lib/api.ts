@@ -91,6 +91,8 @@ export type Prediction = {
   warnings: string[];
   has_own_mark: boolean;
   equivalents: Record<string, number>;
+  /** How much workouts moved it, in seconds (negative = faster), and the one behind most of that. */
+  workouts?: { shift: number; date: string; distance_m: number; count: number } | null;
 };
 
 export type ProfileRow = { event: string; label: string; mark: number; expected: number; gap: number; spreads: number };

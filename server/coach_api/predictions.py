@@ -164,7 +164,7 @@ class Inputs:
             reps.append(sprint_reps.Rep(int(w.distance_m), min(float(t) for t in w.rep_times),
                                         time_trial=kind in TIME_TRIAL_TYPES,
                                         hand_timed=(w.timing or "").strip().lower() != "fat",
-                                        effort=w.effort / 100 if w.effort else None))
+                                        effort=w.effort / 100 if w.effort else None, source=w))
         return reps
 
     def middle_races(self) -> list[model_middle.Race]:
@@ -251,12 +251,13 @@ def _season_opener(event: str, res: dict, inp: Inputs, sex: str) -> dict:
 
 def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of: date,
                 prediction_type: str = "Current Fitness", fatigue: int = 3,
-                hs_adjust: bool = True) -> dict:
+                hs_adjust: bool = True, counted: dict | None = None) -> dict:
     """Predictions for every event the athlete's marks support, plus the event profile.
 
     hs_adjust: apply the high school 800/1600 correction (racepred.models.hs_middle) and the
     first-race-of-the-season one (racepred.models.season_opener). The validation turns it off to
     score the general models they are built on.
+    counted: pass a dict to have it filled with the workouts behind each event's prediction.
     """
     if prediction_type not in PREDICTION_TYPES:
         raise InputError(f"Unknown prediction type: {prediction_type!r}")
@@ -277,6 +278,10 @@ def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of:
 
     def add(event, result, used):
         used = [*used, *result.get("rep_notes", [])]
+        if counted is not None:
+            counted[event] = [r.source for r in result.get("reps_counted", [])]
+            if fly and event in ("100m", "200m"):
+                counted[event].append(fly[0])
         if hs_adjust and prediction_type != "Next Season Potential":
             result = _season_opener(event, result, inp, sex)
         if result.get("opener"):
@@ -351,7 +356,8 @@ def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of:
             mult, offset = model_200.CONVERSIONS[sex]["100"]
             got = sprint_reps.nudge("400m", sex, (t200 - offset) / mult, t200, rated, t400)
             result = with_rep()
-            moved = {**result, "rep_notes": got["notes"], "warnings": result["warnings"] + got["warnings"],
+            moved = {**result, "rep_notes": got["notes"], "reps_counted": got["counted"],
+                     "warnings": result["warnings"] + got["warnings"],
                      **{k: result[k] + got["shift"] for k in ("prediction", "range_low", "range_high")}}
             if got["counted"]:
                 return moved
@@ -363,7 +369,8 @@ def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of:
                 continue
             note = _fmt(f"{dist} special endurance (workout, best rep)", time)
             if result["special_counted"]:
-                return {**result, "rep_notes": [note]}
+                return {**result, "rep_notes": [note],
+                        "reps_counted": [sprint_reps.Rep(dist, time, source=w)]}
             skipped = skipped or {**result, "rep_notes": [f"{note} {sprint_reps.NO_CHANGE}"]}
         return skipped or with_rep()
 
@@ -389,6 +396,42 @@ def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of:
             if res is not None:
                 out["predictions"].append(_pack(event, res, res["inputs_used"], inp))
     return out
+
+
+def add_workout_effects(result: dict, marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of: date,
+                        prediction_type: str = "Current Fitness", fatigue: int = 3) -> dict:
+    """Say how much workouts moved each prediction: its "workouts" becomes None (no change), or the
+    shift in seconds (negative = faster), the workout behind most of it, and how many counted.
+
+    The shift is the prediction shown minus the one the same marks give with no workouts.
+    """
+    for p in result["predictions"]:
+        p["workouts"] = None
+    if not _window(workouts, as_of, WORKOUT_LOOKBACK_DAYS):
+        return result
+
+    def predict(ws, counted=None):
+        res = predict_all(marks, ws, sex, as_of, prediction_type, fatigue, counted=counted)
+        return {p["event"]: p["prediction"] for p in res["predictions"]}
+
+    counted: dict[str, list[WorkoutIn]] = {}
+    predict(workouts, counted)
+    without = predict([])
+    alone: dict[int, dict[str, float]] = {}
+    for p in result["predictions"]:
+        event, sources = p["event"], counted.get(p["event"], [])
+        if not sources or event not in without:
+            continue
+        shift = round(p["prediction"] - without[event], 2)
+        if not shift:
+            continue
+        for w in sources:
+            if id(w) not in alone:
+                alone[id(w)] = predict([w])
+        main = max(sources, key=lambda w: (alone[id(w)][event] - without[event]) * (1 if shift > 0 else -1))
+        p["workouts"] = {"shift": shift, "date": main.date.isoformat(), "distance_m": int(main.distance_m),
+                         "count": len(sources)}
+    return result
 
 
 def _join(events) -> str:

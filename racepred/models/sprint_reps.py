@@ -30,7 +30,7 @@ Refit them once a season of logged reps sits next to race results.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from racepred.models.baseline_400 import SPEED_CONVERSIONS, InputError
 
@@ -59,6 +59,7 @@ class Rep:
     time_trial: bool = False
     hand_timed: bool = True
     effort: float | None = None  # 0.9 = 90% of top speed for the distance; None = not logged
+    source: object = field(default=None, compare=False)  # the workout it came from, for the caller's use
 
     @property
     def all_out(self) -> bool:
@@ -100,13 +101,13 @@ def nudge(event: str, sex: str, t100: float, t200: float, reps, t400: float | No
     other events (t400 is worked out from t200 when it isn't given). At each
     distance the rep that helps most is used, or the fastest if none helps.
     Returns the shift in seconds, a note per distance, warnings for reps left
-    out, and whether any rep counted.
+    out, and the reps that counted.
     """
     if t400 is None:
         mult, offset = SPEED_CONVERSIONS[sex][200]
         t400 = t200 * mult + offset
     prediction = {"100m": t100, "200m": t200, "400m": t400}[event]
-    shift, notes, warnings, counted = 0.0, [], [], False
+    shift, notes, warnings, counted = 0.0, [], [], []
     by_distance: dict[int, list[tuple[float, float, Rep]]] = {}
     for rep in reps:
         _check(rep)
@@ -130,7 +131,7 @@ def nudge(event: str, sex: str, t100: float, t200: float, reps, t400: float | No
         elif pull == 0 and not rep.all_out:
             notes.append(f"{text} {NO_CHANGE}")
         else:
-            counted = True
+            counted.append(rep)
             shift += pull
             notes.append(f"{text}{' (hand +0.24)' if rep.hand_timed else ''}")
     limit = MAX_SHIFT[event]

@@ -6,7 +6,7 @@ from racepred.models.baseline_400 import InputError
 from racepred.models.model_100 import predict_100
 from racepred.models.model_200 import predict_200
 from racepred.models.sprint_reps import DISTANCES, MAX_SHIFT, PULL, Rep, expected_time, nudge
-from server.coach_api.predictions import MarkIn, WorkoutIn, predict_all
+from server.coach_api.predictions import MarkIn, WorkoutIn, add_workout_effects, predict_all
 
 TODAY = date(2026, 5, 1)
 MARKS = [MarkIn(TODAY - timedelta(days=20), "100m", 11.5), MarkIn(TODAY - timedelta(days=10), "200m", 23.4)]
@@ -178,3 +178,47 @@ def test_effort_moves_the_400_and_replaces_the_original_conversion():
 def test_effort_alone_makes_no_prediction():
     race_1600 = [MarkIn(TODAY - timedelta(days=20), "1600m", 290.0)]
     assert run_400(workout("Special endurance", 300, [40.0], effort=90), marks=race_1600) is None
+
+
+# ---- what the athlete page says workouts changed ----------------------------------
+
+def effects(*workouts, marks=None, **kw):
+    args = (marks or MARKS, list(workouts), "M", TODAY)
+    res = add_workout_effects(predict_all(*args, **kw), *args, **kw)
+    return {p["event"]: p for p in res["predictions"]}
+
+
+def test_effect_is_the_difference_from_no_workouts_and_names_the_workout():
+    w = workout("Special endurance", 150, [16.4])
+    base, got = run(), effects(w, workout("Tempo", 200, [30.0], days=1))
+    for event in ("100m", "200m"):
+        assert got[event]["workouts"] == {
+            "shift": pytest.approx(got[event]["prediction"] - base[event]["prediction"]),
+            "date": w.date.isoformat(), "distance_m": 150, "count": 1}
+    assert got["100m"]["workouts"]["shift"] < 0
+
+
+def test_effect_names_the_biggest_of_several():
+    small = workout("Special endurance", 120, [13.25], days=2)
+    big = workout("Special endurance", 200, [22.3], days=6)
+    got = effects(small, big)["200m"]["workouts"]
+    assert got["distance_m"] == 200 and got["count"] == 2
+
+
+def test_no_effect_line_when_nothing_changed():
+    assert all(p["workouts"] is None for p in effects().values())
+    assert all(p["workouts"] is None for p in effects(workout("Special endurance", 150, [20.5])).values())
+    # Only a flying 30: there's no prediction without it to compare with.
+    fly = workout("Flying 30 test", 30, [3.1])
+    assert effects(fly, marks=[MarkIn(TODAY, "5000m", 1000, venue="xc")])["100m"]["workouts"] is None
+
+
+def test_effect_ignores_fatigue_and_covers_flying_30_and_400():
+    fly = workout("Flying 30 test", 30, [2.9])
+    assert effects(fly)["100m"]["workouts"]["distance_m"] == 30
+    marks = [MarkIn(TODAY - timedelta(days=20), "400m", 52.0)]
+    rep = workout("Special endurance", 300, [38.0])
+    rated = workout("Special endurance", 300, [40.0], effort=90)
+    for w in (rep, rated):
+        normal, tired = (effects(w, marks=marks, fatigue=f)["400m"]["workouts"] for f in (3, 5))
+        assert normal["shift"] < 0 and tired["shift"] == pytest.approx(normal["shift"], abs=0.011)
