@@ -14,6 +14,7 @@ import calendar
 from datetime import date
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .models import Season, TeamSeasonChoice
@@ -66,9 +67,14 @@ def get_or_create(db: Session, team_id: int, kind: str, year: int) -> Season:
     name, start, end = season_bounds(year, kind)
     season = db.scalar(select(Season).where(Season.team_id == team_id, Season.name == name))
     if season is None:
-        season = Season(team_id=team_id, name=name, kind=kind, start_date=start, end_date=end)
-        db.add(season)
-        db.flush()
+        try:
+            with db.begin_nested():
+                season = Season(team_id=team_id, name=name, kind=kind, start_date=start, end_date=end)
+                db.add(season)
+        except IntegrityError:  # another coach's request made it a moment ago
+            season = db.scalar(select(Season).where(Season.team_id == team_id, Season.name == name))
+            if season is None:
+                raise
     return season
 
 

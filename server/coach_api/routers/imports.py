@@ -3,18 +3,17 @@
 from __future__ import annotations
 
 import json
-from datetime import date
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .. import athletic, importer
+from .. import coach_inputs as C
 from ..db import get_db
-from ..models import Athlete
 from ..seasons import chosen_season, label
 from ..security import Ctx, current
-from ..services import refresh
+from ..services import refresh_many
 
 router = APIRouter(prefix="/imports", tags=["imports"])
 MAX_BYTES = 10 * 1024 * 1024
@@ -63,11 +62,7 @@ async def commit(kind: str = Form(...), file: UploadFile = File(...), mapping: s
         db.rollback()
         raise HTTPException(422, str(err)) from err
     if not dry_run:
-        db.flush()
-        for athlete_id in result["athletes_changed"]:
-            a = db.get(Athlete, athlete_id)
-            if a and a.team_id == ctx.team_id:
-                refresh(db, a, f"import:{kind}")
+        refresh_many(db, ctx.team_id, result["athletes_changed"], f"import:{kind}")
         db.commit()
     return result
 
@@ -85,7 +80,7 @@ class SeasonPaste(BaseModel):
 
 @router.get("/athletic/seasons")
 def athletic_seasons(ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
-    choices = athletic.season_choices(date.today())
+    choices = athletic.season_choices(C.today_local())
     for c in choices:
         c["label"] = label(c["name"])
     chosen = chosen_season(db, ctx.team_id)
@@ -98,7 +93,7 @@ def athletic_seasons(ctx: Ctx = Depends(current), db: Session = Depends(get_db))
 @router.post("/athletic/preview")
 def athletic_preview(body: SeasonPaste, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
     try:
-        p = athletic.plan(db, ctx.team_id, body.text, body.kind, body.year, body.sex, date.today())
+        p = athletic.plan(db, ctx.team_id, body.text, body.kind, body.year, body.sex, C.today_local())
     except ValueError as err:
         raise HTTPException(422, str(err)) from err
     return {k: v for k, v in p.items() if not k.startswith("_")}
@@ -108,14 +103,10 @@ def athletic_preview(body: SeasonPaste, ctx: Ctx = Depends(current), db: Session
 def athletic_commit(body: SeasonPaste, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
     try:
         result = athletic.save(db, ctx.team_id, ctx.coach.id, body.text, body.kind, body.year, body.sex,
-                               body.choices, date.today())
+                               body.choices, C.today_local())
     except ValueError as err:
         db.rollback()
         raise HTTPException(422, str(err)) from err
-    db.flush()
-    for athlete_id in result["athletes_changed"]:
-        a = db.get(Athlete, athlete_id)
-        if a and a.team_id == ctx.team_id:
-            refresh(db, a, "import:athletic")
+    refresh_many(db, ctx.team_id, result["athletes_changed"], "import:athletic")
     db.commit()
     return result

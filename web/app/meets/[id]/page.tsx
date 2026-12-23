@@ -173,7 +173,7 @@ function EntryPicker({ plan, meta, onAdded }: { plan: MeetPlan; meta: Meta; onAd
 function PickCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onSaved: () => void }) {
   const [text, setText] = useState(r.pick ? fmtTime(r.pick.mark) : "");
   const [error, setError] = useState("");
-  const locked = !plan.upcoming || r.pick?.locked;
+  const locked = !plan.upcoming || r.pick?.locked || r.result !== null; // a result closes it, even on meet day
   if (locked) return <>{r.pick ? <b>{fmtTime(r.pick.mark)}</b> : <span className="muted small">–</span>}</>;
   async function save() {
     setError("");

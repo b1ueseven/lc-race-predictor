@@ -79,6 +79,19 @@ One line per athlete. Column headers sort (blanks always last). Choosing an
 event keeps only athletes who have raced it and ranks them by the app's time.
 On phones the filters, sort and season sit behind **Filter**.
 
+The predictions are worked out when the page loads (`services.live_summaries`), so the roster and the home page
+always match the athlete page. The saved snapshots are history only.
+
+## Checks on what gets logged
+
+* A time faster than anyone has run the event, or more than six times the record, is refused wherever races are
+  logged or imported (`events.time_problem`), with a hint to use a colon: 2.05 for 2:05 would wreck every
+  prediction. Pasted pages skip the line and say so.
+* Races and workouts can't be dated in the future (one day's grace for time zones) or before 2000.
+* Excel turns a typed 18:05 into a clock time. The spreadsheet import reads it as 18 minutes 5 seconds.
+* Re-importing a roster changes only the columns in the file. Blank cells leave what's there.
+* A coach's email can belong to one team. Adding back a coach who was removed sets the new temporary password.
+
 ## Coach formulas and coach picks
 
 Decision support next to the app's model; neither ever changes the model.
@@ -300,7 +313,7 @@ latest season with races, when the current one has none yet):
   says so.
 * **Flat**: 3+ races in the main event and less than 0.5% faster on that same
   measure. The percentage shown decides both lists.
-* **Closest to a PR**: Most Likely time (latest prediction snapshot) within
+* **Closest to a PR**: Most Likely time (today's prediction) within
   1.5% of the all-time best, events raced in the past year. **PR Likely** =
   predicted under the PR by more than the model's usual miss (half the distance
   from the prediction to the end of its 80% range); **PR Possible** =
@@ -312,6 +325,9 @@ latest season with races, when the current one has none yet):
 * **Qualifying Marks**: the team's own standards (`team_standards`); met =
   season best at or under the mark, close = Most Likely (or SB) within 4%.
 * **Next Meet**: the soonest meet from today on, with its entry and relay counts.
+
+Times on this page are compared and shown on a fully automatic basis, so a hand time never passes for a faster
+automatic one.
 
 Lists show five names, with See All for the rest.
 

@@ -139,9 +139,15 @@ def add_coach(body: CoachIn, ctx: Ctx = Depends(head_coach), db: Session = Depen
         coach = Coach(email=body.email, name=body.name.strip(), password_hash=hash_password(body.password))
         db.add(coach)
         db.flush()
-    elif db.scalar(select(Membership).where(Membership.coach_id == coach.id,
-                                            Membership.team_id == ctx.team_id)):
-        raise HTTPException(409, "That coach is already on the team.")
+    else:
+        teams = set(db.scalars(select(Membership.team_id).where(Membership.coach_id == coach.id)))
+        if ctx.team_id in teams:
+            raise HTTPException(409, "That coach is already on the team.")
+        if teams:
+            # Someone else set that account's password, so joining it to this team could let them in.
+            raise HTTPException(409, "That email already has an account with another team. Use a different email.")
+        # Removed from a team earlier: the temporary password just typed has to be the one that works.
+        coach.name, coach.password_hash = body.name.strip(), hash_password(body.password)
     db.add(Membership(team_id=ctx.team_id, coach_id=coach.id, role=body.role))
     db.commit()
     return {"id": coach.id, "name": coach.name, "email": coach.email, "role": body.role}

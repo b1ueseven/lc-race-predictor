@@ -44,7 +44,7 @@ from sqlalchemy.orm import Session
 from racepred.marks import parse_time
 
 from . import athletic
-from .events import XC_EVENTS, parse_event
+from .events import XC_EVENTS, parse_event, time_problem
 from .models import Athlete, Mark, Season
 from .seasons import label, season_for
 
@@ -335,6 +335,10 @@ def parse(text: str, today: date) -> tuple[list[Race], list[str]]:
             warnings.append(f"Line {n}: couldn't read the time {tm.group(1)!r}.")
             continue
         if value is None:
+            continue
+        problem = time_problem(event, value, relay)
+        if problem:
+            warnings.append(f"Line {n}: skipped {tm.group(1)!r}. {problem}")
             continue
         venue = (_venue_word(line) or (season[1] if season else None)
                  or ("xc" if sport == "xc" and event in XC_EVENTS else None)

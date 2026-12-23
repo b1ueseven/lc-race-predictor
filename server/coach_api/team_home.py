@@ -1,7 +1,9 @@
 """The team home page: who is improving, who is flat, and who is closest to a PR or a standard.
 
-Everything here reads marks the team has logged and the latest prediction
-snapshot per athlete; nothing is written and nothing feeds the models.
+Everything here reads marks the team has logged and today's predictions from
+them; nothing is written and nothing feeds the models. Times are compared (and
+shown) on a fully automatic basis, as on the meet page, so a hand time never
+passes for a faster automatic one.
 
 Definitions (shown to coaches on the page, keep them in step):
 
@@ -17,8 +19,8 @@ Definitions (shown to coaches on the page, keep them in step):
   STALL_RACES races brought no new season best, the row says so.
 * **Flat**: FLAT_RACES or more races in that event this season, and the
   change is less than that.
-* **Closest to a PR**: the app's most likely time (Current Fitness, latest
-  snapshot) against their all-time best, in events they raced in the past
+* **Closest to a PR**: the app's most likely time (Current Fitness
+  today) against their all-time best, in events they raced in the past
   year. Within PR_WINDOW_PCT, or predicted faster. The label compares the
   gap with the model's usual miss for that prediction (see pr_chance):
   "likely" when it is predicted under the PR by more than the usual miss,
@@ -38,9 +40,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .events import event_name
-from .models import Athlete, Mark, Meet, MeetEntry, MeetRelay, PredictionSnapshot, Season, TeamStandard
-from .prs import NEW_PR_DAYS, pr_races
+from .models import Athlete, Mark, Meet, MeetEntry, MeetRelay, Season, TeamStandard
+from .prs import NEW_PR_DAYS, fat, pr_races
 from .seasons import current_season, label
+from .services import live_summaries
 
 IMPROVING_PCT = 0.5   # season best at least this % faster than the baseline
 FLAT_RACES = 3        # races in the event before an athlete can count as flat
@@ -109,21 +112,21 @@ def season_trends(athletes: dict[int, Athlete], marks: list[Mark], season: Seaso
             counts[_key(m)].append(m)
         key = max(counts, key=lambda k: (len(counts[k]), max(m.date for m in counts[k])))
         races = sorted(counts[key], key=lambda m: (m.date, m.id))
-        sb_race = min(races, key=lambda m: (m.mark, m.date))
+        sb_race = min(races, key=lambda m: (fat(m), m.date))
         since_sb = sum(1 for m in races if (m.date, m.id) > (sb_race.date, sb_race.id))
-        before = [m.mark for m in rows if _key(m) == key and m.date < season.start_date]
+        before = [fat(m) for m in rows if _key(m) == key and m.date < season.start_date]
         if before:
             base, base_label = min(before), "Pre-Season Best"
         elif len(races) >= 2:
-            base, base_label = races[0].mark, "First Race"
+            base, base_label = fat(races[0]), "First Race"
         else:
             continue
-        pct = round(_pct(sb_race.mark, base), 1)  # as shown, so the label always matches the number
-        row = {**_athlete(a), "event": key, "event_name": key_name(key), "season_best": sb_race.mark,
+        pct = round(_pct(fat(sb_race), base), 1)  # as shown, so the label always matches the number
+        row = {**_athlete(a), "event": key, "event_name": key_name(key), "season_best": fat(sb_race),
                "season_best_date": sb_race.date, "baseline": base, "baseline_label": base_label,
-               "change": round(sb_race.mark - base, 2), "pct": pct, "races": len(races),
+               "change": round(fat(sb_race) - base, 2), "pct": pct, "races": len(races),
                "races_since_best": since_sb, "last_race": races[-1].date,
-               "recent": [m.mark for m in races[-6:]]}
+               "recent": [fat(m) for m in races[-6:]]}
         if pct <= -IMPROVING_PCT:
             if since_sb >= STALL_RACES:
                 row["note"] = f"No new best in last {since_sb} races"
@@ -135,21 +138,13 @@ def season_trends(athletes: dict[int, Athlete], marks: list[Mark], season: Seaso
     return improving, flat
 
 
-def latest_snapshots(db: Session, athlete_ids: list[int]) -> dict[int, dict]:
-    if not athlete_ids:
-        return {}
-    rows = db.scalars(select(PredictionSnapshot).where(PredictionSnapshot.athlete_id.in_(athlete_ids))
-                      .order_by(PredictionSnapshot.id)).all()
-    return {r.athlete_id: r.payload for r in rows}  # later rows win
-
-
 def closest_to_pr(athletes: dict[int, Athlete], marks: list[Mark], snaps: dict[int, dict]) -> list[dict]:
     prs: dict[tuple[int, str], Mark] = {}
     for m in marks:
         if m.venue == "xc":
             continue
         k = (m.athlete_id, m.event)
-        if k not in prs or m.mark < prs[k].mark:
+        if k not in prs or fat(m) < fat(prs[k]):
             prs[k] = m
     out = []
     for aid, snap in snaps.items():
@@ -162,12 +157,12 @@ def closest_to_pr(athletes: dict[int, Athlete], marks: list[Mark], snaps: dict[i
             pr = prs.get((aid, event))
             if not pred or pr is None:
                 continue
-            pct = _pct(pred[0], pr.mark)
+            pct = _pct(pred[0], fat(pr))
             if best is None or pct < best["pct"]:
                 best = {**_athlete(a), "event": event, "event_name": key_name(event), "predicted": pred[0],
-                        "range_low": pred[1], "range_high": pred[2], "pr": pr.mark, "pr_date": pr.date,
-                        "gap": round(pred[0] - pr.mark, 2), "pct": pct,
-                        "chance": pr_chance(pred[0], pred[2], pr.mark)}
+                        "range_low": pred[1], "range_high": pred[2], "pr": fat(pr), "pr_date": pr.date,
+                        "gap": round(pred[0] - fat(pr), 2), "pct": pct,
+                        "chance": pr_chance(pred[0], pred[2], fat(pr))}
         if best is not None and best["pct"] <= PR_WINDOW_PCT:
             out.append(best)
     order = {"likely": 0, "possible": 1, None: 2}
@@ -205,7 +200,7 @@ def standards_view(db: Session, team_id: int, athletes: dict[int, Athlete], mark
     for m in marks:
         if m.season_id == season.id and m.venue != "xc":
             k = (m.athlete_id, m.event)
-            sb[k] = min(sb.get(k, m.mark), m.mark)
+            sb[k] = min(sb.get(k, fat(m)), fat(m))
     out = []
     for s in rows:
         met, close = [], []
@@ -250,7 +245,7 @@ def home(db: Session, team_id: int, today: date) -> dict:
     marks = db.scalars(select(Mark).where(Mark.athlete_id.in_(list(athletes) or [-1]),
                                           Mark.kind == "race")).all() if athletes else []
     season, note = _pick_season(db, team_id, today, marks)
-    snaps = latest_snapshots(db, list(athletes))
+    snaps = live_summaries(db, list(athletes.values()), today)
     improving, flat = season_trends(athletes, marks, season)
     prs = recent_prs(athletes, marks)
     season_marks = [m for m in marks if m.season_id == season.id]

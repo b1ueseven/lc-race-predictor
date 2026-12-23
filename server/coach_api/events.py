@@ -50,6 +50,33 @@ def event_name(code: str) -> str:
     return EVENTS[code][0] if code in EVENTS else code
 
 
+# About the world record in each event (seconds), only to catch typing slips such as 2.05 for 2:05.
+_RECORD = {
+    "55m": 5.99, "60m": 6.34, "100m": 9.58, "200m": 19.19, "300m": 30.69, "400m": 43.03, "500m": 57.0,
+    "600m": 72.8, "800m": 100.9, "1000m": 131.9, "1500m": 206.0, "1600m": 222.0, "mile": 223.1, "3000m": 437.5,
+    "3200m": 470.0, "2mile": 474.0, "5000m": 755.0, "6000m": 920.0, "8000m": 1260.0, "10000m": 1571.0,
+    "55mH": 6.89, "60mH": 7.27, "100mH": 12.12, "110mH": 12.80, "300mH": 33.05, "400mH": 45.94,
+    "2000mSC": 310.0, "3000mSC": 472.0,
+}
+
+
+def time_problem(event: str, seconds: float, relay: bool = False) -> str | None:
+    """Why this can't be a real time in the event, or None. Deliberately loose: only impossible times fail.
+
+    Relay legs start running, so they get more room than a record from the blocks; so do short
+    cross country courses.
+    """
+    record = _RECORD.get(event)
+    if record is None:
+        return None
+    if seconds < record * (0.85 if relay else 0.93):
+        hint = " Use a colon for minutes, like 2:05.40." if record >= 60 else ""
+        return f"{seconds:.2f} seconds is faster than anyone has run the {event_name(event)}.{hint}"
+    if seconds > record * 6:
+        return f"That time is too slow for the {event_name(event)}. Check the decimal point or colon."
+    return None
+
+
 def parse_event(text) -> tuple[str, bool]:
     """Parse "400", "400m", "400 Meters", "4x400 split", "300 Hurdles", "Mile".
 
