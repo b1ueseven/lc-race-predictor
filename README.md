@@ -14,6 +14,7 @@ racepred/
   models/fitted_400.py       400m model fitted to data, by sex, with an 80% range
   models/model_200.py        200m model (fitted conversions, optional workout inputs)
   models/model_100.py        100m model (fitted conversions, hand-time and wind adjustments)
+  models/sprint_reps.py      120/150/200/300 workout reps as a small nudge to the 100/200 (guessed sizes)
   models/fitted_middle.py    800m and 1600m models fitted to race data (1500/mile, 3000-5000 converted)
   models/model_middle.py     800m/1600m/1500m/mile predictions from a coach's entered marks
   insight/profile.py         Event profile: each event vs what the other events predict

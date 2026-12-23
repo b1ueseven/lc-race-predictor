@@ -217,7 +217,7 @@ class Workout(Base):
     """One set of a logged workout (same shape as the 2027 workout log sheet).
 
     Optional: coaches log only what they choose. Only a few types feed the
-    models today (flying 30s, 150/200/300 special endurance reps); the rest
+    models today (flying 30s, 120/150/200/300 sprint reps); the rest
     are kept so they can be tested against race results later.
     """
     __tablename__ = "workouts"
@@ -239,6 +239,25 @@ class Workout(Base):
     source: Mapped[str] = mapped_column(String(50), default="manual")
     entered_by: Mapped[int | None] = mapped_column(ForeignKey("coaches.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    effort_row: Mapped[WorkoutEffort | None] = relationship(lazy="joined", cascade="all, delete-orphan",
+                                                            passive_deletes=True)
+
+    @property
+    def effort(self) -> float | None:
+        """Percent of top speed for the distance, 100 = all-out."""
+        return self.effort_row.percent if self.effort_row else None
+
+    @effort.setter
+    def effort(self, percent: float | None) -> None:
+        self.effort_row = WorkoutEffort(percent=percent) if percent is not None else None
+
+
+class WorkoutEffort(Base):
+    """How hard a workout set was, when the coach says. Its own table, because tables made
+    before it existed don't gain columns on start (see init_db)."""
+    __tablename__ = "workout_efforts"
+    workout_id: Mapped[int] = mapped_column(ForeignKey("workouts.id", ondelete="CASCADE"), primary_key=True)
+    percent: Mapped[float] = mapped_column(Float)
 
 
 class Mileage(Base):

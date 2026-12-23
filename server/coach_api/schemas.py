@@ -227,6 +227,7 @@ class WorkoutIn(BaseModel):
     timing: str | None = Field(default=None, max_length=20)
     start: str | None = Field(default=None, max_length=40)
     fatigue: int | None = Field(default=None, ge=1, le=5)
+    effort: float | None = Field(default=None, ge=50, le=100)  # percent, 100 = all-out
     conditions: str | None = Field(default=None, max_length=200)
     notes: str | None = None
 

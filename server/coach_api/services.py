@@ -27,8 +27,7 @@ def engine_inputs(db: Session, athlete_id: int):
     return (
         [P.MarkIn(m.date, m.event, m.mark, m.kind, m.venue, m.hand_timed, m.wind, m.season_id, m.id)
          for m in marks],
-        [P.WorkoutIn(w.date, w.workout_type, w.distance_m, list(w.rep_times or []), w.fatigue)
-         for w in workouts],
+        [P.WorkoutIn.from_row(w) for w in workouts],
     )
 
 
@@ -60,8 +59,7 @@ def team_inputs(db: Session, athlete_ids: list[int]):
         out[m.athlete_id][0].append(P.MarkIn(m.date, m.event, m.mark, m.kind, m.venue, m.hand_timed,
                                              m.wind, m.season_id))
     for w in db.scalars(select(Workout).where(Workout.athlete_id.in_(athlete_ids))).all():
-        out[w.athlete_id][1].append(P.WorkoutIn(w.date, w.workout_type, w.distance_m,
-                                                list(w.rep_times or []), w.fatigue))
+        out[w.athlete_id][1].append(P.WorkoutIn.from_row(w))
     return out
 
 

@@ -72,6 +72,7 @@ FIELDS = {
         "timing": ["timing"],
         "start": ["start"],
         "fatigue": ["fatigue 1-5", "fatigue"],
+        "effort": ["effort %", "effort (%)", "effort"],
         "conditions": ["conditions", "weather"],
         "notes": ["notes"],
         "target_time": ["target time per rep (s)", "target time", "target"],
@@ -404,12 +405,17 @@ def _workouts_row(db, team_id, coach_id, idx, row, m, touched):
     fatigue = _num(_cell(row, m.get("fatigue")))
     if fatigue is not None and not 1 <= fatigue <= 5:
         raise ValueError("Fatigue must be 1-5")
+    effort = _num(str(_cell(row, m.get("effort")) or "").replace("%", "").strip())
+    if effort is not None and effort <= 1:
+        effort *= 100  # a cell formatted as a percentage
+    if effort is not None and not 50 <= effort <= 100:
+        raise ValueError("Effort must be 50-100%")
     txt = lambda k: (str(_cell(row, m.get(k))) if _cell(row, m.get(k)) is not None else None)  # noqa: E731
     db.add(Workout(athlete_id=a.id, season_id=season_for(db, team_id, d).id, date=d,
                    workout_type=str(_cell(row, m["workout_type"])), description=txt("description"),
                    distance_m=_num(_cell(row, m.get("distance_m"))), rep_times=reps,
                    target_time=_num(_cell(row, m.get("target_time"))), rest_min=_num(_cell(row, m.get("rest_min"))),
-                   timing=txt("timing"), start=txt("start"), fatigue=int(fatigue) if fatigue else None,
+                   timing=txt("timing"), start=txt("start"), fatigue=int(fatigue) if fatigue else None, effort=effort,
                    conditions=txt("conditions"), notes=txt("notes"), source="import", entered_by=coach_id))
     touched.add(a.id)
     return "created"

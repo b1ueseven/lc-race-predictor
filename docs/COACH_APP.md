@@ -41,7 +41,8 @@ using the past year of marks:
 | Recent | most recent race in that event |
 | 4x400 split | most recent 400 relay split |
 | Flying 30 (100/200) | best rep of the most recent flying 30 workout, past 6 weeks |
-| Special endurance (400) | best rep of the most recent 150/200/300 special endurance set, past 6 weeks |
+| Special endurance (400) | best rep of the most recent 150/200/300 special endurance or time trial set that counts, past 6 weeks. A training rep only counts when it is faster than the other marks suggest |
+| Sprint reps (100/200) | fastest 120, 150, 200 and 300 rep from special endurance, speed endurance, acceleration and time trial workouts, past 6 weeks |
 | 800/1600 | every 400-5000 track race and XC 5K/6K/8K race in the past year |
 
 Sprint hand times get +0.24 s (55-200) or +0.14 s (400) before use. In
@@ -49,6 +50,21 @@ spreadsheet imports, a sprint time given to tenths is treated as hand
 timed unless a timing column says otherwise. Other workout types and
 mileage are stored, not yet used: they will be fitted once a season of
 logs sits next to race results.
+
+Sprint reps nudge the 100 by at most 0.10 s and the 200 by at most 0.20 s
+(`racepred/models/sprint_reps.py`). Shorter reps count more for the 100,
+longer ones for the 200. A coach can log an effort level (50-100% of the
+athlete's top speed for that distance): the rep then counts as time x effort,
+with less pull the easier it was (none at 75% or below), and it also nudges the
+400 by at most 0.40 s in place of the original special endurance conversion.
+The Fatigue menu on the athlete page is the original 400 model's setting: each
+step from 3 moves the 400 by 0.25 s, the 200 by 0.12 s and the 100 by 0.06 s.
+It is a what-if and isn't saved. The fatigue logged with a workout is stored
+but not used yet. The sizes are guesses until a season of workouts
+sits next to race results. Training reps only count when they are faster than
+the other marks suggest, because a controlled rep says little about top
+speed; time trials count both ways. Reps are treated as hand timed (+0.24 s)
+unless logged as FAT, and running starts are left out.
 
 After every change (new race, edit, delete, workout, import) the app
 saves a prediction snapshot in the current season. Each athlete page also
