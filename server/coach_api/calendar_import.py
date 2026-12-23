@@ -53,6 +53,7 @@ class Row:
     location: str | None = None
     uid: str | None = None
     cancelled: bool = False
+    check: str | None = None  # something about the row the coach should look at
 
 
 # ---------- The link ----------
@@ -132,6 +133,7 @@ def _ics_day(value: str) -> tuple[date, bool]:
 
 def parse_ics(text: str) -> list[Row]:
     lines = re.sub(r"\r?\n[ \t]", "", text).splitlines()  # long lines are folded onto the next one
+    athletic_net = bool(re.search(r"^PRODID:.*athletic\.net", text, re.I | re.M))
     rows: list[Row] = []
     event: dict[str, str] | None = None
     nested = 0  # inside an alarm or another part of an event
@@ -149,7 +151,7 @@ def parse_ics(text: str) -> list[Row]:
         elif key == "END":
             if value.strip().upper() == "VEVENT":
                 if event is not None:
-                    row = _ics_row(event)
+                    row = _ics_row(event, athletic_net)
                     if row:
                         rows.append(row)
                 event = None
@@ -160,10 +162,10 @@ def parse_ics(text: str) -> list[Row]:
     return rows
 
 
-def _ics_row(event: dict[str, str]) -> Row | None:
+def _ics_row(event: dict[str, str], athletic_net: bool = False) -> Row | None:
     name = _unescape(event.get("SUMMARY", ""))[:200]
     try:
-        start, whole = _ics_day(event.get("DTSTART", ""))
+        start, _ = _ics_day(event.get("DTSTART", ""))
     except ValueError:
         return None
     if not name:
@@ -174,8 +176,20 @@ def _ics_row(event: dict[str, str]) -> Row | None:
         end = last - timedelta(days=1) if end_whole else last  # a whole-day end is the day after
     except ValueError:
         pass
-    return Row(name=name, date=start, end_date=end if end and end > start and whole else None,
-               location=_unescape(event.get("LOCATION", ""))[:200] or None,
+    check = None
+    if athletic_net:
+        # Athletic.net puts the day on the team's own calendar in DTSTAMP. The start comes from the linked meet
+        # page, which can still be last year's until the host sets up the new one.
+        try:
+            planned = _ics_day(event.get("DTSTAMP", "")[:8])[0]
+        except ValueError:
+            planned = start
+        if (planned - start).days > 180:
+            check = f"Athletic.net still links this to the {start.year} meet, so check the date"
+            end = planned + (end - start) if end else None
+            start = planned
+    return Row(name=name, date=start, end_date=end if end and end > start else None, check=check,
+               location=re.sub(r",\s*\d{5}$", "", _unescape(event.get("LOCATION", "")))[:200] or None,
                uid=event.get("UID", "").strip()[:300] or None,
                cancelled=event.get("STATUS", "").strip().upper() == "CANCELLED"
                or bool(re.search(r"\bcancell?ed\b", name, re.I)))
@@ -308,7 +322,7 @@ def _when(m: re.Match, heading: int | None, today: date) -> tuple[date, date | N
 _CHAMPIONSHIP = re.compile(r"\bchampionships?\b|\bchamps?\b|\b(?:sub-?)?districts?\b|\bregionals?\b"
                            r"|\bstate (?:meet|finals?|track|qualif\w+)\b|^state$", re.I)
 _NOT_A_MEET = re.compile(r"\b(?:practices?|no school|banquets?|meetings?|pictures?|photos?|fundraisers?|try-?outs?"
-                         r"|spring break|time trials?|team dinner|uniforms?|awards night)\b", re.I)
+                         r"|spring break|time trials?|team dinner|uniforms?|awards night|clean[ -]?up|roster rule|timing services)\b", re.I)
 _XC = re.compile(r"\bcross[ -]country\b|\bxc\b", re.I)
 _INDOOR = re.compile(r"\bindoors?\b", re.I)
 
@@ -338,7 +352,8 @@ _SPLITS = {"jv", "varsity", "frosh", "freshman", "novice", "boys", "girls"}  # w
 
 
 def _words(name: str) -> list[str]:
-    return [w for w in re.findall(r"[a-z0-9]+", name.lower().replace("'", "")) if w not in ("the", "at", "vs", "v")]
+    return [w for w in re.findall(r"[a-z0-9]+", name.lower().replace("'", "")) if w not in ("the", "at", "vs", "v")
+            and not re.fullmatch(r"20\d\d", w)]  # "2027 Relays" is "Relays"
 
 
 def similar(a: str, b: str) -> bool:
@@ -407,7 +422,7 @@ def match(db: Session, team_id: int, rows: list[Row], today: date) -> list[dict]
         g = guess(r)
         row = {"name": r.name, "date": r.date.isoformat(), "end_date": r.end_date.isoformat() if r.end_date else None,
                "location": r.location, "uid": r.uid, "venue": g["venue"] or "outdoor",
-               "championship": g["championship"], "meet": None, "changes": {}, "sure": sure, "note": None,
+               "championship": g["championship"], "meet": None, "changes": {}, "sure": sure, "note": r.check,
                "suggested": "add"}
         if meet is not None:
             change = changes(meet, refs.get(meet.id), r.name, r.date)
@@ -428,6 +443,10 @@ def match(db: Session, team_id: int, rows: list[Row], today: date) -> list[dict]
             row.update(suggested="skip", note="Cross country")
         elif r.date < today:
             row.update(suggested="skip", note="Already happened")
+        elif not r.check:
+            other = next((m for m in free.values() if m.date == r.date), None)
+            if other is not None:
+                row["note"] = f"You already have {other.name} that day"
         out.append(row)
     return out
 

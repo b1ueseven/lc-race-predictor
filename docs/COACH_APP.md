@@ -223,6 +223,8 @@ a copied schedule, and shows every meet before saving. Athletic.net pages are ne
 * A similar name on the same day, or the same name within three weeks, is shown as a likely match to confirm.
 * Past meets, cross country and events such as practices are listed but not ticked. Indoor or outdoor and Championship
   are guessed from the date and name.
+* Athletic.net can link a meet to last year's page until the host sets up the new one, which gives last year's date. The
+  day on the team's own calendar is used instead, with a note to check it.
 * The app holds one date per meet, so a longer meet gets its first day and "Runs through ..." in its notes.
 * A pasted date without a year goes in the current school year (from June on, fall dates mean the coming fall).
 

@@ -78,6 +78,41 @@ def test_ics_times_and_nested_parts():
         ("Evening Meet", date(2027, 3, 13)), ("Local", date(2027, 3, 14))]
 
 
+def test_athletic_net_calendar_shapes(coach):
+    """Shapes from a real Athletic.net team calendar, with made-up meets."""
+    def event(uid, stamp, start, name, *more):
+        return "\r\n".join(["BEGIN:VEVENT", f"UID:{uid}@www.athletic.net", f"DTSTAMP:{stamp}T000000Z", start,
+                             *more, "SUMMARY:", f" {name}", "END:VEVENT"])
+    day = "DTSTART;VALUE=DATE:"
+    text = "\r\n".join([
+        "BEGIN:VCALENDAR", "PRODID:-//Athletic.net//Track and Field Team Calendar v1.1//EN",
+        event(1, "20270301", "DTSTART:20270302T020000Z", "Track Clean Up Day"),
+        event(2, "20270405", day + "20270405", "50% Roster Rule"),
+        event(3, "20270402", "DTSTART:20260403T143000", "Big Relays", "DTEND:20260404T213500", "LOCATION:Example Field, Eugene, 97403"),
+        event(4, "20270417", "DTSTART:20270417T090000", "2027 Example Invitational", "DTEND:20270417T172000"),
+        event(5, "20270520", day + "20270520", "District Champs @ Example"),
+        event(6, "20270521", day + "20270521", "District Champs @ Example"),
+        event(7, "20270527", "DTSTART:20270527T103000", "State Championships Meet (HS)", "DTEND:20270529T143000"),
+        "END:VCALENDAR"])
+    rows = {(r["name"], r["date"]): r for r in preview(coach, text)["rows"]}
+    assert {k: r["suggested"] for k, r in rows.items()} == {
+        ("Track Clean Up Day", "2027-03-01"): "skip", ("50% Roster Rule", "2027-04-05"): "skip",
+        ("Big Relays", "2027-04-02"): "add", ("2027 Example Invitational", "2027-04-17"): "add",
+        ("District Champs @ Example", "2027-05-20"): "add", ("District Champs @ Example", "2027-05-21"): "add",
+        ("State Championships Meet (HS)", "2027-05-27"): "add"}
+    relays = rows[("Big Relays", "2027-04-02")]
+    assert "2026 meet" in relays["note"] and relays["end_date"] == "2027-04-03" and relays["location"] == "Example Field, Eugene"
+    assert rows[("State Championships Meet (HS)", "2027-05-27")]["end_date"] == "2027-05-29"
+
+    meet(coach, name="Example Invitational", date="2027-04-17")
+    meet(coach, name="Something Else", date="2027-05-20")
+    again = {(r["name"], r["date"]): r for r in preview(coach, text)["rows"]}
+    assert again[("2027 Example Invitational", "2027-04-17")]["sure"] is True
+    assert again[("District Champs @ Example", "2027-05-20")]["note"] == "You already have Something Else that day"
+    assert take(coach, text)["added"] == 4
+    assert take(coach, text)["added"] == 0
+
+
 @pytest.mark.parametrize("text, expected", [
     ("Mar 14\tLeague Meet\tMead HS\nSat, Apr 3, 2027\tInvite", [("League Meet", "2027-03-14", "Mead HS"), ("Invite", "2027-04-03", None)]),
     ("3/14/2027 3:30 PM League Meet\n4/3 Pasco Invite", [("League Meet", "2027-03-14", None), ("Pasco Invite", "2027-04-03", None)]),
