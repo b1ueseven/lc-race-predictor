@@ -5,13 +5,16 @@ import { useEffect, useState } from "react";
 import { HowItWorks } from "@/components/HowItWorks";
 import CalendarNotice from "@/components/CalendarNotice";
 import Shell from "@/components/Shell";
-import { Spark } from "@/components/Spark";
+import { TrendMark } from "@/components/Spark";
 import { TeamHero } from "@/components/TeamHero";
 import { api, GroupSummary, Meta, Standard, StandardView, TeamHome, TrendName, TrendRow } from "@/lib/api";
 import { fmtTime, longDate, parseTime, sexLabel, shortDate, windClass } from "@/lib/format";
 
-const pct = (p: number) => `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p).toFixed(1)}%`;
 const secs = (s: number) => `${s > 0 ? "+" : "−"}${fmtTime(Math.abs(s))}`;
+
+const LINE_KEY = "The dashed level is their best before the season (or their first race, with nothing earlier). The line follows their "
+  + "season best from there, so it ends above the dashes when they're faster and below when they're slower. The faint dots are "
+  + "their slower races.";
 
 function Home() {
   const [data, setData] = useState<TeamHome | null>(null);
@@ -58,20 +61,20 @@ function Home() {
         <>
           {(data.groups.length > 0 || data.few_races > 0) && <Groups groups={data.groups} ungrouped={data.ungrouped} fewRaces={data.few_races} picked={group} onPick={setGroup} />}
           <div className="home-grid" key={group}>
-            <Card title="Improving" trend="improving" count={improving.length}
+            <Card title="Improving" trend="improving" how={LINE_KEY} count={improving.length}
               hint={`Season best at least ${d.improving_pct}% faster than before the season, in their main event.`}
               empty={`${who} is ahead of their pre-season best yet.`}>
-              {improving.map((r) => <TrendItem key={r.athlete_id} r={r} trend="improving" />)}
+              {improving.map((r) => <TrendItem key={r.athlete_id} r={r} />)}
             </Card>
-            <Card title="Flat" trend="flat" count={flat.length}
+            <Card title="Flat" trend="flat" how={LINE_KEY} count={flat.length}
               hint={`${d.flat_races}+ races in their main event, and within ${d.improving_pct}% of their best before the season.`}
               empty={`${who} looks flat right now.`}>
-              {flat.map((r) => <TrendItem key={r.athlete_id} r={r} trend="flat" />)}
+              {flat.map((r) => <TrendItem key={r.athlete_id} r={r} />)}
             </Card>
-            <Card title="Declining" trend="declining" count={declining.length}
+            <Card title="Declining" trend="declining" how={LINE_KEY} count={declining.length}
               hint={`${d.flat_races}+ races in their main event, and at least ${d.improving_pct}% slower than before the season.`}
               empty={`${who} is behind their pre-season best.`}>
-              {declining.map((r) => <TrendItem key={r.athlete_id} r={r} trend="declining" />)}
+              {declining.map((r) => <TrendItem key={r.athlete_id} r={r} />)}
             </Card>
             <Card title="Closest to a PR" count={closest.length}
               hint={`Most Likely time within ${d.pr_window_pct}% of their all-time best.`}
@@ -245,7 +248,7 @@ function Card({ title, count, hint, how, empty, trend, children }: {
   );
 }
 
-function TrendItem({ r, trend }: { r: TrendRow; trend: TrendName }) {
+function TrendItem({ r }: { r: TrendRow }) {
   return (
     <li>
       <Link href={`/athletes/${r.athlete_id}`} className="home-item">
@@ -255,8 +258,7 @@ function TrendItem({ r, trend }: { r: TrendRow; trend: TrendName }) {
           <span className="muted small">{r.baseline_label} {fmtTime(r.baseline)}</span>
           {r.note && <span className="muted small">{r.note}</span>}
         </div>
-        <Spark values={r.recent} trend={trend} label={`${r.event_name} Races: ${r.recent.map(fmtTime).join(", ")}`} />
-        <span className={`delta ${trend}`} title={`Season Best vs ${r.baseline_label}`}>{pct(r.pct)}</span>
+        <TrendMark r={r} />
       </Link>
     </li>
   );

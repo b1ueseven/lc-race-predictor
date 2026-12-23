@@ -424,9 +424,12 @@ latest season with races, when the current one has none yet):
 * **Flat**: 3+ races and in between. The percentage shown decides all three
   lists, by one rule (`trends.py`).
 * **Line colors**: green improving, yellow flat, red declining, grey when it is
-  too early to call. They follow the label, not the slope of the last few
-  races, and never the theme color. The Progress chart uses the same rule for
+  too early to call. They follow the label, never the theme color. The Progress chart uses the same rule for
   each event and season.
+* **The small line** (`components/Spark.tsx`) starts at the time the percentage
+  is measured from (also the dashed level) and follows the season best race by
+  race, so it always ends on the side the percentage says. Faint dots are the
+  slower races. Its height covers at least 4%, so a flat season looks level.
 * **Closest to a PR**: Most Likely time (today's prediction) within
   1.5% of the all-time best, events raced in the past year. **PR Likely** =
   predicted under the PR by more than the model's usual miss (half the distance

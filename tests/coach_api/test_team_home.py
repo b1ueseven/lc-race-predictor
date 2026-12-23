@@ -56,6 +56,7 @@ def test_improving_flat_and_recent_prs(home_coach):
     imp = h["improving"][0]
     assert imp["event"] == "400m" and imp["baseline_label"] == "Pre-Season Best" and imp["baseline"] == 62.0
     assert imp["pct"] < -1.5
+    assert imp["times"] == [62.4, 61.5, 60.8]  # the small line: every race this season, oldest first
     assert [r["name"] for r in h["flat"]] == ["Ben Runner"]
     assert h["flat"][0]["pct"] == 0 and h["flat"][0]["baseline_label"] == "First Race"
     assert h["stats"]["athletes"] == 2 and h["stats"]["races"] == 7 and h["stats"]["racing"] == 2
