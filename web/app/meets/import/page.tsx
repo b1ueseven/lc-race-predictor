@@ -101,7 +101,7 @@ function ImportMeets() {
         venue: r.venue, championship: r.championship, meet_id: r.choice === "link" ? r.meet!.id : null,
       }));
       const out = await api<SavedCalendar & { added: number; updated: number }>("/calendar/commit",
-        { method: "POST", json: { rows: picked, url: preview?.url ?? null } });
+        { method: "POST", json: { rows: picked, url: preview?.url ?? null, seen: rows.map((r) => r.key) } });
       setDone(out); setSaved({ url: out.url, imported_at: out.imported_at });
       setPreview(null); setText(""); setFileKey((k) => k + 1);
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
@@ -139,7 +139,7 @@ function ImportMeets() {
         <div className="panel row between">
           <span>
             <b>Calendar Link Saved</b>
-            <span className="small muted import-row-sub">{new URL(saved.url).hostname}{saved.imported_at && ` · Last imported ${longDate(saved.imported_at)}`}</span>
+            <span className="small muted import-row-sub">{new URL(saved.url).hostname}{saved.imported_at && ` · Last imported ${longDate(saved.imported_at)}`} · Checked every Tuesday at 5 PM Pacific</span>
           </span>
           <span className="row">
             <button onClick={() => check({ saved: true })} disabled={busy}>{busy ? "Checking…" : "Check for Changes"}</button>
@@ -212,7 +212,7 @@ function ImportMeets() {
             <input key={fileKey} type="file" style={{ maxWidth: "100%" }} accept=".ics,.txt,text/calendar,text/plain" onChange={(e) => pickFile(e.target.files?.[0])} />
           </label>
         </div>
-        <p className="muted small" style={{ margin: 0 }}>You see every meet before anything is saved. A link is kept so you can check for new dates later.</p>
+        <p className="muted small" style={{ margin: 0 }}>You see every meet before anything is saved. A saved link is checked for changes every Tuesday at 5 PM Pacific. You approve any change before it&apos;s made.</p>
       </form>
     </div>
   );

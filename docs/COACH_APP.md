@@ -214,8 +214,12 @@ Code: `server/coach_api/meets.py`, `routers/meets.py` (tables `meets`, `meet_ent
 **Import from Athletic.net** on the Meets page takes the team calendar's Subscribe link, its downloaded .ics file, or
 a copied schedule, and shows every meet before saving. Athletic.net pages are never scraped and no login is asked for.
 
-* The link is saved for the team. It is fetched only when a coach opens the import page or presses Check for Changes,
-  never on a schedule, and only from athletic.net or calendar.google.com (`calendar_import.HOSTS`).
+* The link is saved for the team. It is fetched when a coach opens the import page or presses Check for Changes, and by
+  the weekly check, only from athletic.net or calendar.google.com (`calendar_import.HOSTS`).
+* **Weekly check.** Every saved link is checked Tuesdays between 5 and 6 PM Pacific (`calendar_check.py`, called by the
+  crons in `vercel.json`). It never changes a meet: new, moved, renamed and canceled meets show as a notice on Home and
+  Meets until a coach reviews or dismisses them. A change that was reviewed isn't raised again unless the calendar
+  changes again. A check that fails is mentioned on Meets. Set `CRON_SECRET` to let only the scheduler call it.
 * Importing again doesn't duplicate or delete meets, and never touches entries, relays, notes, track or the
   championship tick. A new date or name on the calendar is offered as an update, unless results are logged for the meet.
   When a meet moves, the coaches' own predictions for its entries move with it. A name or date a coach changed in the
@@ -228,7 +232,8 @@ a copied schedule, and shows every meet before saving. Athletic.net pages are ne
 * The app holds one date per meet, so a longer meet gets its first day and "Runs through ..." in its notes.
 * A pasted date without a year goes in the current school year (from June on, fall dates mean the coming fall).
 
-Code: `server/coach_api/calendar_import.py`, `routers/calendar.py` (tables `team_calendars`, `meet_calendar_refs`), web
+Code: `server/coach_api/calendar_import.py`, `routers/calendar.py` (tables `team_calendars`, `meet_calendar_refs`,
+`calendar_checks`), web
 `app/meets/import/`.
 
 ## Student privacy

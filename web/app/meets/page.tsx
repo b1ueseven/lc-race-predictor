@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import CalendarNotice from "@/components/CalendarNotice";
 import Shell from "@/components/Shell";
 import { blankMeet, MeetFields, MeetForm } from "@/components/MeetFields";
 import { api, MeetSummary } from "@/lib/api";
@@ -65,6 +66,7 @@ function MeetsPage() {
         </div>
         <Link href="/meets/import"><button type="button" className="secondary">Import from Athletic.net</button></Link>
       </div>
+      <CalendarNotice showProblem />
       <div className="grid2">
         <div className="stack">
           <div className="panel">

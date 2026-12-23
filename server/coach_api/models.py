@@ -340,11 +340,25 @@ class MeetCalendarRef(Base):
 
 
 class TeamCalendar(Base):
-    """The calendar link a team imports its meets from. Fetched only when a coach asks."""
+    """The calendar link a team imports its meets from. Fetched when a coach asks and by the weekly check."""
     __tablename__ = "team_calendars"
     team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True)
     url: Mapped[str] = mapped_column(String(2000))
     imported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CalendarCheck(Base):
+    """The last look at a team's saved calendar and what it found for a coach to review (calendar_check.py).
+
+    news: changes nobody has reviewed, [{"key", "kind", "name", "date", "from"}].
+    seen: keys of calendar rows a coach has reviewed or dismissed, so they aren't raised again.
+    """
+    __tablename__ = "calendar_checks"
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error: Mapped[str | None] = mapped_column(Text)
+    news: Mapped[list] = mapped_column(JSON, default=list)
+    seen: Mapped[list] = mapped_column(JSON, default=list)
 
 
 class MeetRules(Base):

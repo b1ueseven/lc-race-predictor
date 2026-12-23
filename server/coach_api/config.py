@@ -8,6 +8,8 @@ AUTH_MODE      "local" (accounts stored in this database) or "supabase"
 SIGNUP_CODE    Invite code needed to set up a new team (unset: open sign-up).
 TEAM_TIMEZONE  Time zone that decides when a race day has passed (coach picks
                lock then). Default America/Los_Angeles.
+CRON_SECRET    When set, the weekly calendar check only answers a scheduler that
+               sends it (Vercel does so by itself).
 COOKIE_SECURE  "1" in production so the login cookie is only sent over HTTPS
                (the default on Vercel).
 """
@@ -31,6 +33,7 @@ class Settings:
     # head coach don't). Unset: anyone can set up a team.
     signup_code: str = field(default_factory=lambda: os.environ.get("SIGNUP_CODE", "").strip())
     team_timezone: str = field(default_factory=lambda: os.environ.get("TEAM_TIMEZONE", "America/Los_Angeles"))
+    cron_secret: str = field(default_factory=lambda: os.environ.get("CRON_SECRET", "").strip())
     token_hours: int = field(default_factory=lambda: int(os.environ.get("TOKEN_HOURS", "12")))
 
 

@@ -1,7 +1,7 @@
 """Bring a team's meets in from a calendar: Athletic.net's subscribe link, its downloaded .ics file, or a pasted schedule.
 
 Only what a coach can export, copy or subscribe to is read. Athletic.net's pages are never scraped and no
-Athletic.net login is asked for. The link is fetched only when a coach presses the button.
+Athletic.net login is asked for. The link is fetched when a coach presses the button and once a week (calendar_check.py).
 
 Importing again never duplicates a meet, deletes one, or touches entries, relays, notes, venue or the
 championship tick. match() pairs each calendar row with a meet already in the app:
@@ -16,6 +16,7 @@ A name or date a coach changed in the app stays, unless the calendar's own value
 
 from __future__ import annotations
 
+import hashlib
 import re
 import urllib.error
 import urllib.request
@@ -346,6 +347,23 @@ def notes_for(location: str | None, start: date, end: date | None) -> str | None
     return ". ".join(parts) or None
 
 
+def read(text: str, today: date) -> tuple[list[Row], int]:
+    """The rows of an .ics file or a pasted schedule from this school year on, and how many are older."""
+    rows = merge(parse_ics(text) if is_ics(text) else parse_schedule(text, today))
+    if not rows:
+        raise CalendarError("No meets with dates found. Copy the schedule so each meet's name and date are included.")
+    recent = [r for r in rows if school_year(r.date) >= school_year(today)]
+    if len(recent) > MAX_ROWS:
+        raise CalendarError(f"That calendar has more than {MAX_ROWS} events this school year.")
+    return recent, len(rows) - len(recent)
+
+
+def key(row: Row) -> str:
+    """Names a row with its values, so a row whose name, date or status changes gets a new key."""
+    parts = (row.uid or "", " ".join(row.name.split()), row.date.isoformat(), str(row.cancelled))
+    return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
+
+
 # ---------- Matching with meets already in the app ----------
 
 _SPLITS = {"jv", "varsity", "frosh", "freshman", "novice", "boys", "girls"}  # words that make it another meet
@@ -420,7 +438,7 @@ def match(db: Session, team_id: int, rows: list[Row], today: date) -> list[dict]
     for i, r in enumerate(rows):
         meet, sure = found.get(i, (None, True))
         g = guess(r)
-        row = {"name": r.name, "date": r.date.isoformat(), "end_date": r.end_date.isoformat() if r.end_date else None,
+        row = {"key": key(r), "cancelled": r.cancelled, "name": r.name, "date": r.date.isoformat(), "end_date": r.end_date.isoformat() if r.end_date else None,
                "location": r.location, "uid": r.uid, "venue": g["venue"] or "outdoor",
                "championship": g["championship"], "meet": None, "changes": {}, "sure": sure, "note": r.check,
                "suggested": "add"}
