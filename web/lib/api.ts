@@ -260,6 +260,7 @@ export type TeamHome = {
   team: TeamProfile;
   season: { id: number; label: string };
   season_note: string | null;
+  next_meet: { id: number; name: string; date: string; days: number; venue: "outdoor" | "indoor"; championship: boolean; entries: number; relays: number } | null;
   stats: { athletes: number; races: number; racing: number; improving: number; flat: number; recent_prs: number };
   improving: TrendRow[];
   flat: TrendRow[];

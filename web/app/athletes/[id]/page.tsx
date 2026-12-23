@@ -81,6 +81,12 @@ function AthletePage() {
     if (open && raceYears === null) loadYear("latest");
   }
 
+  // Phones: the form is a long scroll down, so a button by the name jumps to it.
+  function goLog() {
+    setLogTab("race");
+    document.getElementById("log")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   const loadCoach = useCallback(() => api<CoachView>(`/athletes/${id}/coach`).then(setCoachView)
     .catch((e) => setError(e.message)), [id]);
 
@@ -120,6 +126,7 @@ function AthletePage() {
           </div>
         </div>
         <div className="row" style={{ alignItems: "flex-end" }}>
+          <button className="show-mobile log-shortcut" onClick={goLog}>Log a Race</button>
           <label>Season
             <select value={seasonId ?? ""} onChange={(e) => setSeasonId(Number(e.target.value))}>
               {info.seasons.map((s) => <option key={s.id} value={s.id}>{s.label}{s.races ? ` (${s.races})` : ""}</option>)}
@@ -132,21 +139,20 @@ function AthletePage() {
 
       {editing && <EditAthlete athlete={a} onDone={(deleted) => { if (deleted) router.push("/roster"); else { setEditing(false); loadInfo(); loadPreds(); } }} />}
 
-      {/* Top: predictions with Your Prediction under them, Furthest Behind beside them (phones: predictions, furthest behind, Your Prediction). */}
-      <div className="grid2">
+      {/* Top: predictions beside Furthest Behind and Your Prediction, both columns ending level (phones: one column, in that order). */}
+      <div className="grid2 level">
         <div className="stack">
           {preds && <PredictionsPanel data={preds} seasonBests={hist?.season_bests ?? {}} type={type} setType={setType} types={meta.prediction_types} />}
-          {preds && <div className="show-mobile"><OpportunityPanel profile={preds.profile} /></div>}
-          {coachView && <CoachPanel athleteId={a.id} view={coachView} meta={meta} onChange={() => { loadCoach(); loadHist(); }} />}
         </div>
-        <div className="stack hide-mobile">
+        <div className="stack">
           {preds && <OpportunityPanel profile={preds.profile} />}
+          {coachView && <CoachPanel athleteId={a.id} view={coachView} meta={meta} onChange={() => { loadCoach(); loadHist(); }} />}
         </div>
       </div>
 
       <ProgressPanel athleteId={a.id} version={changes} />
 
-      <div className="panel">
+      <div className="panel" id="log">
         <div className="tabs">
           <button className={logTab === "race" ? "active" : ""} onClick={() => setLogTab("race")}><span className="hide-mobile">Log a Race</span><span className="show-mobile-inline">Race</span></button>
           <button className={logTab === "import" ? "active" : ""} onClick={() => setLogTab("import")}><span className="hide-mobile">Import Races</span><span className="show-mobile-inline">Import</span></button>

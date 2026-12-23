@@ -4,7 +4,8 @@ A race goes in the season of its venue (an XC race in cross country, an
 indoor race in indoor, an outdoor race in outdoor) for the school year
 it falls in (Aug 1 - Jul 31), so an indoor meet in March still counts as
 indoor. Workouts, mileage and prediction snapshots have no venue, so they
-go by date: Aug-Nov cross country, Dec-Feb indoor, Mar-Jul outdoor.
+go by date: Aug 1-Dec 9 cross country, Dec 10-Feb indoor, Mar-Jul outdoor.
+The web app's Log a Race form follows the same dates (web/lib/format.ts, venueForDate).
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from .models import Season, TeamSeasonChoice
 
+INDOOR_START_DAY = 10  # December day the indoor season takes over from cross country
 KINDS = ("xc", "indoor", "outdoor")
 KIND_NAMES = {"xc": "Cross Country", "indoor": "Indoor", "outdoor": "Outdoor"}
 VENUE_KIND = {"xc": "xc", "indoor": "indoor", "outdoor": "outdoor"}
@@ -28,7 +30,7 @@ def school_year(d: date) -> int:
 
 
 def kind_by_date(d: date) -> str:
-    if 8 <= d.month <= 11:
+    if 8 <= d.month <= 11 or (d.month == 12 and d.day < INDOOR_START_DAY):
         return "xc"
     if d.month in (12, 1, 2):
         return "indoor"

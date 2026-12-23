@@ -235,8 +235,9 @@ hr { border: none; border-top: 1px solid var(--line); margin: 16px 0; }
   .panel { padding: 15px 13px; border-radius: 12px; }
   .nav { flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 12px 8px; }
   .nav-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .nav-links { order: 1; gap: 2px; overflow-x: auto; margin: 0 -4px; }
-  .nav-links a { padding: 6px 12px; white-space: nowrap; }
+  .nav-links { order: 1; gap: 1px; overflow-x: auto; margin: 0 -4px; }
+  /* All six links share the width, so none hides off the right edge; very narrow phones can still scroll. */
+  .nav-links a { padding: 6px 3px; white-space: nowrap; flex: 1 0 auto; text-align: center; }
   .hide-mobile { display: none !important; }
   .show-mobile { display: block; }
   .show-mobile-inline { display: inline; }
@@ -520,3 +521,64 @@ table.import-preview td.meet-cell { min-width: 180px; width: 100%; }
 .progress-stats .stat-label { font-size: 14px; color: var(--text); font-weight: 600; }
 .chart-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .chart-title h3 { margin: 0; font-size: 16px; }
+
+/* ---------- "How This Works" ---------- */
+.how { margin-top: 8px; }
+.how summary { display: inline-block; color: var(--accent-text); font-size: 14.5px; font-weight: 500; list-style: none; }
+.how summary::-webkit-details-marker { display: none; }
+.how summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.how > div { margin-top: 4px; max-width: 90ch; }
+
+/* ---------- Athlete page ---------- */
+/* Both columns end level: the last box in each takes up the slack. */
+@media (min-width: 901px) {
+  .grid2.level { align-items: stretch; }
+  .grid2.level > .stack > .panel:last-child { flex: 1; }
+}
+.form.two { grid-template-columns: 1fr 1fr; }
+.picks { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.picks li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pick-main { display: flex; flex-direction: column; min-width: 0; }
+.pick-main .small { overflow-wrap: anywhere; }
+.pick-side { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+#log { scroll-margin-top: 70px; }
+@media (max-width: 700px) { #log { scroll-margin-top: 106px; } .log-shortcut { width: 100%; } }
+
+/* ---------- Roster ---------- */
+.filters { margin-bottom: 12px; }
+button.sort { background: none; border: none; box-shadow: none; padding: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; white-space: nowrap; }
+button.sort:hover:not(:disabled) { filter: none; color: var(--text); }
+th[aria-sort] button.sort { color: var(--text); }
+.roster-table th, .roster-table td { white-space: nowrap; padding: 7px; vertical-align: middle; }
+.marks > span + span, .card-line > span + span { margin-left: 12px; }
+.card-line { margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.roster .card { padding: 9px 8px; }
+/* Always one line per athlete: a wider page where there's room, then fewer columns as the window narrows. */
+.page:has(.roster) { max-width: 1300px; }
+@media (max-width: 1349px) { .roster-table .marks > span:nth-child(n+3) { display: none; } }
+@media (max-width: 1200px) { .roster-table .col-best { display: none; } }
+@media (max-width: 940px) { .roster-table .col-group { display: none; } }
+@media (max-width: 820px) { .roster-table .col-grad { display: none; } }
+@media (max-width: 700px) {
+  .filters { display: grid; grid-template-columns: 1fr 1fr; }
+  .filters > input { grid-column: 1 / -1; }
+}
+
+/* ---------- Home ---------- */
+.next-meet { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; }
+.next-meet > a { flex: none; }
+.see-all { margin-top: 8px; }
+
+/* ---------- Meet: one line per event ---------- */
+.event-group { border-top: 1px solid var(--line); padding: 11px 0; }
+.event-group:first-of-type { margin-top: 12px; }
+.event-group:last-child { padding-bottom: 0; }
+.event-preview { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.event-preview > span + span { margin-left: 16px; }
+@media (max-width: 700px) {
+  .events .collapse-head { flex-wrap: wrap; row-gap: 0; }
+  .events .collapse-head h2 { flex: 1; }
+  .events .event-preview { order: 3; flex: 1 0 100%; }
+  .events .event-preview:empty { display: none; }
+  .next-meet { padding: 13px; flex-wrap: wrap; }
+}

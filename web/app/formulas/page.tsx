@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { HowItWorks } from "@/components/HowItWorks";
 import Shell from "@/components/Shell";
 import { api, Formula, Meta } from "@/lib/api";
 import { eventName, fmtTime, parseTime } from "@/lib/format";
@@ -50,7 +51,7 @@ function FormulasPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   async function remove(r: Formula) {
-    if (!window.confirm(`Delete "${r.name}"? Its numbers disappear from athlete pages and the replay.`)) return;
+    if (!window.confirm(`Delete "${r.name}"? Its numbers disappear from Prediction vs Result.`)) return;
     await api(`/formulas/${r.id}`, { method: "DELETE" }); load();
   }
   async function toggle(r: Formula) {
@@ -63,10 +64,14 @@ function FormulasPage() {
       <div>
         <h1>Coach Formulas</h1>
         <p className="muted small" style={{ margin: 0 }}>
-          Your own conversions between events, e.g. <b>400 = 200 season best × 2 + 4.5</b>. Each athlete page shows them next to
-          the app&apos;s prediction, and the &ldquo;Prediction vs Result&rdquo; tab tracks how close each one comes. They are shared
-          by every coach on your team and never change the app&apos;s model.
+          Your own conversions between events, e.g. <b>400 = 200 season best × 2 + 4.5</b>. See how close each one
+          comes on an athlete&apos;s page, under History &gt; Prediction vs Result.
         </p>
+        <HowItWorks>
+          Formulas are shared by every coach on your team and never change the app&apos;s model. Season best uses races in the
+          current season (cross country, indoor or outdoor). PR uses the best race ever logged. Hand times get the usual sprint
+          conversion first, the same as the app&apos;s model.
+        </HowItWorks>
       </div>
 
       <form className="panel" onSubmit={save}>
@@ -107,10 +112,6 @@ function FormulasPage() {
           {f.id ? <button type="button" className="secondary" onClick={() => setF(blank)}>Cancel</button> : null}
         </div>
         {error && <p className="err">{error}</p>}
-        <p className="muted small" style={{ marginBottom: 0 }}>
-          Season best uses races in the current season (cross country, indoor or outdoor). PR uses the best race ever logged.
-          Hand times get the usual sprint conversion first, the same as the app&apos;s model.
-        </p>
       </form>
 
       <div className="panel">

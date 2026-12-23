@@ -2,28 +2,31 @@
 
 import { useState } from "react";
 import { AccuracyRow, api, CoachView, Meta, Pick, TimelineRow } from "@/lib/api";
+import { HowItWorks } from "@/components/HowItWorks";
 import { eventName, fmtTime, parseTime, shortDate, today } from "@/lib/format";
 
 const diff = (e: number) => `${e > 0 ? "+" : ""}${e.toFixed(2)}`;
 
-// The coach's own locked-in prediction for an upcoming race: the form and its history.
+// The coach's own locked-in prediction for an upcoming race: the form (opened when wanted) and its history.
 export function CoachPanel({ athleteId, view, meta, onChange }: {
   athleteId: number; view: CoachView; meta: Meta; onChange: () => void;
 }) {
   return (
     <div className="panel">
-      <h2>Your Prediction</h2>
-      <p className="muted small" style={{ marginTop: -4 }}>Lock in your own time for an upcoming race. It&apos;s scored against the result next to the app&apos;s in Prediction vs Result.</p>
       <PickForm athleteId={athleteId} meta={meta} onSaved={onChange} key={athleteId} picks={view.picks} />
     </div>
   );
 }
+
+const PICKS_SHOWN = 3;
 
 function PickForm({ athleteId, meta, onSaved, picks }: { athleteId: number; meta: Meta; onSaved: () => void; picks: Pick[] }) {
   const blank = { id: 0, event: "400m", race_date: today(), time: "", meet: "", notes: "" };
   const [f, setF] = useState(blank);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [all, setAll] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -34,6 +37,7 @@ function PickForm({ athleteId, meta, onSaved, picks }: { athleteId: number; meta
       await api(f.id ? `/picks/${f.id}` : `/athletes/${athleteId}/picks`, { method: f.id ? "PUT" : "POST",
         json: { event: f.event, race_date: f.race_date, mark, meet: f.meet || null, notes: f.notes || null } });
       setF({ ...blank, event: f.event, race_date: f.race_date });
+      setOpen(false);
       onSaved();
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
@@ -42,52 +46,63 @@ function PickForm({ athleteId, meta, onSaved, picks }: { athleteId: number; meta
     try { await api(`/picks/${p.id}`, { method: "DELETE" }); onSaved(); } catch (err) { setError((err as Error).message); }
   }
 
+  function close() { setF(blank); setError(""); setOpen(false); }
+
   return (
     <>
-      {f.id ? <h3>Change Your Prediction</h3> : null}
-      <form onSubmit={submit}>
-        <div className="form">
-          <label>Event
-            <select value={f.event} onChange={(e) => setF({ ...f, event: e.target.value })}>
-              {meta.events.map((ev) => <option key={ev.code} value={ev.code}>{ev.name}</option>)}
-            </select>
-          </label>
-          <label>Race Day<input type="date" value={f.race_date} min={today()} onChange={(e) => setF({ ...f, race_date: e.target.value })} required /></label>
-          <label>Your Time<input value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} placeholder="51.80" required /></label>
-          <label>Meet (Optional)<input value={f.meet} onChange={(e) => setF({ ...f, meet: e.target.value })} /></label>
-          <button disabled={busy}>{f.id ? "Save" : "Lock In"}</button>
-          {f.id ? <button type="button" className="secondary" onClick={() => setF(blank)}>Cancel</button> : null}
-        </div>
-      </form>
-      {error && <div className="err">{error}</div>}
-      <p className="muted small">
-        Saved with the date and time you enter it. You can change it until the race. It locks for good once the race day has passed
-        or the result is logged, so the record stays honest.
-      </p>
-      {picks.length > 0 && (
-        <div className="table-scroll"><table>
-          <thead><tr><th>Race Day</th><th>Event</th><th className="num">Your Prediction</th><th className="num">Result</th><th className="num">Difference</th><th></th></tr></thead>
-          <tbody>
-            {picks.map((p) => (
-              <tr key={p.id}>
-                <td className="nowrap">{shortDate(p.race_date)}{p.meet && <div className="small muted">{p.meet}</div>}</td>
-                <td>{eventName(p.event)}</td>
-                <td className="num"><b>{fmtTime(p.mark)}</b>{p.created_at && <div className="small muted" title={p.created_at}>set {new Date(p.created_at).toLocaleDateString()}{p.entered_by ? ` by ${p.entered_by}` : ""}</div>}</td>
-                <td className="num">{p.result !== null ? fmtTime(p.result) : ""}</td>
-                <td className="num" style={{ color: p.error !== null && p.error < 0 ? "var(--good)" : undefined }}>{p.error !== null ? diff(p.error) : ""}</td>
-                <td className="small nowrap">
-                  {p.locked ? <span className="muted">🔒 locked</span> : (
-                    <>
-                      <button className="link" onClick={() => setF({ id: p.id, event: p.event, race_date: p.race_date, time: fmtTime(p.mark), meet: p.meet ?? "", notes: p.notes ?? "" })}>Edit</button>{" · "}
-                      <button className="link" onClick={() => remove(p)}>Remove</button>
-                    </>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table></div>
+      <div className="row between" style={{ flexWrap: "nowrap" }}>
+        <h2 style={{ margin: 0 }}>{f.id ? "Change Your Prediction" : "Your Prediction"}</h2>
+        {open ? <button type="button" className="secondary" onClick={close}>Cancel</button>
+          : <button type="button" onClick={() => setOpen(true)}>Add a Time</button>}
+      </div>
+      <p className="muted small" style={{ margin: "4px 0 0" }}>Lock in your own time for an upcoming race.</p>
+      {open && (
+        <form onSubmit={submit} style={{ marginTop: 12 }}>
+          <div className="form two">
+            <label>Event
+              <select value={f.event} onChange={(e) => setF({ ...f, event: e.target.value })}>
+                {meta.events.map((ev) => <option key={ev.code} value={ev.code}>{ev.name}</option>)}
+              </select>
+            </label>
+            <label>Your Time<input value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} placeholder="51.80" required /></label>
+            <label>Race Day<input type="date" value={f.race_date} min={today()} onChange={(e) => setF({ ...f, race_date: e.target.value })} required /></label>
+            <label>Meet (Optional)<input value={f.meet} onChange={(e) => setF({ ...f, meet: e.target.value })} /></label>
+          </div>
+          <button disabled={busy} style={{ marginTop: 12 }}>{f.id ? "Save" : "Lock In"}</button>
+        </form>
       )}
+      {error && <div className="err" style={{ marginTop: 8 }}>{error}</div>}
+      {picks.length > 0 && (
+        <ul className="picks">
+          {(all ? picks : picks.slice(0, PICKS_SHOWN)).map((p) => (
+            <li key={p.id}>
+              <div className="pick-main">
+                <span>{eventName(p.event)} <b className="mono">{fmtTime(p.mark)}</b></span>
+                <span className="muted small" title={p.created_at ? `Set ${new Date(p.created_at).toLocaleDateString()}${p.entered_by ? ` by ${p.entered_by}` : ""}` : undefined}>
+                  {shortDate(p.race_date)}{p.meet ? ` · ${p.meet}` : ""}
+                </span>
+              </div>
+              <div className="pick-side small">
+                {p.result !== null && <span>Ran <b className="mono">{fmtTime(p.result)}</b>{p.error !== null && <span style={{ color: p.error < 0 ? "var(--good)" : "var(--muted)" }}> ({diff(p.error)})</span>}</span>}
+                {p.locked ? (p.result === null && <span className="muted">🔒 Locked</span>) : (
+                  <span className="nowrap">
+                    <button className="link" onClick={() => { setOpen(true); setF({ id: p.id, event: p.event, race_date: p.race_date, time: fmtTime(p.mark), meet: p.meet ?? "", notes: p.notes ?? "" }); }}>Edit</button>{" · "}
+                    <button className="link" onClick={() => remove(p)}>Remove</button>
+                  </span>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {picks.length > PICKS_SHOWN && (
+        <button type="button" className="link small" onClick={() => setAll(!all)}>{all ? "Show Fewer" : `See All ${picks.length}`}</button>
+      )}
+      <HowItWorks>
+        Your time is saved with the date you enter it, and you can change it until the race. It locks for good once the race day
+        has passed or the result is logged, so the record stays honest. It&apos;s then scored next to the app&apos;s time under
+        History &gt; Prediction vs Result.
+      </HowItWorks>
     </>
   );
 }

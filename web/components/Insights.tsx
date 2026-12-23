@@ -1,6 +1,7 @@
 "use client";
 
 import { Prediction, Predictions, Profile } from "@/lib/api";
+import { HowItWorks } from "@/components/HowItWorks";
 import { eventName, fmtTime } from "@/lib/format";
 
 const ORDER = ["100m", "200m", "400m", "800m", "1600m"];
@@ -40,7 +41,7 @@ export function PredictionsPanel({ data, seasonBests, type, setType, types }: {
         </table></div>
       )}
       {preds.length > 0 && (
-        <p className="muted small" style={{ marginBottom: 0 }}>
+        <p className="muted small" style={{ margin: "10px 0 0" }}>
           About 80% of real races landed inside the likely range when these models were tested. Estimates, not guarantees.
         </p>
       )}
@@ -113,15 +114,17 @@ export function OpportunityPanel({ profile }: { profile: Profile }) {
           {profile.events.map((r) => {
             const pct = (Math.min(Math.abs(r.spreads), max) / max) * 50;
             const behind = r.spreads > 0;
+            // Red only for the event actually flagged; a small gap behind is normal and stays neutral.
+            const color = !behind ? "var(--good)" : profile.biggest_gap === r.event ? "var(--bad)" : "var(--muted)";
             return (
               <tr key={r.event}>
                 <td>{r.label.replace(/ \(.*\)/, "")}{profile.biggest_gap === r.event && <span className="badge" style={{ marginLeft: 6 }}>Biggest Gap</span>}</td>
                 <td className="num">{fmtTime(r.mark)}</td>
                 <td className="num">{fmtTime(r.expected)}</td>
-                <td className="num" style={{ color: behind ? "var(--bad)" : "var(--good)" }}>{Math.abs(r.gap) < 0.005 ? "0.00" : `${r.gap > 0 ? "+" : ""}${r.gap.toFixed(2)}`}</td>
+                <td className="num" style={{ color }}>{Math.abs(r.gap) < 0.005 ? "0.00" : `${r.gap > 0 ? "+" : ""}${r.gap.toFixed(2)}`}</td>
                 <td className="hide-mobile">
                   <div className="gapbar" title={`${r.spreads.toFixed(1)} typical spreads ${behind ? "behind" : "ahead"}`}>
-                    <span style={{ left: behind ? "50%" : `${50 - pct}%`, width: `${pct}%`, background: behind ? "var(--bad)" : "var(--good)" }} />
+                    <span style={{ left: behind ? "50%" : `${50 - pct}%`, width: `${pct}%`, background: color }} />
                   </div>
                 </td>
               </tr>
@@ -129,12 +132,12 @@ export function OpportunityPanel({ profile }: { profile: Profile }) {
           })}
         </tbody>
       </table></div>
-      <p className="muted small" style={{ marginBottom: 0 }}>
-        Expected: the time the athlete&apos;s other events point to. Positive gap: slower than expected. An event is flagged
-        only when it is at least one typical spread behind. This compares the athlete&apos;s marks today. It
+      <HowItWorks>
+        Expected is the time the athlete&apos;s other events point to. A positive gap means slower than expected. An event is
+        flagged, in red, only when it is at least one typical spread behind. This compares the athlete&apos;s marks today. It
         doesn&apos;t forecast which event will improve most.
-      </p>
-      {profile.notes.map((n) => <p key={n} className="muted small" style={{ marginBottom: 0 }}>{n}</p>)}
+        {profile.notes.map((n) => <p key={n} style={{ margin: "6px 0 0" }}>{n}</p>)}
+      </HowItWorks>
     </div>
   );
 }

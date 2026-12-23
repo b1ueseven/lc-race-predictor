@@ -155,3 +155,26 @@ def test_banner_and_logo_upload(home_coach, client):
     signup(c, email="other@example.com", team="Other HS")
     assert c.get("/team/images/banner").status_code == 404
     assert c.get("/team/home").json()["team"]["has_banner"] is False
+
+
+def test_next_meet_is_the_soonest_from_today(home_coach):
+    c = home_coach
+    a = add_athlete(c)["id"]
+    assert c.get("/team/home").json()["next_meet"] is None
+    ids = {}
+    for name, day in (("Past", "2026-05-19"), ("Later", "2026-05-30"), ("Soon", "2026-05-22")):
+        ids[name] = c.post("/meets", json={"name": name, "date": day}).json()["id"]
+    assert c.post(f"/meets/{ids['Soon']}/entries", json={"event": "400m", "athlete_ids": [a]}).status_code == 200
+    m = c.get("/team/home").json()["next_meet"]
+    assert (m["name"], m["days"], m["entries"], m["relays"]) == ("Soon", 2, 1, 0)
+
+
+def test_lists_are_not_cut_short(home_coach):
+    c = home_coach
+    for i in range(10):
+        aid = add_athlete(c, first_name=f"A{i}")["id"]
+        race(c, aid, "2026-04-01", "400m", 60.0)
+        race(c, aid, "2026-05-01", "400m", 57.0)
+    h = c.get("/team/home").json()
+    assert len(h["improving"]) == h["stats"]["improving"] == 10
+    assert len(h["recent_prs"]) == h["stats"]["recent_prs"]

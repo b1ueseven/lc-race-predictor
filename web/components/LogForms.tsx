@@ -2,13 +2,16 @@
 
 import { useState } from "react";
 import { api, Meta, Predictions } from "@/lib/api";
-import { parseTime, today } from "@/lib/format";
+import { parseTime, today, venueForDate } from "@/lib/format";
 
 type Done = (p: Predictions) => void;
 
 export function RaceForm({ athleteId, meta, onSaved }: { athleteId: number; meta: Meta; onSaved: Done }) {
-  const blank = { date: today(), event: "400m", time: "", kind: "race", venue: "outdoor", hand_timed: false, wind: "", meet: "" };
-  const [f, setF] = useState(blank);
+  const [f, setF] = useState(() => {
+    const date = today(), venue: string = venueForDate(date);
+    return { date, event: venue === "xc" ? "5000m" : "400m", time: "", kind: "race", venue, hand_timed: false, wind: "", meet: "" };
+  });
+  const [venuePicked, setVenuePicked] = useState(false); // once the coach chooses Where, the date stops changing it
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const isXc = f.venue === "xc";
@@ -36,15 +39,19 @@ export function RaceForm({ athleteId, meta, onSaved }: { athleteId: number; meta
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
 
-  function setVenue(venue: string) {
-    const event = venue === "xc" ? "5000m" : f.event;
-    setF({ ...f, venue, event, kind: venue === "xc" ? "race" : f.kind });
+  function withVenue(venue: string) {
+    if (venue === f.venue) return f;
+    // Cross country starts on the 5K; back on the track, don't leave the 5K selected.
+    const event = venue === "xc" ? "5000m" : f.venue === "xc" ? "400m" : f.event;
+    return { ...f, venue, event, kind: venue === "xc" ? "race" : f.kind };
   }
+  function setVenue(venue: string) { setVenuePicked(true); setF(withVenue(venue)); }
+  function setDate(date: string) { setF({ ...(date && !venuePicked ? withVenue(venueForDate(date)) : f), date }); }
 
   return (
     <form onSubmit={submit}>
       <div className="form">
-        <label>Date<input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} required /></label>
+        <label>Date<input type="date" value={f.date} onChange={(e) => setDate(e.target.value)} required /></label>
         <label>Where
           <select value={f.venue} onChange={(e) => setVenue(e.target.value)}>
             <option value="outdoor">Outdoor Track</option><option value="indoor">Indoor Track</option><option value="xc">Cross Country</option>
