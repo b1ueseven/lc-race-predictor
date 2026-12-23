@@ -96,3 +96,27 @@ def test_hand_timing_and_fastest_rep():
     # A later, slower session doesn't hide a faster one.
     both = run(workout("Special endurance", 150, [16.4]), workout("Special endurance", 150, [18.5], days=1))
     assert both["200m"] == hand["200m"]
+
+
+def run_400(*workouts, marks=None):
+    marks = marks or [MarkIn(TODAY - timedelta(days=20), "400m", 52.0)]
+    return next((p for p in predict_all(marks, list(workouts), "M", TODAY)["predictions"] if p["event"] == "400m"), None)
+
+
+def test_400_controlled_rep_never_slows_but_time_trial_does():
+    base = run_400()
+    controlled = run_400(workout("Special endurance", 150, [20.5]))
+    assert controlled["prediction"] == base["prediction"]
+    assert any("no change" in x for x in controlled["inputs_used"])
+    assert run_400(workout("150 time trial", 150, [18.5]))["prediction"] > base["prediction"]
+
+
+def test_400_fast_rep_counts_even_behind_a_later_controlled_one():
+    base, fast = run_400(), workout("Special endurance", 300, [38.0], days=9)
+    assert run_400(fast)["prediction"] < base["prediction"]
+    assert run_400(workout("Special endurance", 150, [20.5], days=2), fast) == run_400(fast)
+
+
+def test_400_controlled_rep_alone_makes_no_prediction():
+    race_1600 = [MarkIn(TODAY - timedelta(days=20), "1600m", 290.0)]
+    assert run_400(workout("Special endurance", 150, [20.5]), marks=race_1600) is None

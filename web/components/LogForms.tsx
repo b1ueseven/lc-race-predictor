@@ -136,7 +136,7 @@ export function WorkoutForm({ athleteId, meta, onSaved }: { athleteId: number; m
         <button disabled={busy}>Save Workout</button>
       </div>
       <p className="muted small" style={{ marginBottom: 0 }}>
-        Optional. Flying 30s and 120, 150, 200 and 300 reps (special endurance, speed endurance, acceleration or time trials) refine sprint predictions now. Controlled training reps never slow a 100 or 200 prediction; time trials can. These are early estimates until this season's results can test them. Everything else is kept so it can be tested against race results later.
+        Optional. Flying 30s and 120, 150, 200 and 300 reps (special endurance, speed endurance, acceleration or time trials) refine sprint predictions now. Controlled training reps never slow a prediction; time trials can. These are early estimates until this season's results can test them. Everything else is kept so it can be tested against race results later.
       </p>
       {error && <div className="err">{error}</div>}
     </form>

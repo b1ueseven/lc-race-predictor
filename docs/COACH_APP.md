@@ -41,7 +41,7 @@ using the past year of marks:
 | Recent | most recent race in that event |
 | 4x400 split | most recent 400 relay split |
 | Flying 30 (100/200) | best rep of the most recent flying 30 workout, past 6 weeks |
-| Special endurance (400) | best rep of the most recent 150/200/300 special endurance set, past 6 weeks |
+| Special endurance (400) | best rep of the most recent 150/200/300 special endurance or time trial set that counts, past 6 weeks. A training rep only counts when it is faster than the other marks suggest |
 | Sprint reps (100/200) | fastest 120, 150, 200 and 300 rep from special endurance, speed endurance, acceleration and time trial workouts, past 6 weeks |
 | 800/1600 | every 400-5000 track race and XC 5K/6K/8K race in the past year |
 

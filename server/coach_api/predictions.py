@@ -14,7 +14,8 @@ How logged marks become model inputs (looking back one year from the date):
                  for 55-200, +0.14 s for 400) before they are used
 * Workouts       optional, from the past 6 weeks. The most recent flying 30
                  (100/200 models) and 150/200/300 special endurance rep (400
-                 model), best rep of the set. The fastest 120, 150, 200 and
+                 model), best rep of the set; for the 400, a training rep
+                 only counts when it is faster than the other marks suggest. The fastest 120, 150, 200 and
                  300 rep nudge the 100/200 (racepred.models.sprint_reps). Other logged workouts are kept
                  for future fitting but don't change predictions yet.
 * Middle         every 400-5000 track race and XC 5K/6K/8K race in the past
@@ -135,19 +136,18 @@ class Inputs:
         rows = [m for m in self.marks if m.kind == "relay_split" and m.event == "400m"]
         return _fat(max(rows, key=lambda m: m.date)) if rows else None
 
-    def _latest_workout(self, ok) -> tuple[WorkoutIn, float] | None:
-        rows = [w for w in self.workouts if w.rep_times and ok(w)]
-        if not rows:
-            return None
-        w = max(rows, key=lambda w: w.date)
-        return w, min(float(t) for t in w.rep_times)
+    def _workouts(self, ok) -> list[tuple[WorkoutIn, float]]:
+        """Matching workouts with the best rep of each, most recent first."""
+        rows = sorted((w for w in self.workouts if w.rep_times and ok(w)), key=lambda w: w.date, reverse=True)
+        return [(w, min(float(t) for t in w.rep_times)) for w in rows]
 
     def fly_30(self):
-        return self._latest_workout(lambda w: w.distance_m == 30 and "fly" in (w.workout_type or "").lower())
+        rows = self._workouts(lambda w: w.distance_m == 30 and "fly" in (w.workout_type or "").lower())
+        return rows[0] if rows else None
 
     def special(self):
-        return self._latest_workout(lambda w: w.distance_m in SPECIAL_DISTANCES
-                                    and (w.workout_type or "").strip().lower() in SPECIAL_TYPES)
+        return self._workouts(lambda w: w.distance_m in SPECIAL_DISTANCES
+                              and (w.workout_type or "").strip().lower() in SPECIAL_TYPES)
 
     def sprint_reps(self) -> list[sprint_reps.Rep]:
         """The fastest rep at each distance. Running starts are left out, because they aren't comparable."""
@@ -323,9 +323,6 @@ def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of:
 
     # 400m (the original model with measured ranges; Next Season gain follows the profile)
     r400, relay = inp.recent("400m"), inp.relay_400()
-    special = inp.special()
-    sp_dist = int(special[0].distance_m) if special else None
-    sp_time = special[1] if special else None
     gain = NEXT_SEASON_GAIN_400[profile["biggest_gap"]] if profile and profile.get("limiter") else None
     used = [x for x in (
         inp.best_time("400m") and _fmt("400 best", inp.best_time("400m")),
@@ -333,11 +330,28 @@ def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of:
         relay and _fmt("4x400 split (most recent)", relay),
         inp.best_time("200m") and _fmt("200 best", inp.best_time("200m")),
         inp.best_time("100m") and _fmt("100 best", inp.best_time("100m")),
-        special and _fmt(f"{sp_dist} special endurance (workout, best rep)", sp_time),
     ) if x]
-    run("400m", lambda: predict_400(
-        inp.best_time("100m"), inp.best_time("200m"), inp.best_time("400m"),
-        _fat(r400) if r400 else None, relay, sp_dist, sp_time, fatigue, prediction_type, sex, gain), used)
+
+    def with_rep(dist=None, time=None, controlled=False):
+        return predict_400(inp.best_time("100m"), inp.best_time("200m"), inp.best_time("400m"),
+                           _fat(r400) if r400 else None, relay, dist, time, fatigue, prediction_type, sex, gain,
+                           controlled)
+
+    def run_400():
+        """Use the most recent rep that counts, so a controlled session doesn't hide a fast one."""
+        skipped = None
+        for w, time in inp.special():
+            dist = int(w.distance_m)
+            result = with_rep(dist, time, (w.workout_type or "").strip().lower() not in TIME_TRIAL_TYPES)
+            if result is None:
+                continue
+            note = _fmt(f"{dist} special endurance (workout, best rep)", time)
+            if result["special_counted"]:
+                return {**result, "rep_notes": [note]}
+            skipped = skipped or {**result, "rep_notes": [f"{note} {sprint_reps.NO_CHANGE}"]}
+        return skipped or with_rep()
+
+    run("400m", run_400, used)
 
     # 800m / 1600m
     if prediction_type == "Current Fitness":

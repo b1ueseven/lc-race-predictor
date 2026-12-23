@@ -38,6 +38,9 @@ MAX_SHIFT = {"100m": 0.10, "200m": 0.20}  # seconds
 MAX_GAP = 0.08
 
 
+NO_CHANGE = "(no change: not faster than the other marks suggest)"
+
+
 @dataclass(frozen=True)
 class Rep:
     distance: int
@@ -76,7 +79,7 @@ def nudge(event: str, sex: str, t100: float, t200: float, reps) -> dict:
         gap = rep.fat / expected_time(rep.distance, t100, t200, t400) - 1
         name = f"{rep.distance} {'time trial' if rep.all_out else 'workout rep'}"
         if gap >= 0 and not rep.all_out:
-            notes.append(f"{name} {rep.time:.2f} (no change: not faster than the other marks suggest)")
+            notes.append(f"{name} {rep.time:.2f} {NO_CHANGE}")
         elif abs(gap) > MAX_GAP:
             warnings.append(f"{name} {rep.time:.2f} is far {'faster' if gap < 0 else 'slower'} than the other marks "
                             "suggest, so it isn't counted. Check the distance and time.")
