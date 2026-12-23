@@ -24,7 +24,8 @@ def engine_inputs(db: Session, athlete_id: int):
     marks = db.scalars(select(Mark).where(Mark.athlete_id == athlete_id)).all()
     workouts = db.scalars(select(Workout).where(Workout.athlete_id == athlete_id)).all()
     return (
-        [P.MarkIn(m.date, m.event, m.mark, m.kind, m.venue, m.hand_timed, m.wind, m.season_id) for m in marks],
+        [P.MarkIn(m.date, m.event, m.mark, m.kind, m.venue, m.hand_timed, m.wind, m.season_id, m.id)
+         for m in marks],
         [P.WorkoutIn(w.date, w.workout_type, w.distance_m, list(w.rep_times or []), w.fatigue)
          for w in workouts],
     )

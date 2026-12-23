@@ -100,6 +100,25 @@ Decision support next to the app's model; neither ever changes the model.
   per event: average miss, which way it leans, and how often each was the
   closest.
 
+## Track record
+
+The **Track Record** page (`GET /track-record`, `server/coach_api/track_record.py`, web `app/track-record/`) scores the
+app over the whole team: every logged 100/200/400/800/1600 against the Current Fitness prediction going into that day,
+from the same replay as "Prediction vs result". Filters: season, event, boys or girls. Inactive and graduated athletes count.
+
+* **Average miss** is in seconds within one event and a share of the race time when events are mixed.
+* **In range** should be near 80%, which is what the range is built to hold.
+* **What the App Had to Go On** splits races into later in the season, first of the season in the event, and new to the
+  event (none in the past year, so predicted from other events).
+* **Other ways of predicting**, always on the same races as the app: repeating the athlete's best of the past year, each
+  active coach formula, and the coach's locked predictions.
+* **Saved Before the Race** counts only races where a prediction snapshot was stored before race day (and before the
+  result was logged). Races with estimated dates are left out of it. All other numbers are today's model looking back,
+  and the 800/1600 correction was fitted on 2023-2026 seasons of ten teams, so those seasons can flatter it slightly.
+
+Replays are kept in memory per athlete until that athlete's marks or workouts change. Below 900px the page is opened
+from a card at the bottom of Home, since the menu has no room for a seventh link.
+
 ## Progress charts
 
 The athlete page has a Progress panel (`components/ProgressChart.tsx`, data

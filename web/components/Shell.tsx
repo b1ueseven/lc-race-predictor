@@ -10,11 +10,12 @@ import { imageUrl } from "@/lib/images";
 const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext);
 
-const LINKS: { href: string; label: string; match?: string[]; exact?: boolean }[] = [
+const LINKS: { href: string; label: string; match?: string[]; exact?: boolean; wide?: boolean }[] = [
   { href: "/", label: "Home", exact: true },
   { href: "/roster", label: "Roster", match: ["/roster", "/athletes"] },
   { href: "/meets", label: "Meets" },
   { href: "/formulas", label: "Formulas" },
+  { href: "/track-record", label: "Track Record", wide: true }  /* phones and small tablets: linked from Home */,
   { href: "/import", label: "Import" },
   { href: "/team", label: "Coaches" },
 ];
@@ -64,7 +65,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           {LINKS.map((l) => {
             const on = l.exact ? path === l.href : (l.match ?? [l.href]).some((m) => path === m || path.startsWith(m + "/"));
             return (
-              <Link key={l.href} href={l.href} className={on ? "active" : undefined} aria-current={on ? "page" : undefined}>
+              <Link key={l.href} href={l.href} className={`${on ? "active" : ""}${l.wide ? " wide-only" : ""}`.trim() || undefined} aria-current={on ? "page" : undefined}>
                 {l.label}
               </Link>
             );

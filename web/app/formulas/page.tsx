@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { HowItWorks } from "@/components/HowItWorks";
 import Shell from "@/components/Shell";
@@ -51,7 +52,7 @@ function FormulasPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   async function remove(r: Formula) {
-    if (!window.confirm(`Delete "${r.name}"? Its numbers disappear from Prediction vs Result.`)) return;
+    if (!window.confirm(`Delete "${r.name}"? Its numbers disappear from Track Record and Prediction vs Result.`)) return;
     await api(`/formulas/${r.id}`, { method: "DELETE" }); load();
   }
   async function toggle(r: Formula) {
@@ -65,7 +66,7 @@ function FormulasPage() {
         <h1>Coach Formulas</h1>
         <p className="muted small" style={{ margin: 0 }}>
           Your own conversions between events, e.g. <b>400 = 200 season best × 2 + 4.5</b>. See how close each one
-          comes on an athlete&apos;s page, under History &gt; Prediction vs Result.
+          comes for the whole team on <Link href="/track-record">Track Record</Link>, or for one athlete under History &gt; Prediction vs Result.
         </p>
         <HowItWorks>
           Formulas are shared by every coach on your team and never change the app&apos;s model. Season best uses races in the

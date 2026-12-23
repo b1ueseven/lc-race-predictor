@@ -115,7 +115,7 @@ td.range { white-space: nowrap; }
 .between { justify-content: space-between; }
 .row > .spacer { flex: 1; }
 /* Tablets: the one-row top bar only has room for the logo, not the team's and coach's names. */
-@media (min-width: 701px) and (max-width: 900px) { .nav .coach-name, .nav .brand-name { display: none; } .nav .brand { flex: none; } }
+@media (min-width: 701px) and (max-width: 1080px) { .nav .coach-name, .nav .brand-name { display: none; } .nav .brand { flex: none; } }
 @media (max-width: 900px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- Tables ---------- */
@@ -691,3 +691,16 @@ th[aria-sort] button.sort { color: var(--text); }
 .banner-zoom label { font-size: 14px; }
 .banner-zoom input[type="range"] { flex: 1; min-width: 120px; }
 .zoom-step { width: 32px; height: 32px; padding: 0; font-size: 18px; line-height: 1; border: 1px solid var(--line-strong); }
+
+/* ---------- Track Record ---------- */
+.track-filters { display: flex; gap: 10px; flex-wrap: wrap; }
+.nav-links a { white-space: nowrap; }
+.grid2.even { align-items: stretch; }
+.grid2.even { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1000px) { .grid2.even { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 901px) { .next-meet.show-track { display: none; } }
+@media (max-width: 900px) { .wide-only { display: none !important; } }
+@media (max-width: 700px) {
+  .track-filters { display: grid; grid-template-columns: 1fr 1fr; }
+  .track-filters > select:first-child { grid-column: 1 / -1; }
+}

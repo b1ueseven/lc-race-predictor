@@ -60,6 +60,7 @@ class MarkIn:
     hand_timed: bool = False
     wind: float | None = None
     season_id: int | None = None
+    id: int | None = None  # the logged mark this came from
 
 
 @dataclass
