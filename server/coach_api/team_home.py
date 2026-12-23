@@ -34,11 +34,11 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .events import event_name
-from .models import Athlete, Mark, PredictionSnapshot, Season, TeamStandard
+from .models import Athlete, Mark, Meet, MeetEntry, MeetRelay, PredictionSnapshot, Season, TeamStandard
 from .seasons import current_season, label
 
 IMPROVING_PCT = 0.5   # season best at least this % faster than the baseline
@@ -46,7 +46,6 @@ FLAT_RACES = 3        # races in the event before an athlete can count as flat
 STALL_RACES = 3       # races without a new season best before an improving athlete's row says so
 PR_WINDOW_PCT = 1.5   # predicted within this % of the PR
 STANDARD_WINDOW_PCT = 4.0
-LIST_SIZE = 8
 RECENT_PR_DAYS = 30
 
 
@@ -226,8 +225,20 @@ def standards_view(db: Session, team_id: int, athletes: dict[int, Athlete], mark
         met.sort(key=lambda r: r["season_best"])
         close.sort(key=lambda r: r["pct"])
         out.append({"id": s.id, "name": s.name, "event": s.event, "event_name": key_name(s.event), "sex": s.sex,
-                    "mark": s.mark, "met": met, "close": close[:LIST_SIZE]})
+                    "mark": s.mark, "met": met, "close": close})
     return out
+
+
+def next_meet(db: Session, team_id: int, today: date) -> dict | None:
+    """The team's soonest meet from today on, with how much of it is planned."""
+    m = db.scalar(select(Meet).where(Meet.team_id == team_id, Meet.date >= today).order_by(Meet.date, Meet.id).limit(1))
+    if m is None:
+        return None
+
+    def count(table) -> int:
+        return db.scalar(select(func.count()).select_from(table).where(table.meet_id == m.id)) or 0
+    return {"id": m.id, "name": m.name, "date": m.date, "days": (m.date - today).days, "venue": m.venue,
+            "championship": m.championship, "entries": count(MeetEntry), "relays": count(MeetRelay)}
 
 
 def home(db: Session, team_id: int, today: date) -> dict:
@@ -243,6 +254,7 @@ def home(db: Session, team_id: int, today: date) -> dict:
     return {
         "season": {"id": season.id, "label": label(season)},
         "season_note": note,
+        "next_meet": next_meet(db, team_id, today),
         "stats": {
             "athletes": len(athletes),
             "races": len(season_marks),
@@ -251,10 +263,10 @@ def home(db: Session, team_id: int, today: date) -> dict:
             "flat": len(flat),
             "recent_prs": len(prs),
         },
-        "improving": improving[:LIST_SIZE],
-        "flat": flat[:LIST_SIZE],
-        "closest_pr": closest_to_pr(athletes, marks, snaps)[:LIST_SIZE],
-        "recent_prs": prs[:LIST_SIZE],
+        "improving": improving,
+        "flat": flat,
+        "closest_pr": closest_to_pr(athletes, marks, snaps),
+        "recent_prs": prs,
         "standards": standards_view(db, team_id, athletes, marks, season, snaps),
         "definitions": {"improving_pct": IMPROVING_PCT, "flat_races": FLAT_RACES, "pr_window_pct": PR_WINDOW_PCT,
                         "standard_window_pct": STANDARD_WINDOW_PCT, "recent_pr_days": RECENT_PR_DAYS},

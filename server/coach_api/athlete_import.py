@@ -46,7 +46,7 @@ from racepred.marks import parse_time
 from . import athletic
 from .events import XC_EVENTS, parse_event
 from .models import Athlete, Mark, Season
-from .seasons import kind_by_date, label, season_for
+from .seasons import label, season_for
 
 SOURCE = "athlete_paste"
 MAX_CHARS = 200_000
@@ -339,7 +339,7 @@ def parse(text: str, today: date) -> tuple[list[Race], list[str]]:
         venue = (_venue_word(line) or (season[1] if season else None)
                  or ("xc" if sport == "xc" and event in XC_EVENTS else None)
                  or ("xc" if event in XC_EVENTS and when and 8 <= when.month <= 11 else None)
-                 or ("indoor" if when and kind_by_date(when) == "indoor" else "outdoor"))
+                 or ("indoor" if when and when.month in (12, 1, 2) else "outdoor"))
         if venue == "xc" and event not in XC_EVENTS:
             venue = "outdoor"
         if when is None and _meet(line, [tm.span(), ev_span]):

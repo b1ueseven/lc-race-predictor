@@ -61,3 +61,13 @@ export function longDate(iso: string): string {
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   return `${months[m - 1]} ${d}, ${y}`;
 }
+
+/**
+ * The season a date falls in: Aug 1 - Dec 9 cross country, Dec 10 - Feb indoor, Mar - Jul outdoor.
+ * Same dates as the server's automatic season (server/coach_api/seasons.py, kind_by_date).
+ */
+export function venueForDate(iso: string): "xc" | "indoor" | "outdoor" {
+  const [, m, d] = iso.split("-").map(Number);
+  if ((m >= 8 && m <= 11) || (m === 12 && d < 10)) return "xc";
+  return m === 12 || m <= 2 ? "indoor" : "outdoor";
+}

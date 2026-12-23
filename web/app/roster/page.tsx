@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { HowItWorks } from "@/components/HowItWorks";
 import Shell from "@/components/Shell";
 import { SeasonBar } from "@/components/Seasons";
 import { api, Athlete, Summary, TeamSeasons } from "@/lib/api";
@@ -23,6 +24,36 @@ function keyPredictions(s: Summary) {
   return events.slice(0, 3).map((e) => ({ event: e, value: s.predictions[e][0] }));
 }
 
+type SortKey = "name" | "sex" | "grad" | "group" | "behind" | "predicted" | "best";
+type Sort = { key: SortKey; desc: boolean };
+
+const lastName = (r: Row) => `${r.last_name || r.first_name} ${r.first_name}`.toLowerCase();
+/** The app's time for one event, only where the athlete has raced it in the past year. */
+const predictedIn = (r: Row, event: string) => (r.summary?.own.includes(event) ? r.summary.predictions[event]?.[0] ?? null : null);
+const flagged = (r: Row) => (r.summary?.limiter && r.summary.limiter !== "Balanced" ? r.summary.limiter : null);
+
+function sortValue(r: Row, key: SortKey, event: string): string | number | null {
+  switch (key) {
+    case "name": return lastName(r);
+    case "sex": return sexLabel(r.sex);
+    case "grad": return r.grad_year;
+    case "group": return r.event_group?.toLowerCase() ?? null;
+    case "behind": return flagged(r);
+    case "predicted": return predictedIn(r, event);
+    case "best": return r.season_bests[event] ?? null;
+  }
+}
+
+/** Blanks always go last, whichever way the column is sorted; ties go by last name. */
+function sortRows(rows: Row[], { key, desc }: Sort, event: string) {
+  return [...rows].sort((a, b) => {
+    const x = sortValue(a, key, event), y = sortValue(b, key, event);
+    if (x === null || y === null) return x === y ? lastName(a).localeCompare(lastName(b)) : x === null ? 1 : -1;
+    const d = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
+    return (desc ? -d : d) || lastName(a).localeCompare(lastName(b));
+  });
+}
+
 function Roster() {
   const router = useRouter();
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -31,6 +62,8 @@ function Roster() {
   const [q, setQ] = useState("");
   const [sex, setSex] = useState("");
   const [group, setGroup] = useState("");
+  const [event, setEvent] = useState("");
+  const [sort, setSort] = useState<Sort>({ key: "name", desc: false });
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState({ first_name: "", last_name: "", sex: "M", grad_year: "", event_group: "" });
@@ -47,11 +80,32 @@ function Roster() {
     () => Array.from(new Set((rows ?? []).map((r) => r.event_group).filter(Boolean))) as string[],
     [rows],
   );
-  const shown = (rows ?? []).filter(
+  // Events someone on the roster has raced (this season, or in the past year), in the order of the event list.
+  const events = useMemo(() => {
+    const raced = new Set((rows ?? []).flatMap((r) => [...(r.summary?.own ?? []), ...Object.keys(r.season_bests ?? {})]));
+    const metres = (e: string) => (e.startsWith("xc:") ? 1e6 : 0) + (e === "mile" ? 1609 : e === "2mile" ? 3219 : parseInt(e.replace("xc:", ""), 10));
+    return Array.from(raced).sort((a, b) => metres(a) - metres(b) || a.localeCompare(b));
+  }, [rows]);
+  const shown = sortRows((rows ?? []).filter(
     (r) =>
+      (!event || predictedIn(r, event) !== null || r.season_bests[event] !== undefined) &&
       (!q || r.name.toLowerCase().includes(q.toLowerCase())) &&
       (!sex || r.sex === sex) &&
       (!group || r.event_group === group),
+  ), sort, event);
+
+  // Picking an event ranks the roster by it; going back to all events returns to names.
+  function pickEvent(e: string) {
+    setEvent(e);
+    if (e) setSort({ key: (rows ?? []).some((r) => predictedIn(r, e) !== null) ? "predicted" : "best", desc: false });
+    else if (sort.key === "predicted" || sort.key === "best") setSort({ key: "name", desc: false });
+  }
+  const th = (key: SortKey, label: string, className?: string) => (
+    <th className={className} aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}>
+      <button type="button" className="sort" onClick={() => setSort({ key, desc: sort.key === key && !sort.desc })}>
+        {label}<span aria-hidden>{sort.key === key ? (sort.desc ? " ↓" : " ↑") : ""}</span>
+      </button>
+    </th>
   );
 
   async function add(e: React.FormEvent) {
@@ -69,26 +123,27 @@ function Roster() {
   }
 
   return (
-    <div className="stack">
+    <div className="stack roster">
       <div className="row between">
         <div>
           <h1>Roster</h1>
           <div className="muted small">{rows ? `${rows.length} athletes${seasonLabel ? ` · ${seasonLabel}` : ""}` : "Loading…"}</div>
         </div>
         <div className="row">
-          <Link href="/import"><button className="secondary">Import Spreadsheet</button></Link>
+          <Link href="/import" className="hide-mobile"><button className="secondary">Import Spreadsheet</button></Link>
           <Link href="/import/athletic"><button className="secondary">Import from Athletic.net</button></Link>
           <button onClick={() => setAdding(!adding)}>Add Athlete</button>
         </div>
       </div>
 
       {seasons && (
-        <div className="panel" style={{ padding: "12px 16px" }}>
+        <div>
           <SeasonBar data={seasons} onChange={setSeasons} />
-          <div className="muted small" style={{ marginTop: 6 }}>
-            The current season is what athlete pages, season bests and formulas use. Automatic follows the calendar; pick one to
-            stay on it (for example while your team is still racing cross country).
-          </div>
+          <HowItWorks>
+            The current season is what athlete pages, season bests and formulas use. Automatic follows the calendar: cross
+            country from August to December 9, indoor from December 10 through February, outdoor from March to July. Pick a
+            season to stay on it.
+          </HowItWorks>
         </div>
       )}
 
@@ -109,14 +164,29 @@ function Roster() {
       {error && <div className="err">{error}</div>}
 
       <div className="panel">
-        <div className="row" style={{ marginBottom: 12 }}>
-          <input placeholder="Search name" value={q} onChange={(e) => setQ(e.target.value)} />
-          <select value={sex} onChange={(e) => setSex(e.target.value)}>
+        <div className="row filters">
+          <input placeholder="Search Name" aria-label="Search name" value={q} onChange={(e) => setQ(e.target.value)} />
+          <select value={sex} onChange={(e) => setSex(e.target.value)} aria-label="Boys or girls">
             <option value="">Boys and Girls</option><option value="M">Boys</option><option value="F">Girls</option>
           </select>
-          <select value={group} onChange={(e) => setGroup(e.target.value)}>
+          <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Event group">
             <option value="">All Event Groups</option>
             {groups.map((g) => <option key={g}>{g}</option>)}
+          </select>
+          <select value={event} onChange={(e) => pickEvent(e.target.value)} aria-label="Event">
+            <option value="">All Events</option>
+            {events.map((e) => <option key={e} value={e}>{eventName(e)}</option>)}
+          </select>
+          <select className="show-mobile" value={`${sort.key}${sort.desc ? ":desc" : ""}`} aria-label="Sort"
+            onChange={(e) => { const [key, d] = e.target.value.split(":"); setSort({ key: key as SortKey, desc: d === "desc" }); }}>
+            {event && <option value="predicted">Sort: Predicted</option>}
+            {event && <option value="best">Sort: Season Best</option>}
+            <option value="name">Sort: Last Name</option>
+            <option value="name:desc">Sort: Last Name, Z–A</option>
+            <option value="grad">Sort: Grad Year</option>
+            <option value="grad:desc">Sort: Grad Year, Newest</option>
+            <option value="group">Sort: Event Group</option>
+            <option value="behind">Sort: Furthest Behind</option>
           </select>
           <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Show Inactive</label>
         </div>
@@ -130,32 +200,30 @@ function Roster() {
                 <Link href={`/athletes/${r.id}`} className="card">
                   <div className="row between" style={{ flexWrap: "nowrap" }}>
                     <b>{r.name}</b>
-                    {r.summary?.limiter && <span className="badge">{r.summary.limiter}</span>}
+                    <span className="muted small nowrap">{[sexLabel(r.sex), r.grad_year, !r.active && "Inactive"].filter(Boolean).join(" · ")}</span>
                   </div>
-                  <div className="muted small">
-                    {[sexLabel(r.sex), r.grad_year, r.event_group, !r.active && "inactive"].filter(Boolean).join(" · ")}
+                  <div className="card-line small">
+                    {event ? (
+                      <>
+                        <span>Predicted <b>{fmtTime(predictedIn(r, event)) || "–"}</b></span>
+                        <span>SB <b>{fmtTime(r.season_bests[event]) || "–"}</b></span>
+                      </>
+                    ) : keyPredictions(r.summary).map((p) => <span key={p.event}>{eventName(p.event)} <b>{fmtTime(p.value)}</b></span>)}
+                    {!event && !keyPredictions(r.summary).length && (topBests(r.season_bests).length
+                      ? topBests(r.season_bests).map((b) => <span key={b.key}>SB {b.label} <b>{fmtTime(b.value)}</b></span>)
+                      : <span className="muted">No marks yet</span>)}
                   </div>
-                  <div className="small" style={{ marginTop: 4, color: "var(--text)" }}>
-                    {keyPredictions(r.summary).map((p) => (
-                      <span key={p.event} style={{ marginRight: 12, whiteSpace: "nowrap" }}>{eventName(p.event)} <b>{fmtTime(p.value)}</b></span>
-                    ))}
-                    {!r.summary && <span className="muted">No marks yet</span>}
-                  </div>
-                  {topBests(r.season_bests).length > 0 && (
-                    <div className="small muted" style={{ marginTop: 2 }}>
-                      SB {topBests(r.season_bests).map((b) => `${b.label} ${fmtTime(b.value)}`).join(" · ")}
-                    </div>
-                  )}
                 </Link>
               </li>
             ))}
           </ul>
-          <table className="hide-mobile">
+          <div className="table-scroll hide-mobile"><table className="roster-table">
             <thead>
               <tr>
-                <th>Name</th><th></th><th>Grad</th><th>Group</th>
-                <th>Furthest Behind Other Events</th><th>Predictions (Most Likely)</th>
-                <th title={seasonLabel}>Season Bests</th>
+                {th("name", "Name")}{th("sex", "Team")}{th("grad", "Grad", "col-grad")}{th("group", "Group", "col-group")}
+                {th("behind", "Furthest Behind")}
+                {event ? <>{th("predicted", `${eventName(event)} Predicted`, "num")}{th("best", "Season Best", "num")}</>
+                  : <><th>Predictions (Most Likely)</th><th className="col-best" title={seasonLabel}>Season Bests</th></>}
               </tr>
             </thead>
             <tbody>
@@ -163,25 +231,31 @@ function Roster() {
                 <tr key={r.id} className="clickable" onClick={() => router.push(`/athletes/${r.id}`)}>
                   <td><Link href={`/athletes/${r.id}`}>{r.name}</Link>{!r.active && <span className="badge grey" style={{ marginLeft: 6 }}>Inactive</span>}</td>
                   <td className="muted">{sexLabel(r.sex)}</td>
-                  <td>{r.grad_year ?? ""}</td>
-                  <td>{r.event_group ?? ""}</td>
-                  <td>{r.summary?.limiter ? <span className="badge">{r.summary.limiter}</span> : <span className="muted small">—</span>}</td>
-                  <td className="small">
-                    {keyPredictions(r.summary).map((p) => (
-                      <span key={p.event} style={{ marginRight: 12 }}>{eventName(p.event)} <b>{fmtTime(p.value)}</b></span>
-                    ))}
-                    {!r.summary && <span className="muted">No marks yet</span>}
-                  </td>
-                  <td className="small">
-                    {topBests(r.season_bests).map((b) => (
-                      <span key={b.key} style={{ marginRight: 12, whiteSpace: "nowrap" }}>{b.label} <b>{fmtTime(b.value)}</b></span>
-                    ))}
-                    {topBests(r.season_bests).length === 0 && <span className="muted">—</span>}
-                  </td>
+                  <td className="col-grad">{r.grad_year ?? ""}</td>
+                  <td className="col-group">{r.event_group ?? ""}</td>
+                  <td>{flagged(r) ? <span className="badge">{flagged(r)}</span> : <span className="muted small">{r.summary?.limiter ?? "—"}</span>}</td>
+                  {event ? (
+                    <>
+                      <td className="num"><b>{fmtTime(predictedIn(r, event)) || "—"}</b></td>
+                      <td className="num">{fmtTime(r.season_bests[event]) || "—"}</td>
+                    </>
+                  ) : (
+                    <>
+                      <td className="small marks">
+                        {keyPredictions(r.summary).map((p) => <span key={p.event}>{eventName(p.event)} <b>{fmtTime(p.value)}</b></span>)}
+                        {!r.summary && <span className="muted">No marks yet</span>}
+                      </td>
+                      <td className="small marks col-best" title={topBests(r.season_bests).map((b) => `${b.label} ${fmtTime(b.value)}`).join(", ")}>
+                        {topBests(r.season_bests).slice(0, 2).map((b) => <span key={b.key}>{b.label} <b>{fmtTime(b.value)}</b></span>)}
+                        {topBests(r.season_bests).length === 0 && <span className="muted">—</span>}
+                      </td>
+                    </>
+                  )}
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
+          {rows && shown.length === 0 && <p className="muted">No athletes match.</p>}
           </>
         )}
       </div>

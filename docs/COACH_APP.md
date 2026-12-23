@@ -59,8 +59,9 @@ before that race.
 Seasons are cross country, indoor and outdoor for each school year
 (e.g. "2026 Cross Country", "2026-27 Indoor", "2027 Outdoor"). A race goes
 in the season of its venue, so an indoor meet in March is still indoor.
-Workouts and mileage have no venue, so they go by date: Aug-Nov cross
-country, Dec-Feb indoor, Mar-Jul outdoor. Predictions still look back a
+Workouts and mileage have no venue, so they go by date: Aug 1-Dec 9 cross
+country, Dec 10-Feb indoor, Mar-Jul outdoor. Log a Race uses the same dates
+to choose Where, and follows the race date until the coach picks it. Predictions still look back a
 full year across seasons.
 
 The team has a current season (Roster > Season). Automatic follows the
@@ -71,6 +72,12 @@ athlete pages and coach formulas use. Seasons can be added ahead of time
 "Season" on the end ("2026-27 Indoor Season"); the stored name has no
 suffix. The choice is kept in its own table, `team_season_choice`, so
 the start-up table creation adds it without changing existing tables.
+
+## Roster
+
+One line per athlete. Column headers sort (blanks always last). Choosing an
+event keeps only athletes who have raced it and ranks them by the app's time.
+Phones sort from a dropdown.
 
 ## Coach formulas and coach picks
 
@@ -125,7 +132,7 @@ panel says so when the last race is more than two months old.
 
 The **Meets** page lists upcoming and past meets. On a meet:
 
-* **Entries.** Pick an event and Boys or Girls to see every active athlete ranked by predicted time (events without a
+* **Entries.** Each event is one line with its top three; tap it to open. Add Entries is at the top: pick an event and Boys or Girls to see every active athlete ranked by predicted time (events without a
   model, such as hurdles or the 3200, are ranked by season best, then best of the past year). Tick athletes to enter
   them. Each entry shows the app's Expected time and range, the coach's own prediction (Lock In right on the meet page;
   it is the same record as on the athlete page and locks the same way), season best and best of the past year.
@@ -296,6 +303,9 @@ latest season with races, when the current one has none yet):
   of team racing.
 * **Qualifying Marks**: the team's own standards (`team_standards`); met =
   season best at or under the mark, close = Most Likely (or SB) within 4%.
+* **Next Meet**: the soonest meet from today on, with its entry and relay counts.
+
+Lists show five names, with See All for the rest.
 
 Banner photo and logo: the browser resizes them (`web/lib/images.ts`), the
 API checks the bytes are PNG, JPEG or WebP (max 2.5 MB) and stores them in

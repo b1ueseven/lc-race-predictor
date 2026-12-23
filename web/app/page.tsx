@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { HowItWorks } from "@/components/HowItWorks";
 import Shell from "@/components/Shell";
 import { TeamHero } from "@/components/TeamHero";
 import { api, Meta, Standard, StandardView, TeamHome, TrendRow } from "@/lib/api";
-import { fmtTime, parseTime, sexLabel, shortDate } from "@/lib/format";
+import { fmtTime, longDate, parseTime, sexLabel, shortDate } from "@/lib/format";
 
 const pct = (p: number) => `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p).toFixed(1)}%`;
 const secs = (s: number) => `${s > 0 ? "+" : "−"}${fmtTime(Math.abs(s))}`;
@@ -25,6 +26,8 @@ function Home() {
     <div className="stack">
       <TeamHero team={data.team} stats={data.stats} seasonLabel={data.season.label}
         onChange={(team) => setData({ ...data, team })} />
+
+      {!empty && <NextMeet meet={data.next_meet} />}
 
       <div className="row between">
         <div>
@@ -56,7 +59,8 @@ function Home() {
               {data.flat.map((r) => <TrendItem key={r.athlete_id} r={r} tone="warn" />)}
             </Card>
             <Card title="Closest to a PR" count={data.closest_pr.length}
-              hint={`Most Likely time within ${d.pr_window_pct}% of their all-time best. PR Likely means it beats the PR by more than the app's usual miss; PR Possible means it beats it by less than that.`}
+              hint={`Most Likely time within ${d.pr_window_pct}% of their all-time best.`}
+              how="PR Likely means the Most Likely time beats the PR by more than the app's usual miss. PR Possible means it beats the PR by less than that. Otherwise the gap to the PR is shown."
               empty="Nobody's predicted time is near their PR yet.">
               {data.closest_pr.map((r) => (
                 <li key={r.athlete_id}>
@@ -98,8 +102,49 @@ function Home() {
   );
 }
 
-function Card({ title, count, hint, empty, tone, children }: {
-  title: string; count: number; hint: string; empty: string; tone?: "good" | "warn"; children: React.ReactNode;
+const LIST_SHOWN = 5;
+
+/** The first few rows, with the rest one tap away. */
+function SeeAll({ items, noun = "" }: { items: React.ReactNode[]; noun?: string }) {
+  const [all, setAll] = useState(false);
+  return (
+    <>
+      <ul className="home-list">{all ? items : items.slice(0, LIST_SHOWN)}</ul>
+      {items.length > LIST_SHOWN && (
+        <button type="button" className="link small see-all" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? "Show Fewer" : `See All ${items.length}${noun}`}
+        </button>
+      )}
+    </>
+  );
+}
+
+function NextMeet({ meet }: { meet: TeamHome["next_meet"] }) {
+  if (!meet) {
+    return (
+      <div className="panel next-meet">
+        <div><h2 style={{ margin: 0 }}>Next Meet</h2><div className="muted small">No upcoming meets yet.</div></div>
+        <Link href="/meets"><button className="secondary">Add a Meet</button></Link>
+      </div>
+    );
+  }
+  const when = meet.days === 0 ? "Today" : meet.days === 1 ? "Tomorrow" : `In ${meet.days} Days`;
+  return (
+    <div className="panel next-meet">
+      <div style={{ minWidth: 0 }}>
+        <div className="muted small">Next Meet · {when}</div>
+        <h2 style={{ margin: "2px 0" }}>{meet.name}{meet.championship && <span className="badge" style={{ marginLeft: 8 }}>Championship</span>}</h2>
+        <div className="muted small">
+          {longDate(meet.date)} · {meet.venue === "indoor" ? "Indoor" : "Outdoor"} · {meet.entries} {meet.entries === 1 ? "Entry" : "Entries"} · {meet.relays} {meet.relays === 1 ? "Relay" : "Relays"}
+        </div>
+      </div>
+      <Link href={`/meets/${meet.id}`}><button>{meet.entries || meet.relays ? "Open Meet" : "Plan Entries"}</button></Link>
+    </div>
+  );
+}
+
+function Card({ title, count, hint, how, empty, tone, children }: {
+  title: string; count: number; hint: string; how?: string; empty: string; tone?: "good" | "warn"; children: React.ReactNode;
 }) {
   const items = Array.isArray(children) ? children : [children];
   return (
@@ -109,7 +154,8 @@ function Card({ title, count, hint, empty, tone, children }: {
         <span className="badge grey">{count}</span>
       </div>
       <p className="muted small" style={{ margin: "4px 0 8px" }}>{hint}</p>
-      {items.length === 0 ? <p className="muted small">{empty}</p> : <ul className="home-list">{children}</ul>}
+      {items.length === 0 ? <p className="muted small">{empty}</p> : <SeeAll items={items} />}
+      {how && <HowItWorks>{how}</HowItWorks>}
     </section>
   );
 }
@@ -152,6 +198,12 @@ function Spark({ values, tone, label }: { values: number[]; tone: "good" | "warn
 
 function Standards({ views, windowPct, onChange }: { views: StandardView[]; windowPct: number; onChange: () => void }) {
   const [adding, setAdding] = useState(false);
+  const [allMet, setAllMet] = useState<Set<number>>(new Set());
+  const toggleMet = (id: number) => setAllMet((prev) => {
+    const next = new Set(prev);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  });
   const [events, setEvents] = useState<{ code: string; name: string }[]>([]);
   const [f, setF] = useState({ name: "", event: "400m", sex: "", mark: "" });
   const [error, setError] = useState("");
@@ -218,16 +270,20 @@ function Standards({ views, windowPct, onChange }: { views: StandardView[]; wind
             </div>
             {s.met.length > 0 && (
               <div className="chips">
-                {s.met.map((m) => (
+                {(allMet.has(s.id) ? s.met : s.met.slice(0, LIST_SHOWN)).map((m) => (
                   <Link key={m.athlete_id} href={`/athletes/${m.athlete_id}`} className="chip met" title="Season Best">
                     ✓ {m.name} <span className="mono">{fmtTime(m.season_best)}</span>
                   </Link>
                 ))}
+                {s.met.length > LIST_SHOWN && (
+                  <button type="button" className="link small" onClick={() => toggleMet(s.id)}>
+                    {allMet.has(s.id) ? "Show Fewer" : `See All ${s.met.length} Who Hit It`}
+                  </button>
+                )}
               </div>
             )}
             {s.close.length > 0 ? (
-              <ul className="home-list">
-                {s.close.map((c) => (
+              <SeeAll noun=" Close" items={s.close.map((c) => (
                   <li key={c.athlete_id}>
                     <Link href={`/athletes/${c.athlete_id}`} className="home-item">
                       <div className="home-item-main">
@@ -239,8 +295,7 @@ function Standards({ views, windowPct, onChange }: { views: StandardView[]; wind
                       <span className={`delta ${c.gap <= 0 ? "good" : ""}`}>{c.gap <= 0 ? "On Pace" : secs(c.gap)}</span>
                     </Link>
                   </li>
-                ))}
-              </ul>
+                ))} />
             ) : s.met.length === 0 && <p className="muted small" style={{ margin: "8px 0 0" }}>Nobody within {windowPct}% yet.</p>}
           </div>
         ))}
