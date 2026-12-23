@@ -27,7 +27,7 @@ from .models import Athlete, Mark, Team, Workout
 MARK_COLS = ["athlete_key", "sex", "grad_year", "date", "event", "mark", "kind", "venue", "hand_timed", "wind",
              "source"]
 WORKOUT_COLS = ["athlete_key", "sex", "grad_year", "date", "workout_type", "distance_m", "rep_times",
-                "rest_min", "timing", "start", "fatigue"]
+                "rest_min", "timing", "start", "fatigue", "effort"]
 
 
 def _key(athlete_id: int, secret: str) -> str:
@@ -55,7 +55,7 @@ def workout_rows(db: Session, secret: str):
         yield {"athlete_key": _key(a.id, secret), "sex": a.sex, "grad_year": a.grad_year,
                "date": w.date.isoformat(), "workout_type": w.workout_type, "distance_m": w.distance_m,
                "rep_times": ";".join(f"{t:g}" for t in w.rep_times or []), "rest_min": w.rest_min,
-               "timing": w.timing, "start": w.start, "fatigue": w.fatigue}
+               "timing": w.timing, "start": w.start, "fatigue": w.fatigue, "effort": w.effort}
 
 
 def export(db: Session, out: Path, secret: str) -> dict[str, int]:

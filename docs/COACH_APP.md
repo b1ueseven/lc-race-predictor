@@ -53,7 +53,14 @@ logs sits next to race results.
 
 Sprint reps nudge the 100 by at most 0.10 s and the 200 by at most 0.20 s
 (`racepred/models/sprint_reps.py`). Shorter reps count more for the 100,
-longer ones for the 200. The sizes are guesses until a season of workouts
+longer ones for the 200. A coach can log an effort level (50-100% of the
+athlete's top speed for that distance): the rep then counts as time x effort,
+with less pull the easier it was (none at 75% or below), and it also nudges the
+400 by at most 0.40 s in place of the original special endurance conversion.
+The Fatigue menu on the athlete page is the original 400 model's setting: each
+step from 3 moves the 400 by 0.25 s, the 200 by 0.12 s and the 100 by 0.06 s.
+It is a what-if and isn't saved. The fatigue logged with a workout is stored
+but not used yet. The sizes are guesses until a season of workouts
 sits next to race results. Training reps only count when they are faster than
 the other marks suggest, because a controlled rep says little about top
 speed; time trials count both ways. Reps are treated as hand timed (+0.24 s)

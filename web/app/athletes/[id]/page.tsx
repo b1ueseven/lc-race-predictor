@@ -33,6 +33,7 @@ function AthletePage() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [preds, setPreds] = useState<Predictions | null>(null);
   const [type, setType] = useState("Current Fitness");
+  const [fatigue, setFatigue] = useState(3);
   const [seasonId, setSeasonId] = useState<number | null>(null);
   const [hist, setHist] = useState<History | null>(null);
   // History loads races one calendar year at a time, newest first, and only once the box is opened.
@@ -51,8 +52,8 @@ function AthletePage() {
     setInfo(r);
     setSeasonId((s) => s ?? r.current_season_id);
   }).catch((e) => setError(e.message)), [id]);
-  const loadPreds = useCallback(() => api<Predictions>(`/athletes/${id}/predictions?prediction_type=${encodeURIComponent(type)}`)
-    .then(setPreds).catch((e) => setError(e.message)), [id, type]);
+  const loadPreds = useCallback(() => api<Predictions>(`/athletes/${id}/predictions?prediction_type=${encodeURIComponent(type)}&fatigue=${fatigue}`)
+    .then(setPreds).catch((e) => setError(e.message)), [id, type, fatigue]);
   const loadHist = useCallback(() => {
     if (seasonId) api<History>(`/athletes/${id}/history?season_id=${seasonId}`).then(setHist).catch((e) => setError(e.message));
   }, [id, seasonId]);
@@ -97,7 +98,7 @@ function AthletePage() {
   useEffect(() => { loadHist(); }, [loadHist]);
 
   function afterChange(p: Predictions) {
-    if (type === "Current Fitness") setPreds(p); else loadPreds();
+    if (type === "Current Fitness" && fatigue === 3) setPreds(p); else loadPreds();
     loadInfo();
     loadHist();
     loadRaces();
@@ -147,7 +148,8 @@ function AthletePage() {
       {/* Top: predictions beside Furthest Behind and Your Prediction, both columns ending level (phones: one column, in that order). */}
       {!isNew && <div className="grid2 level">
         <div className="stack">
-          {preds && <PredictionsPanel data={preds} seasonBests={hist?.season_bests ?? {}} type={type} setType={setType} types={meta.prediction_types} />}
+          {preds && <PredictionsPanel data={preds} seasonBests={hist?.season_bests ?? {}} type={type} setType={setType} types={meta.prediction_types}
+            fatigue={fatigue} setFatigue={setFatigue} />}
         </div>
         <div className="stack">
           {preds && <OpportunityPanel profile={preds.profile} />}
@@ -234,7 +236,7 @@ function AthletePage() {
         {hist && histTab === "workouts" && (
           hist.workouts.length === 0 ? <p className="muted">No workouts logged this season. Logging workouts is optional.</p> : (
             <div className="table-scroll"><table>
-              <thead><tr><th>Date</th><th>Type</th><th>Reps</th><th className="num">Rest</th><th className="num">Fatigue</th><th>Notes</th><th></th></tr></thead>
+              <thead><tr><th>Date</th><th>Type</th><th>Reps</th><th className="num">Rest</th><th className="num">Effort</th><th className="num">Fatigue</th><th>Notes</th><th></th></tr></thead>
               <tbody>
                 {hist.workouts.map((w) => (
                   <tr key={w.id}>
@@ -242,6 +244,7 @@ function AthletePage() {
                     <td>{w.workout_type}{w.distance_m ? ` · ${w.distance_m}m` : ""}</td>
                     <td className="small">{w.rep_times.map((t) => fmtTime(t)).join(", ")}</td>
                     <td className="num">{w.rest_min ?? ""}</td>
+                    <td className="num">{w.effort ? `${w.effort}%` : ""}</td>
                     <td className="num">{w.fatigue ?? ""}</td>
                     <td className="small">{[w.description, w.notes].filter(Boolean).join(" · ")}</td>
                     <td><button className="link small" onClick={() => del(`/workouts/${w.id}`)} aria-label="Delete workout"><span className="hide-mobile">Delete</span><span className="show-mobile-inline">✕</span></button></td>

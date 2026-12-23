@@ -143,6 +143,7 @@ export type Workout = {
   rep_times: number[];
   rest_min: number | null;
   fatigue: number | null;
+  effort: number | null;
   timing: string | null;
   notes: string | null;
 };

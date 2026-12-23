@@ -90,7 +90,7 @@ export function RaceForm({ athleteId, meta, onSaved }: { athleteId: number; meta
 
 export function WorkoutForm({ athleteId, meta, onSaved }: { athleteId: number; meta: Meta; onSaved: Done }) {
   const blank = { date: today(), workout_type: meta.workout_types[0], description: "", distance_m: "", rep_times: "",
-    rest_min: "", timing: "Hand", fatigue: "", notes: "" };
+    rest_min: "", timing: "Hand", fatigue: "", effort: "", notes: "" };
   const [f, setF] = useState(blank);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -107,7 +107,8 @@ export function WorkoutForm({ athleteId, meta, onSaved }: { athleteId: number; m
         json: { date: f.date, workout_type: f.workout_type, description: f.description || null,
           distance_m: f.distance_m ? Number(f.distance_m) : null, rep_times: reps,
           rest_min: f.rest_min ? Number(f.rest_min) : null, timing: f.timing || null,
-          fatigue: f.fatigue ? Number(f.fatigue) : null, notes: f.notes || null },
+          fatigue: f.fatigue ? Number(f.fatigue) : null,
+          effort: f.effort ? Number(f.effort) : null, notes: f.notes || null },
       });
       onSaved(r.predictions);
       setF({ ...blank, date: f.date, workout_type: f.workout_type });
@@ -129,6 +130,9 @@ export function WorkoutForm({ athleteId, meta, onSaved }: { athleteId: number; m
         <label>Timing
           <select value={f.timing} onChange={set("timing")}><option>Hand</option><option>FAT</option><option>GPS Watch</option></select>
         </label>
+        <label>Effort (100% = All-Out)
+          <select value={f.effort} onChange={set("effort")}><option value="">—</option>{[100, 95, 90, 85, 80, 75, 70].map((n) => <option key={n} value={n}>{n}%</option>)}</select>
+        </label>
         <label>Fatigue (1 Fresh – 5 Exhausted)
           <select value={f.fatigue} onChange={set("fatigue")}><option value="">—</option>{[1, 2, 3, 4, 5].map((n) => <option key={n}>{n}</option>)}</select>
         </label>
@@ -136,7 +140,7 @@ export function WorkoutForm({ athleteId, meta, onSaved }: { athleteId: number; m
         <button disabled={busy}>Save Workout</button>
       </div>
       <p className="muted small" style={{ marginBottom: 0 }}>
-        Optional. Flying 30s and 120, 150, 200 and 300 reps (special endurance, speed endurance, acceleration or time trials) refine sprint predictions now. Controlled training reps never slow a prediction; time trials can. These are early estimates until this season's results can test them. Everything else is kept so it can be tested against race results later.
+        Optional. Flying 30s and 120, 150, 200 and 300 reps nudge sprint predictions. Effort is the rep&apos;s speed against the athlete&apos;s best possible at that distance, so the same time at 90% counts for more than at 100%. Controlled reps never slow a prediction; all-out reps and time trials can. These are early estimates until this season&apos;s results can test them.
       </p>
       {error && <div className="err">{error}</div>}
     </form>

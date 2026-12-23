@@ -43,7 +43,7 @@ def test_short_reps_count_more_for_the_100_and_long_ones_for_the_200():
 def test_controlled_training_rep_never_slows_but_time_trial_does():
     slow = expected_time(150, 11.5, 23.4, 52.6) * 1.04
     assert nudge("100m", "M", 11.5, 23.4, [Rep(150, slow)])["shift"] == 0
-    assert nudge("100m", "M", 11.5, 23.4, [Rep(150, slow, all_out=True)])["shift"] > 0
+    assert nudge("100m", "M", 11.5, 23.4, [Rep(150, slow, time_trial=True)])["shift"] > 0
 
 
 @pytest.mark.parametrize("event", ["100m", "200m"])
@@ -120,3 +120,61 @@ def test_400_fast_rep_counts_even_behind_a_later_controlled_one():
 def test_400_controlled_rep_alone_makes_no_prediction():
     race_1600 = [MarkIn(TODAY - timedelta(days=20), "1600m", 290.0)]
     assert run_400(workout("Special endurance", 150, [20.5]), marks=race_1600) is None
+
+
+# ---- effort level ----------------------------------------------------------------
+
+def test_same_time_at_lower_effort_says_more():
+    time = expected_time(150, 11.5, 23.4, 52.6)
+    shift = {e: nudge("200m", "M", 11.5, 23.4, [Rep(150, time, hand_timed=False, effort=e)])["shift"]
+             for e in (1.0, 0.97, 0.95)}
+    assert shift[1.0] == pytest.approx(0)
+    assert shift[0.95] < shift[0.97] < 0
+
+
+def test_easier_reps_are_trusted_less():
+    # The same all-out equivalent, 4% faster than the marks suggest.
+    want = expected_time(150, 11.5, 23.4, 52.6) * 0.96
+    shifts = [nudge("200m", "M", 11.5, 23.4, [Rep(150, want / e, hand_timed=False, effort=e)])["shift"]
+              for e in (1.0, 0.9, 0.8, 0.75, 0.6)]
+    assert shifts[0] < shifts[1] < shifts[2] < 0 and shifts[3] == shifts[4] == 0
+
+
+def test_only_all_out_effort_can_slow_a_prediction():
+    slow = expected_time(150, 11.5, 23.4, 52.6) * 1.04
+    at = lambda e, tt=False: nudge("100m", "M", 11.5, 23.4, [Rep(150, slow, tt, False, e)])["shift"]  # noqa: E731
+    assert at(1.0) > 0
+    assert at(0.99) == 0 and at(0.99, tt=True) == 0
+
+
+def test_an_easy_rep_does_not_hide_a_better_one():
+    fast = Rep(150, expected_time(150, 11.5, 23.4, 52.6) * 0.97, hand_timed=False, effort=1.0)
+    easy = Rep(150, 17.0, hand_timed=False, effort=0.6)
+    alone = nudge("200m", "M", 11.5, 23.4, [fast])["shift"]
+    assert alone < 0
+    assert nudge("200m", "M", 11.5, 23.4, [easy, fast])["shift"] == alone
+
+
+@pytest.mark.parametrize("effort", [0.4, 1.1])
+def test_effort_limits(effort):
+    with pytest.raises(InputError):
+        predict_100(pr_100=11.5, reps=[Rep(150, 17.0, effort=effort)])
+
+
+def test_effort_moves_the_400_and_replaces_the_original_conversion():
+    base = run_400()
+    at90 = run_400(workout("Special endurance", 300, [40.0], effort=90))
+    at100 = run_400(workout("Special endurance", 300, [38.0], effort=100))
+    assert base["prediction"] - 0.40 <= at90["prediction"] < base["prediction"]
+    assert any("at 90% effort" in x for x in at90["inputs_used"])
+    assert at100["prediction"] > base["prediction"]  # an all-out 38.0 is slow for a 52.0 runner
+    # 120s and reps with no effort logged don't use this path.
+    assert run_400(workout("Special endurance", 120, [13.0], effort=100)) == base
+    unrated = workout("Special endurance", 300, [38.0], days=9)
+    easy = workout("Special endurance", 150, [22.0], days=2, effort=70)
+    assert run_400(unrated, easy) == run_400(unrated)
+
+
+def test_effort_alone_makes_no_prediction():
+    race_1600 = [MarkIn(TODAY - timedelta(days=20), "1600m", 290.0)]
+    assert run_400(workout("Special endurance", 300, [40.0], effort=90), marks=race_1600) is None

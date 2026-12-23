@@ -26,7 +26,7 @@ const FIELD_LABELS: Record<string, string> = {
   grad_year: "Grad Year", event_group: "Event Group", active: "Active?", date: "Date", event: "Event", mark: "Time",
   meet: "Meet", wind: "Wind", timing: "Timing (Hand/FAT)", venue: "Venue (Indoor/Outdoor/XC)", round: "Round", notes: "Notes",
   workout_type: "Workout Type", description: "Description", distance_m: "Rep Distance (m)", rep_times: "Rep Times",
-  rest_min: "Rest (min)", start: "Start", fatigue: "Fatigue 1-5", conditions: "Conditions", target_time: "Target Time",
+  rest_min: "Rest (min)", start: "Start", fatigue: "Fatigue 1-5", effort: "Effort %", conditions: "Conditions", target_time: "Target Time",
   week_start: "Week Starting", miles: "Miles", how_measured: "How Measured",
 };
 
