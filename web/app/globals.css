@@ -97,6 +97,13 @@ code, kbd { font-family: var(--mono); font-size: .9em; background: var(--panel-2
   background: linear-gradient(140deg, color-mix(in oklab, var(--accent) 80%, white), var(--accent) 55%, color-mix(in oklab, var(--accent) 75%, black));
   box-shadow: 0 1px 2px rgb(0 0 0 / .15), inset 0 1px 0 rgb(255 255 255 / .25); }
 .brand-name { overflow: hidden; text-overflow: ellipsis; }
+/* The app's name (components/Brand.tsx), then a divider and the team. Only the G where the row is short of space. */
+.wordmark, .lettermark { display: block; flex: none; width: auto; }
+.app-name { flex: none; display: flex; align-items: center; padding-right: 13px; margin-right: 3px; border-right: 1px solid var(--line-strong); height: 24px; }
+.app-name .wordmark { height: 16px; }
+.app-name .lettermark { height: 19px; display: none; }
+@media (max-width: 1240px) { .app-name .wordmark { display: none; } .app-name .lettermark { display: block; } }
+@media (max-width: 760px) { .app-name { padding-right: 9px; margin-right: 0; } .app-name .lettermark { height: 17px; } .nav .brand { gap: 8px; } }
 .nav-links { display: flex; gap: 2px; order: 1; }
 .nav-links a { color: var(--muted); padding: 6px 11px; border-radius: 999px; font-size: 14.5px; font-weight: 500;
   transition: background .15s, color .15s; }
@@ -211,7 +218,8 @@ hr { border: none; border-top: 1px solid var(--line); margin: 16px 0; }
 
 /* ---------- Log in page ---------- */
 .auth { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 16px; gap: 22px; }
-.auth-brand { display: flex; align-items: center; gap: 10px; font-size: 23px; line-height: 1.3; font-weight: 700; letter-spacing: .005em; }
+.auth-brand { display: flex; }
+.auth-brand .wordmark { height: 26px; }
 .auth .panel { width: 100%; padding: 28px; box-shadow: var(--shadow-lg); }
 .auth h1 { font-size: 28px; }
 .auth button[type="submit"], .auth form > button { width: 100%; padding: 10px 15px; }
@@ -656,7 +664,7 @@ th[aria-sort] button.sort { color: var(--text); }
 .relay-time { font-size: 19px; letter-spacing: -.02em; flex: none; margin-left: auto; }
 .relay-time + .chevron { margin-left: 0; }
 @media (min-width: 701px) { .collapse-head.show-mobile { display: none; } }
-@media (min-width: 701px) and (max-width: 760px) { .nav { gap: 10px; padding: 10px 14px; } .nav-links a { padding: 6px 8px; } }
+@media (min-width: 701px) and (max-width: 760px) { .nav { gap: 6px; padding: 10px 12px; } .nav-links a { padding: 6px 7px; } }
 .movers { display: flex; gap: 6px; justify-content: flex-end; }
 .movers button { width: 36px; height: 34px; padding: 0; }
 .leg-name { min-width: 170px; }
@@ -762,7 +770,7 @@ button.group-tile[aria-pressed="true"] { background: var(--accent-soft); border-
 .front-lanes path, .front-lanes line { fill: none; stroke: #fff; stroke-opacity: .34; stroke-width: 2; }
 .front-lanes text { fill: #fff; fill-opacity: .6; font: 700 30px var(--display); }
 .front-top { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding-top: 16px; }
-.front-brand { font: 700 24px/1.3 var(--display); }
+.front-brand { height: 24px; }
 .front-top-actions { display: flex; align-items: center; gap: 8px; }
 .front-top .theme-btn:hover:not(:disabled) { background: rgb(255 255 255 / .16); }
 .front-top .theme-pop { color: var(--text); }
@@ -803,7 +811,11 @@ button.front-go { background: #fff; color: #18181b; font-size: 17px; font-weight
 .front-end button { background: #fff; color: #18181b; padding: 11px 20px; font-size: 16px; font-weight: 650; }
 .front-end a { color: #fff; }
 .front-second { font-weight: 550; text-decoration: underline; text-underline-offset: 4px; }
-.front-foot { padding-bottom: 32px; }
+.front-foot { padding-bottom: 44px; }
+/* The name, large, to close the page. */
+.front-sign { background: var(--field); color: #fff; }
+.front-sign > div { max-width: 1180px; margin: 0 auto; padding: 64px 24px; }
+.front-sign .wordmark { width: 100%; height: auto; }
 @media (max-width: 900px) {
   .front-split, .front-split.flip, .front-data-grid { grid-template-columns: minmax(0, 1fr); }
   .front-split.flip .front-words { order: 0; }
@@ -813,6 +825,8 @@ button.front-go { background: #fff; color: #18181b; font-size: 17px; font-weight
 }
 @media (max-width: 700px) {
   .front-top, .front-hero, .front-main, .front-foot { padding-left: 16px; padding-right: 16px; }
+  .front-brand { height: 20px; }
+  .front-sign > div { padding: 44px 16px; }
   .front-hero { padding-top: 44px; }
   .front-hero p { font-size: 17px; }
   .front-field { padding-bottom: 130px; }

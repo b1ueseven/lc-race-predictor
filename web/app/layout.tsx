@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Geist, Geist_Mono } from "next/font/google";
+import { APP_NAME } from "@/components/Brand";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -9,7 +10,7 @@ const display = Barlow_Condensed({ subsets: ["latin"], weight: ["600", "700"], v
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Race Predictor for Coaches",
+  title: APP_NAME,
   description: "Predictions and improvement opportunities for your team",
   robots: { index: false, follow: false },
 };
