@@ -629,7 +629,7 @@ th[aria-sort] button.sort { color: var(--text); }
   table.races th:nth-child(2) { width: 18.5% !important; }
   table.races th:nth-child(3) { width: 23% !important; }
   table.races th:nth-child(5) { width: 24px !important; }
-  table.races td { overflow-wrap: break-word; }
+  table.races td { overflow-wrap: break-word; hyphens: auto; }
   table.races td:nth-child(3) { white-space: normal; } /* the SB mark drops under a long time */
   .badge.sb { margin-left: 4px; padding: 0 5px; }
 
