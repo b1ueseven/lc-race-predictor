@@ -184,4 +184,5 @@ def predict_100(
         "range_coverage": RANGE_COVERAGE,
         "warnings": warnings,
         "rep_notes": nudge["notes"],
+        "reps_counted": nudge["counted"],
     }

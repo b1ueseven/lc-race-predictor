@@ -58,6 +58,9 @@ longer ones for the 200. A coach can log an effort level (50-100% of the
 athlete's top speed for that distance): the rep then counts as time x effort,
 with less pull the easier it was (none at 75% or below), and it also nudges the
 400 by at most 0.40 s in place of the original special endurance conversion.
+The athlete page shows what workouts changed under each event, such as
+"Workouts: 0.04 faster (150s on 12/20/26)": the prediction minus the one the
+same races give with no workouts, and the workout behind most of it.
 The Fatigue menu on the athlete page is the original 400 model's setting: each
 step from 3 moves the 400 by 0.25 s, the 200 by 0.12 s and the 100 by 0.06 s.
 It is a what-if and isn't saved. The fatigue logged with a workout is stored

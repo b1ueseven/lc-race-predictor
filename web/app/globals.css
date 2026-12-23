@@ -118,6 +118,8 @@ code, kbd { font-family: var(--mono); font-size: .9em; background: var(--panel-2
 /* ---------- Layout ---------- */
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .show-mobile, .show-mobile-inline, .show-mobile-row { display: none; }
+tr:has(+ .note-row) td { border-bottom: none; }
+.note-row td { padding-top: 0; }
 td.range { white-space: nowrap; }
 .cards { list-style: none; margin: 0; padding: 0; }
 .cards li + li { border-top: 1px solid var(--line); }

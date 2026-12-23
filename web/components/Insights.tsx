@@ -2,7 +2,7 @@
 
 import { Prediction, Predictions, Profile } from "@/lib/api";
 import { HowItWorks } from "@/components/HowItWorks";
-import { eventName, fmtTime } from "@/lib/format";
+import { eventName, fmtTime, shortDate } from "@/lib/format";
 
 const FATIGUE = ["Fatigue 1 (Fresh)", "Fatigue 2", "Fatigue 3 (Normal)", "Fatigue 4", "Fatigue 5 (Exhausted)"];
 const ORDER = ["100m", "200m", "400m", "800m", "1600m"];
@@ -74,6 +74,13 @@ function Inputs({ p }: { p: Prediction }) {
   );
 }
 
+function WorkoutEffect({ w }: { w: NonNullable<Prediction["workouts"]> }) {
+  const reps = w.distance_m === 30 ? "flying 30s" : `${w.distance_m}s`;
+  return (
+    <>Workouts: {Math.abs(w.shift).toFixed(2)} {w.shift < 0 ? "faster" : "slower"} ({w.count > 1 ? "mostly " : ""}{reps} on {shortDate(w.date)})</>
+  );
+}
+
 function PredRow({ p, sb }: { p: Prediction; sb?: number }) {
   return (
     <>
@@ -86,6 +93,9 @@ function PredRow({ p, sb }: { p: Prediction; sb?: number }) {
           <Inputs p={p} />
         </td>
       </tr>
+      {p.workouts && (
+        <tr className="note-row"><td colSpan={5} className="muted small"><WorkoutEffect w={p.workouts} /></td></tr>
+      )}
       <tr className="show-mobile-row">
         <td colSpan={4} className="inputs-row"><Inputs p={p} /></td>
       </tr>

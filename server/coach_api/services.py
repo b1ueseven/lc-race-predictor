@@ -34,7 +34,8 @@ def engine_inputs(db: Session, athlete_id: int):
 def predict_athlete(db: Session, athlete: Athlete, as_of: date | None = None,
                     prediction_type: str = "Current Fitness", fatigue: int = 3) -> dict:
     marks, workouts = engine_inputs(db, athlete.id)
-    return P.predict_all(marks, workouts, athlete.sex, as_of or C.today_local(), prediction_type, fatigue)
+    args = (marks, workouts, athlete.sex, as_of or C.today_local(), prediction_type, fatigue)
+    return P.add_workout_effects(P.predict_all(*args), *args)
 
 
 def refresh(db: Session, athlete: Athlete, trigger: str, season_id: int | None = None) -> dict:
