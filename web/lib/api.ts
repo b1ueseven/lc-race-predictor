@@ -271,7 +271,9 @@ export type GroupSummary = {
 export type TrendRow = Who & Grouped & {
   event: string; event_name: string; season_best: number; season_best_date: string; baseline: number;
   baseline_label: string; change: number; pct: number; races: number; races_since_best: number;
-  last_race: string; recent: number[]; note?: string;
+  last_race: string;
+  /** Every race in the event this season, oldest first. */
+  times: number[]; note?: string;
 };
 
 export type PrRow = Who & Grouped & {

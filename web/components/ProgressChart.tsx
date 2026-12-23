@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, Progress, ProgressEvent, ProgressPoint, ProgressSeason, RangePoint, TrendName } from "@/lib/api";
-import { eventName, fmtTime, usDate, windClass } from "@/lib/format";
+import { eventName, fmtTime, pctChange, usDate, windClass } from "@/lib/format";
 
 /*
  * Progress for one athlete and event, race by race.
@@ -49,7 +49,6 @@ function changeText(change: number) {
 }
 
 const TREND_WORD: Record<TrendName, string> = { improving: "Improving", flat: "Flat", declining: "Declining" };
-const trendPct = (p: number) => `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p).toFixed(1)}%`;
 
 /** The kind of season most of this event's races are in; season-to-season change compares those. */
 function mainKind(ev: ProgressEvent): ProgressSeason["kind"] {
@@ -152,7 +151,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
                 {s.change === null ? "First Season" : <>{s.change < 0 ? "▲ " : s.change > 0 ? "▼ " : ""}{changeText(s.change)}</>}
               </td>
               <td className="nowrap" title={s.trend_from ? `Season best vs ${s.trend_from}` : undefined}>
-                {s.trend ? <b className={`trend-text ${s.trend}`}>{TREND_WORD[s.trend]} <span className="hide-mobile">{trendPct(s.trend_pct ?? 0)}</span></b>
+                {s.trend ? <b className={`trend-text ${s.trend}`}>{TREND_WORD[s.trend]} <span className="hide-mobile">{pctChange(s.trend_pct ?? 0).join(" ")}</span></b>
                   : <span className="muted">Too Early</span>}
               </td>
               {ev.vs_app && <td className="num nowrap hide-mobile">{s.vs_app ? `${s.vs_app.faster} of ${s.vs_app.races}` : ""}</td>}

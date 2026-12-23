@@ -119,7 +119,7 @@ def season_trends(athletes: dict[int, Athlete], marks: list[Mark], season: Seaso
                "season_best_date": sb_race.date, "baseline": t["baseline"], "baseline_label": t["baseline_label"],
                "change": round(fat(sb_race) - t["baseline"], 2), "pct": t["pct"], "races": len(races),
                "races_since_best": since_sb, "last_race": races[-1].date,
-               "recent": [fat(m) for m in races[-6:]]}
+               "times": [fat(m) for m in races]}
         if t["trend"] == "improving" and since_sb >= STALL_RACES:
             row["note"] = f"No new best in last {since_sb} races"
         elif t["trend"] == "declining" and since_sb == 0:

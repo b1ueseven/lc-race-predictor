@@ -5,7 +5,7 @@ import { APP_NAME, Wordmark } from "@/components/Brand";
 import { DemoButton } from "@/components/Demo";
 import { OpportunityPanel } from "@/components/Insights";
 import { RaceChart } from "@/components/ProgressChart";
-import { Spark } from "@/components/Spark";
+import { TrendMark } from "@/components/Spark";
 import { ThemePicker } from "@/components/Theme";
 import { Profile, ProgressEvent, TrendName, TrendRow } from "@/lib/api";
 import { eventName, fmtTime } from "@/lib/format";
@@ -46,8 +46,7 @@ function Trend({ rows, title, trend }: { rows: TrendRow[]; title: string; trend:
               <b>{r.name}</b>
               <span className="muted small">{r.event_name} · SB {fmtTime(r.season_best)}</span>
             </div>
-            <Spark values={r.recent} trend={trend} label={`${r.event_name} races: ${r.recent.map(fmtTime).join(", ")}`} />
-            <span className={`delta ${trend}`}>{r.pct > 0 ? "+" : r.pct < 0 ? "−" : ""}{Math.abs(r.pct).toFixed(1)}%</span>
+            <TrendMark r={r} />
           </li>
         ))}
       </ul>
