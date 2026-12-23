@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { api, Progress, ProgressEvent, ProgressPoint, ProgressSeason, RangePoint } from "@/lib/api";
+import { api, Progress, ProgressEvent, ProgressPoint, ProgressSeason, RangePoint, TrendName } from "@/lib/api";
 import { eventName, fmtTime, usDate, windClass } from "@/lib/format";
 
 /*
@@ -11,7 +11,8 @@ import { eventName, fmtTime, usDate, windClass } from "@/lib/format";
  * grouped by season. In each slot: the app's range going into that race (shaded bar),
  * the app's prediction (short line) and the actual time (dot), joined by a thin line,
  * so prediction and result sit side by side. The last slot is Current Fitness today.
- * Faster is higher.
+ * Faster is higher. The line's color is the season's trend (green improving, yellow flat,
+ * red declining, grey too early to call); nothing else in the chart uses the theme color.
  */
 
 const KIND_WORD = { xc: "Cross Country", indoor: "Indoor", outdoor: "Outdoor" } as const;
@@ -46,6 +47,9 @@ function changeText(change: number) {
   const v = fmtTime(Math.abs(change));
   return change < 0 ? `${v} faster` : change > 0 ? `${v} slower` : "Same";
 }
+
+const TREND_WORD: Record<TrendName, string> = { improving: "Improving", flat: "Flat", declining: "Declining" };
+const trendPct = (p: number) => `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p).toFixed(1)}%`;
 
 /** The kind of season most of this event's races are in; season-to-season change compares those. */
 function mainKind(ev: ProgressEvent): ProgressSeason["kind"] {
@@ -137,33 +141,47 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
       )}
 
       <div className="table-scroll"><table className="progress-table">
-        <thead><tr><th>Season</th><th className="num">Season Best</th><th className="num">Change</th>
-          {ev.vs_app && <th className="num hide-mobile">Beat the App</th>}<th className="num">Races</th></tr></thead>
+        <thead><tr><th>Season</th><th className="num">Season Best</th><th className="num">Change</th><th>Trend</th>
+          {ev.vs_app && <th className="num hide-mobile">Beat the App</th>}<th className="num hide-mobile">Races</th></tr></thead>
         <tbody>
           {[...ev.seasons].reverse().map((s) => (
             <tr key={s.season_id}>
               <td><span className="hide-mobile">{s.label}</span><span className="show-mobile-inline">{shortSeason(s.label)}</span></td>
               <td className={`num ${windClass(ev.points.find((p) => p.id === s.best_id)?.wind) ?? ""}`}>{fmtTime(s.best)}</td>
-              <td className={`num nowrap ${s.change !== null && s.change < 0 ? "good-text" : "muted"}`}>
+              <td className="num nowrap muted">
                 {s.change === null ? "First Season" : <>{s.change < 0 ? "▲ " : s.change > 0 ? "▼ " : ""}{changeText(s.change)}</>}
               </td>
+              <td className="nowrap" title={s.trend_from ? `Season best vs ${s.trend_from}` : undefined}>
+                {s.trend ? <b className={`trend-text ${s.trend}`}>{TREND_WORD[s.trend]} <span className="hide-mobile">{trendPct(s.trend_pct ?? 0)}</span></b>
+                  : <span className="muted">Too Early</span>}
+              </td>
               {ev.vs_app && <td className="num nowrap hide-mobile">{s.vs_app ? `${s.vs_app.faster} of ${s.vs_app.races}` : ""}</td>}
-              <td className="num">{ev.points.filter((p) => p.season_id === s.season_id).length}</td>
+              <td className="num hide-mobile">{ev.points.filter((p) => p.season_id === s.season_id).length}</td>
             </tr>
           ))}
         </tbody>
       </table></div>
+      <p className="muted small" style={{ margin: 0 }}>
+        Trend sets the line&apos;s color: the season best against the best time before that season, indoor or outdoor
+        (or the season&apos;s first race, with nothing earlier). Change is against the last season of the same kind.
+      </p>
     </>
   );
 }
 
 /** The chart with its legend. idle: days since the last race. */
 export function RaceChart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
+  // Only the lines this chart draws: seasons with two or more races.
+  const drawn = ev.seasons.filter((s) => ev.points.filter((p) => p.season_id === s.season_id).length > 1).map((s) => s.trend ?? null);
+  const lines = (["improving", "flat", "declining", null] as const).filter((t) => drawn.includes(t));
   return (
     <>
       <div className="chart-legend" aria-hidden>
         <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" className="pc-dot" /></svg>Actual Race Time</span>
         {ev.points.length > 1 && <span><svg width="16" height="16"><circle cx="8" cy="8" r="7.5" className="pc-pr-ring" /><circle cx="8" cy="8" r="4.5" className="pc-dot pr" /></svg>PR</span>}
+        {lines.map((t) => (
+          <span key={t ?? "early"}><svg width="18" height="12"><line x1="2" y1="6" x2="16" y2="6" className={`pc-path ${t ?? ""}`} /></svg>{t ? TREND_WORD[t] : "Too Early to Call"}</span>
+        ))}
         {(ev.vs_app !== null || ev.now !== null) && <>
           <span><svg width="16" height="12"><line x1="1" y1="6" x2="15" y2="6" className="pc-tick" /></svg>App&apos;s Predicted Time</span>
           <span><svg width="12" height="14"><rect x="2" y="1" width="8" height="12" rx="3" className="pc-range" /></svg>App&apos;s Likely Range</span>
@@ -277,6 +295,7 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
   }
 
   const summary = `${eventName(ev.event)}: ${ev.points.length} races. `
+    + ev.seasons.map((s) => (s.trend ? `${s.label}: ${TREND_WORD[s.trend]}. ` : "")).join("")
     + ev.points.map((p) => `${usDate(p.date)} ${fmtTime(p.time)}${p.predicted !== undefined ? `, app predicted ${fmtTime(p.predicted)}` : ""}`).join("; ") + ".";
 
   const tipX = hs ? xs[hs.i] : 0;
@@ -308,7 +327,7 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
           {groups.map((g, k) => {
             const pts = ev.points.map((p, i) => ({ p, i })).filter(({ p }) => p.season_id === g.id);
             return pts.length > 1 && (
-              <polyline key={`l${k}`} points={pts.map(({ p, i }) => `${xs[i]},${y(p.time)}`).join(" ")} className="pc-path" />
+              <polyline key={`l${k}`} points={pts.map(({ p, i }) => `${xs[i]},${y(p.time)}`).join(" ")} className={`pc-path ${ev.seasons.find((s) => s.season_id === g.id)?.trend ?? ""}`} />
             );
           })}
 

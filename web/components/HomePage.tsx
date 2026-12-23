@@ -7,7 +7,7 @@ import CalendarNotice from "@/components/CalendarNotice";
 import Shell from "@/components/Shell";
 import { Spark } from "@/components/Spark";
 import { TeamHero } from "@/components/TeamHero";
-import { api, GroupSummary, Meta, Standard, StandardView, TeamHome, TrendRow } from "@/lib/api";
+import { api, GroupSummary, Meta, Standard, StandardView, TeamHome, TrendName, TrendRow } from "@/lib/api";
 import { fmtTime, longDate, parseTime, sexLabel, shortDate, windClass } from "@/lib/format";
 
 const pct = (p: number) => `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p).toFixed(1)}%`;
@@ -26,6 +26,7 @@ function Home() {
   const empty = data.stats.athletes === 0;
   const inGroup = (r: { groups: string[] }) => !group || r.groups.includes(group);
   const improving = data.improving.filter(inGroup), flat = data.flat.filter(inGroup);
+  const declining = (data.declining ?? []).filter(inGroup);
   const closest = data.closest_pr.filter(inGroup), newPrs = data.recent_prs.filter(inGroup);
   const who = group ? `Nobody in ${group}` : "Nobody";
 
@@ -47,7 +48,7 @@ function Home() {
 
       {empty ? (
         <div className="panel">
-          <p style={{ marginTop: 0 }}>No athletes yet. Add your roster to see who&apos;s improving, who&apos;s flat and who&apos;s closest to a PR.</p>
+          <p style={{ marginTop: 0 }}>No athletes yet. Add your roster to see who&apos;s improving, flat or declining and who&apos;s closest to a PR.</p>
           <div className="row">
             <Link href="/import/athletic"><button>Import from Athletic.net</button></Link>
             <Link href="/import"><button className="secondary">Import Spreadsheet</button></Link>
@@ -57,15 +58,20 @@ function Home() {
         <>
           {(data.groups.length > 0 || data.few_races > 0) && <Groups groups={data.groups} ungrouped={data.ungrouped} fewRaces={data.few_races} picked={group} onPick={setGroup} />}
           <div className="home-grid" key={group}>
-            <Card title="Improving" tone="good" count={improving.length}
+            <Card title="Improving" trend="improving" count={improving.length}
               hint={`Season best at least ${d.improving_pct}% faster than before the season, in their main event.`}
               empty={`${who} is ahead of their pre-season best yet.`}>
-              {improving.map((r) => <TrendItem key={r.athlete_id} r={r} tone="good" />)}
+              {improving.map((r) => <TrendItem key={r.athlete_id} r={r} trend="improving" />)}
             </Card>
-            <Card title="Flat" tone="warn" count={flat.length}
-              hint={`${d.flat_races}+ races in their main event, and less than ${d.improving_pct}% faster than before the season.`}
+            <Card title="Flat" trend="flat" count={flat.length}
+              hint={`${d.flat_races}+ races in their main event, and within ${d.improving_pct}% of their best before the season.`}
               empty={`${who} looks flat right now.`}>
-              {flat.map((r) => <TrendItem key={r.athlete_id} r={r} tone="warn" />)}
+              {flat.map((r) => <TrendItem key={r.athlete_id} r={r} trend="flat" />)}
+            </Card>
+            <Card title="Declining" trend="declining" count={declining.length}
+              hint={`${d.flat_races}+ races in their main event, and at least ${d.improving_pct}% slower than before the season.`}
+              empty={`${who} is behind their pre-season best.`}>
+              {declining.map((r) => <TrendItem key={r.athlete_id} r={r} trend="declining" />)}
             </Card>
             <Card title="Closest to a PR" count={closest.length}
               hint={`Most Likely time within ${d.pr_window_pct}% of their all-time best.`}
@@ -145,6 +151,7 @@ function Groups({ groups, ungrouped, fewRaces, picked, onPick }: {
             <span className="group-stats">
               <span><b className="good-text">{g.improving}</b> Improving</span>
               <span><b className="warn-text">{g.flat}</b> Flat</span>
+              <span><b className="bad-text">{g.declining}</b> Declining</span>
               <span><b>{g.recent_prs}</b> New {g.recent_prs === 1 ? "PR" : "PRs"}</span>
             </span>
             <span className="group-gap">
@@ -221,12 +228,12 @@ function NextMeet({ meet }: { meet: TeamHome["next_meet"] }) {
   );
 }
 
-function Card({ title, count, hint, how, empty, tone, children }: {
-  title: string; count: number; hint: string; how?: string; empty: string; tone?: "good" | "warn"; children: React.ReactNode;
+function Card({ title, count, hint, how, empty, trend, children }: {
+  title: string; count: number; hint: string; how?: string; empty: string; trend?: TrendName; children: React.ReactNode;
 }) {
   const items = Array.isArray(children) ? children : [children];
   return (
-    <section className={`panel home-card${tone ? ` ${tone}` : ""}`}>
+    <section className={`panel home-card${trend ? ` trend-card ${trend}` : ""}`}>
       <div className="row between" style={{ flexWrap: "nowrap" }}>
         <h2 style={{ margin: 0 }}>{title}</h2>
         <span className="badge grey">{count}</span>
@@ -238,19 +245,19 @@ function Card({ title, count, hint, how, empty, tone, children }: {
   );
 }
 
-function TrendItem({ r, tone }: { r: TrendRow; tone: "good" | "warn" }) {
+function TrendItem({ r, trend }: { r: TrendRow; trend: TrendName }) {
   return (
     <li>
       <Link href={`/athletes/${r.athlete_id}`} className="home-item">
         <div className="home-item-main">
           <b>{r.name}</b>
           <span className="muted small">
-            {r.event_name} · SB {fmtTime(r.season_best)} · {r.baseline_label} {fmtTime(r.baseline)}
+            {r.event_name} · SB {fmtTime(r.season_best)} · <span className="nowrap">{r.baseline_label} {fmtTime(r.baseline)}</span>
           </span>
           {r.note && <span className="muted small">{r.note}</span>}
         </div>
-        <Spark values={r.recent} tone={tone} label={`${r.event_name} Races: ${r.recent.map(fmtTime).join(", ")}`} />
-        <span className={`delta ${tone === "good" ? "good" : ""}`} title={`Season Best vs ${r.baseline_label}`}>{pct(r.pct)}</span>
+        <Spark values={r.recent} trend={trend} label={`${r.event_name} Races: ${r.recent.map(fmtTime).join(", ")}`} />
+        <span className={`delta ${trend}`} title={`Season Best vs ${r.baseline_label}`}>{pct(r.pct)}</span>
       </Link>
     </li>
   );

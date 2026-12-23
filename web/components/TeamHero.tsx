@@ -108,9 +108,10 @@ export function TeamHero({ team, stats, seasonLabel, onChange }: {
         <Stat label="Athletes" value={stats.athletes} />
         <Stat label="Racing" value={stats.racing} hint={seasonLabel} />
         <Stat label="Races" value={stats.races} hint={seasonLabel} />
+        <Stat label="New PRs" value={stats.recent_prs} hint="Last 30 days of racing" />
         <Stat label="Improving" value={stats.improving} tone="good" />
         <Stat label="Flat" value={stats.flat} tone="warn" />
-        <Stat label="New PRs" value={stats.recent_prs} hint="Last 30 days of racing" />
+        <Stat label="Declining" value={stats.declining} tone="bad" />
       </div>
       {editing && <Editor team={team} view={view} viewSaved={viewSaved} changeView={changeView}
         onChange={(t) => { onChange(t); setView(viewOf(t)); }} />}
@@ -120,7 +121,7 @@ export function TeamHero({ team, stats, seasonLabel, onChange }: {
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-function Stat({ label, value, hint, tone }: { label: string; value: number; hint?: string; tone?: "good" | "warn" }) {
+function Stat({ label, value, hint, tone }: { label: string; value: number; hint?: string; tone?: "good" | "warn" | "bad" }) {
   return (
     <div className="stat" title={hint}>
       <div className={`stat-value${tone ? ` ${tone}` : ""}`}>{value}</div>

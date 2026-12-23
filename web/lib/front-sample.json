@@ -282,6 +282,9 @@
      "best_date": "2024-04-13",
      "best_id": 1111,
      "change": null,
+     "trend": "improving",
+     "trend_pct": -4.7,
+     "trend_from": "First Race",
      "vs_app": {
       "races": 5,
       "faster": 2,
@@ -298,6 +301,9 @@
      "best_date": "2025-04-26",
      "best_id": 1127,
      "change": -3.2,
+     "trend": "improving",
+     "trend_pct": -2.2,
+     "trend_from": "Pre-Season Best",
      "vs_app": {
       "races": 6,
       "faster": 4,
@@ -314,6 +320,9 @@
      "best_date": "2026-03-21",
      "best_id": 1134,
      "change": -1.44,
+     "trend": "improving",
+     "trend_pct": -1.0,
+     "trend_from": "Pre-Season Best",
      "vs_app": {
       "races": 5,
       "faster": 3,
@@ -569,6 +578,84 @@
   }
  ],
  "flat": [
+  {
+   "athlete_id": 900000035,
+   "name": "Josie Hawkridge",
+   "sex": "F",
+   "event": "1600m",
+   "event_name": "1600m",
+   "season_best": 316.06,
+   "season_best_date": "2026-03-14",
+   "baseline": 316.09,
+   "baseline_label": "Pre-Season Best",
+   "change": -0.03,
+   "pct": -0.0,
+   "races": 5,
+   "races_since_best": 4,
+   "last_race": "2026-04-18",
+   "recent": [
+    316.06,
+    339.62,
+    319.01,
+    322.31,
+    325.9
+   ],
+   "groups": [
+    "Distance"
+   ]
+  },
+  {
+   "athlete_id": 900000024,
+   "name": "Tessa Kingsolver-Ray",
+   "sex": "F",
+   "event": "100m",
+   "event_name": "100m",
+   "season_best": 13.14,
+   "season_best_date": "2026-03-21",
+   "baseline": 13.15,
+   "baseline_label": "Pre-Season Best",
+   "change": -0.01,
+   "pct": -0.1,
+   "races": 4,
+   "races_since_best": 2,
+   "last_race": "2026-04-18",
+   "recent": [
+    13.45,
+    13.14,
+    13.42,
+    13.2
+   ],
+   "groups": [
+    "Sprints"
+   ]
+  },
+  {
+   "athlete_id": 900000007,
+   "name": "Rafael Quintorro",
+   "sex": "M",
+   "event": "400m",
+   "event_name": "400m",
+   "season_best": 51.91,
+   "season_best_date": "2026-04-18",
+   "baseline": 51.97,
+   "baseline_label": "Pre-Season Best",
+   "change": -0.06,
+   "pct": -0.1,
+   "races": 4,
+   "races_since_best": 0,
+   "last_race": "2026-04-18",
+   "recent": [
+    53.32,
+    52.16,
+    52.52,
+    51.91
+   ],
+   "groups": [
+    "Sprints"
+   ]
+  }
+ ],
+ "declining": [
   {
    "athlete_id": 900000017,
    "name": "Bennett Rookwood",

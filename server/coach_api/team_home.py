@@ -1,4 +1,4 @@
-"""The team home page: who is improving, who is flat, and who is closest to a PR or a standard.
+"""The team home page: who is improving, flat or declining, and who is closest to a PR or a standard.
 
 Everything here reads marks the team has logged and today's predictions from
 them; nothing is written and nothing feeds the models. Times are compared (and
@@ -10,15 +10,10 @@ Definitions (shown to coaches on the page, keep them in step):
 * An athlete's **main event** this season is the event they raced most in
   it (latest race breaks a tie). Cross country races count as their own
   events ("5K XC"), since course times don't compare with the track.
-* **Change**: their season best against their best before the season (or,
-  with no earlier mark, against their first race of the season), as the
-  percentage shown on the page. This one number decides both lists, so an
-  athlete with a bigger drop is never "Flat" next to a smaller one that is
-  "Improving".
-* **Improving**: the change is at least IMPROVING_PCT faster. When the last
-  STALL_RACES races brought no new season best, the row says so.
-* **Flat**: FLAT_RACES or more races in that event this season, and the
-  change is less than that.
+* **Improving, Flat, Declining**: their season best against their best before
+  the season, by the rule in trends.py. When the last STALL_RACES races
+  brought an improving athlete no new season best, the row says so; when a
+  declining athlete's latest race was their season best, it says that.
 * **Closest to a PR**: the app's most likely time (Current Fitness
   today) against their all-time best, in events they raced in the past
   year. Within PR_WINDOW_PCT, or predicted faster. The label compares the
@@ -50,9 +45,8 @@ from .models import Athlete, Mark, Meet, MeetEntry, MeetRelay, Season, TeamStand
 from .prs import NEW_PR_DAYS, fat, pr_races
 from .seasons import current_season, label
 from .services import live_summaries
+from .trends import TREND_PCT, TREND_RACES, pct_change as _pct, season_trend
 
-IMPROVING_PCT = 0.5   # season best at least this % faster than the baseline
-FLAT_RACES = 3        # races in the event before an athlete can count as flat
 STALL_RACES = 3       # races without a new season best before an improving athlete's row says so
 PR_WINDOW_PCT = 1.5   # predicted within this % of the PR
 STANDARD_WINDOW_PCT = 4.0
@@ -86,10 +80,6 @@ def _athlete(a: Athlete) -> dict:
     return {"athlete_id": a.id, "name": a.name, "sex": a.sex}
 
 
-def _pct(new: float, base: float) -> float:
-    return round((new - base) / base * 100, 2)
-
-
 def pr_chance(pred: float, high: float, pr: float) -> str | None:
     """"likely", "possible" or None: does the predicted edge over the PR stand clear of the usual miss?
 
@@ -102,12 +92,12 @@ def pr_chance(pred: float, high: float, pr: float) -> str | None:
     return "possible" if pred <= pr else None
 
 
-def season_trends(athletes: dict[int, Athlete], marks: list[Mark], season: Season) -> tuple[list, list]:
-    """Improving and flat lists for one season (see the module docstring)."""
+def season_trends(athletes: dict[int, Athlete], marks: list[Mark], season: Season) -> dict[str, list[dict]]:
+    """The improving, flat and declining lists for one season (see the module docstring)."""
     by_athlete: dict[int, list[Mark]] = defaultdict(list)
     for m in marks:
         by_athlete[m.athlete_id].append(m)
-    improving, flat = [], []
+    out: dict[str, list[dict]] = {"improving": [], "flat": [], "declining": []}
     for aid, rows in by_athlete.items():
         a = athletes.get(aid)
         if a is None:
@@ -122,28 +112,23 @@ def season_trends(athletes: dict[int, Athlete], marks: list[Mark], season: Seaso
         races = sorted(counts[key], key=lambda m: (m.date, m.id))
         sb_race = min(races, key=lambda m: (fat(m), m.date))
         since_sb = sum(1 for m in races if (m.date, m.id) > (sb_race.date, sb_race.id))
-        before = [fat(m) for m in rows if _key(m) == key and m.date < season.start_date]
-        if before:
-            base, base_label = min(before), "Pre-Season Best"
-        elif len(races) >= 2:
-            base, base_label = fat(races[0]), "First Race"
-        else:
+        t = season_trend(races, rows, season.start_date)
+        if t is None or t["trend"] is None:
             continue
-        pct = round(_pct(fat(sb_race), base), 1)  # as shown, so the label always matches the number
         row = {**_athlete(a), "event": key, "event_name": key_name(key), "season_best": fat(sb_race),
-               "season_best_date": sb_race.date, "baseline": base, "baseline_label": base_label,
-               "change": round(fat(sb_race) - base, 2), "pct": pct, "races": len(races),
+               "season_best_date": sb_race.date, "baseline": t["baseline"], "baseline_label": t["baseline_label"],
+               "change": round(fat(sb_race) - t["baseline"], 2), "pct": t["pct"], "races": len(races),
                "races_since_best": since_sb, "last_race": races[-1].date,
                "recent": [fat(m) for m in races[-6:]]}
-        if pct <= -IMPROVING_PCT:
-            if since_sb >= STALL_RACES:
-                row["note"] = f"No new best in last {since_sb} races"
-            improving.append(row)
-        elif len(races) >= FLAT_RACES:
-            flat.append(row)
-    improving.sort(key=lambda r: r["pct"])
-    flat.sort(key=lambda r: (-r["pct"], -r["races_since_best"]))
-    return improving, flat
+        if t["trend"] == "improving" and since_sb >= STALL_RACES:
+            row["note"] = f"No new best in last {since_sb} races"
+        elif t["trend"] == "declining" and since_sb == 0:
+            row["note"] = "Season best in latest race"
+        out[t["trend"]].append(row)
+    out["improving"].sort(key=lambda r: r["pct"])
+    for name in ("flat", "declining"):
+        out[name].sort(key=lambda r: (-r["pct"], -r["races_since_best"]))
+    return out
 
 
 def closest_to_pr(athletes: dict[int, Athlete], marks: list[Mark], snaps: dict[int, dict]) -> list[dict]:
@@ -200,7 +185,7 @@ def recent_prs(athletes: dict[int, Athlete], marks: list[Mark]) -> list[dict]:
     return out
 
 
-def group_summary(found: dict[int, groups.Group], snaps: dict[int, dict], improving: list, flat: list,
+def group_summary(found: dict[int, groups.Group], snaps: dict[int, dict], trends: dict[str, list],
                   prs: list) -> list[dict]:
     """Each event group as a whole. An athlete with two groups counts in both."""
     out = []
@@ -214,8 +199,7 @@ def group_summary(found: dict[int, groups.Group], snaps: dict[int, dict], improv
         shared = sorted(k for k, n in behind.items() if n == top) if top >= SHARED_GAP_MIN else []
         out.append({
             "name": name, "athletes": len(ids),
-            "improving": sum(r["athlete_id"] in ids for r in improving),
-            "flat": sum(r["athlete_id"] in ids for r in flat),
+            **{t: sum(r["athlete_id"] in ids for r in rows) for t, rows in trends.items()},
             "recent_prs": sum(r["athlete_id"] in ids for r in prs),
             "compared": len(limiters),  # athletes with enough events to compare
             "gap": {"labels": shared, "athletes": top} if shared else None,
@@ -277,13 +261,13 @@ def home(db: Session, team_id: int, today: date) -> dict:
                                           Mark.kind == "race")).all() if athletes else []
     season, note = _pick_season(db, team_id, today, marks)
     snaps = live_summaries(db, list(athletes.values()), today)
-    improving, flat = season_trends(athletes, marks, season)
+    trends = season_trends(athletes, marks, season)
     prs = recent_prs(athletes, marks)
     season_marks = [m for m in marks if m.season_id == season.id]
     closest = closest_to_pr(athletes, marks, snaps)
     found = groups.for_athletes(db, list(athletes.values()), marks)
     counted = {aid: g for aid, g in found.items() if g.races >= GROUP_MIN_RACES}
-    for row in (*improving, *flat, *closest, *prs):  # lists narrowed to a group match its counts
+    for row in (*trends["improving"], *trends["flat"], *trends["declining"], *closest, *prs):  # lists narrowed to a group match its counts
         g = counted.get(row["athlete_id"])
         row["groups"] = g.all if g else []
     return {
@@ -294,18 +278,16 @@ def home(db: Session, team_id: int, today: date) -> dict:
             "athletes": len(athletes),
             "races": len(season_marks),
             "racing": len({m.athlete_id for m in season_marks}),
-            "improving": len(improving),
-            "flat": len(flat),
+            **{t: len(rows) for t, rows in trends.items()},
             "recent_prs": len(prs),
         },
-        "improving": improving,
-        "flat": flat,
+        **trends,
         "closest_pr": closest,
         "recent_prs": prs,
-        "groups": group_summary(counted, snaps, improving, flat, prs),
+        "groups": group_summary(counted, snaps, trends, prs),
         "ungrouped": sum(1 for g in found.values() if not set(g.all) & set(groups.GROUPS)),
         "few_races": sum(1 for aid, g in found.items() if aid not in counted and set(g.all) & set(groups.GROUPS)),
         "standards": standards_view(db, team_id, athletes, marks, season, snaps),
-        "definitions": {"improving_pct": IMPROVING_PCT, "flat_races": FLAT_RACES, "pr_window_pct": PR_WINDOW_PCT,
+        "definitions": {"improving_pct": TREND_PCT, "flat_races": TREND_RACES, "pr_window_pct": PR_WINDOW_PCT,
                         "standard_window_pct": STANDARD_WINDOW_PCT, "recent_pr_days": RECENT_PR_DAYS},
     }
