@@ -324,6 +324,29 @@ class Meet(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class MeetCalendarRef(Base):
+    """What the calendar a meet was imported from said about it (calendar_import.py).
+
+    uid is the calendar's own id for the event (None from a pasted schedule).
+    name and date are the calendar's values at the last import, so the next one
+    can tell a change there from a coach's own edit.
+    """
+    __tablename__ = "meet_calendar_refs"
+    meet_id: Mapped[int] = mapped_column(ForeignKey("meets.id", ondelete="CASCADE"), primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
+    uid: Mapped[str | None] = mapped_column(String(300))
+    name: Mapped[str] = mapped_column(String(200))
+    date: Mapped[date] = mapped_column(Date)
+
+
+class TeamCalendar(Base):
+    """The calendar link a team imports its meets from. Fetched only when a coach asks."""
+    __tablename__ = "team_calendars"
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True)
+    url: Mapped[str] = mapped_column(String(2000))
+    imported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class MeetRules(Base):
     """A team's meet rules. Its own table, so start-up table creation adds it without changing `teams`.
 

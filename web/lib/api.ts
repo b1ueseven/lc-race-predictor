@@ -311,6 +311,15 @@ export type Candidate = {
   has_own_mark: boolean | null; season_best: number | null; year_best: number | null; entered?: boolean;
 };
 
+/** One event on an imported calendar and what importing it would do (server/coach_api/calendar_import.py). */
+export type CalendarRow = {
+  name: string; date: string; end_date: string | null; location: string | null; uid: string | null;
+  venue: "outdoor" | "indoor"; championship: boolean; note: string | null; suggested: "add" | "link" | "skip";
+  /** The meet it matches in the app; sure is false when the coach should confirm the match. */
+  meet: { id: number; name: string; date: string } | null; sure: boolean; changes: { date?: string; name?: string };
+};
+export type CalendarPreview = { url: string | null; older: number; rows: CalendarRow[] };
+export type SavedCalendar = { url: string | null; imported_at: string | null };
 export type MeetEntryRow = Candidate & {
   id: number; event: string; events_at_meet: number;
   pick: { id: number; mark: number; locked: boolean } | null;

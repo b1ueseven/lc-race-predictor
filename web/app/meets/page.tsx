@@ -56,11 +56,14 @@ function MeetsPage() {
   const past = (data?.meets ?? []).filter((m) => m.date < t);
   return (
     <div className="stack">
-      <div>
-        <h1>Meets</h1>
-        <p className="muted small" style={{ margin: 0 }}>
-          Plan a meet: enter athletes and see each one&apos;s predicted time, and build relays from the fastest predicted legs.
-        </p>
+      <div className="row between">
+        <div style={{ flex: "1 1 320px" }}>
+          <h1>Meets</h1>
+          <p className="muted small" style={{ margin: 0 }}>
+            Plan a meet: enter athletes and see each one&apos;s predicted time, and build relays from the fastest predicted legs.
+          </p>
+        </div>
+        <Link href="/meets/import"><button type="button" className="secondary">Import from Athletic.net</button></Link>
       </div>
       <div className="grid2">
         <div className="stack">
