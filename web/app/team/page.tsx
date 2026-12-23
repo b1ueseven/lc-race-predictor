@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Shell, { useMe } from "@/components/Shell";
+import { HowItWorks } from "@/components/HowItWorks";
 import Link from "next/link";
 import { api, SHARE_STATUS, ShareLink } from "@/lib/api";
 import { longDate } from "@/lib/format";
@@ -43,10 +44,10 @@ function TeamPage() {
       <h1>Coaches</h1>
       <div className="panel">
         <div className="table-scroll"><table>
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th className="hide-mobile">Email</th><th>Role</th><th></th></tr></thead>
           <tbody>
             {coaches.map((c) => (
-              <tr key={c.id}><td>{c.name}</td><td>{c.email}</td><td>{c.role === "head" ? "Head Coach" : "Assistant Coach"}</td>
+              <tr key={c.id}><td>{c.name}<div className="show-mobile small muted wrap">{c.email}</div></td><td className="hide-mobile">{c.email}</td><td>{c.role === "head" ? "Head Coach" : "Assistant Coach"}</td>
                 <td>{isHead && c.id !== me?.coach_id && <button className="link small" onClick={() => remove(c)}>Remove</button>}</td></tr>
             ))}
           </tbody>
@@ -69,28 +70,33 @@ function TeamPage() {
       <SharedReports />
       <div className="panel">
         <h2>Student Privacy</h2>
-        <p className="small muted">
+        <p className="small muted" style={{ margin: 0 }}>
           Only coaches on this team can see its roster and athlete pages. Athletes don&apos;t log in.
         </p>
-        <p className="small muted">
+        <HowItWorks>
+        <p style={{ margin: "0 0 8px" }}>
           The app stores each athlete&apos;s name, Boys/Girls, grad year, event group, and the races, workouts, and mileage that coaches log.
           Coaches can also add a team athlete ID and notes. The app doesn&apos;t ask for birthdates, contact details, or school IDs.
         </p>
-        <p className="small muted">
+        <p style={{ margin: "0 0 8px" }}>
           If a family asks for an athlete&apos;s data or wants it removed, open the athlete&apos;s page, choose Edit Athlete, and use
           &ldquo;Download All Data&rdquo; or &ldquo;Delete Athlete.&rdquo;
         </p>
-        <p className="small muted" style={{ marginBottom: 0 }}>
+        <p style={{ margin: 0 }}>
           A shared athlete report shows only what the coach chose to include. Its link stops working when it expires or when a coach turns it
           off, and the page tells search engines not to list it.
         </p>
+        </HowItWorks>
       </div>
       <div className="panel">
         <h2>Better Models for Everyone</h2>
-        <p className="small muted" style={{ marginBottom: 0 }}>
-          Races and workouts from participating teams are combined to improve the prediction models. Names, athlete IDs, notes, meet names, and
-          team names are removed first. Other teams never see your roster or your athletes. A head coach can opt the team out at any time.
+        <p className="small muted" style={{ margin: 0 }}>
+          Races and workouts from participating teams, with names removed, are combined to improve the prediction models.
         </p>
+        <HowItWorks>
+          Names, athlete IDs, notes, meet names, and
+          team names are removed first. Other teams never see your roster or your athletes. A head coach can opt the team out at any time.
+        </HowItWorks>
         {isHead && me && (
           <label className="check" style={{ marginTop: 12 }}>
             <input type="checkbox" checked={share} onChange={(e) => toggleShare(e.target.checked)} />
@@ -130,17 +136,18 @@ function SharedReports() {
         <p className="muted small" style={{ marginBottom: 0 }}>No report links yet. To create one, open an athlete&apos;s page and choose Share Report.</p>
       ) : (
         <div className="table-scroll"><table style={{ marginTop: 10 }}>
-          <thead><tr><th>Athlete</th><th>For</th><th className="hide-mobile">Created</th><th>Expires</th><th className="num">Views</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Athlete</th><th className="hide-mobile">For</th><th className="hide-mobile">Created</th><th>Expires</th><th className="num">Views</th><th className="hide-mobile">Status</th><th></th></tr></thead>
           <tbody>
             {links.map((l) => (
               <tr key={l.id} className={l.status === "on" ? undefined : "dim"}>
-                <td><Link href={`/athletes/${l.athlete_id}/report`}>{l.athlete_name}</Link></td>
-                <td className="small">{l.label ?? ""}</td>
+                <td><Link href={`/athletes/${l.athlete_id}/report`}>{l.athlete_name}</Link>
+                  <div className="show-mobile small muted">{[l.label, SHARE_STATUS[l.status]].filter(Boolean).join(" · ")}</div></td>
+                <td className="small hide-mobile">{l.label ?? ""}</td>
                 <td className="small nowrap hide-mobile">{l.created_at ? longDate(l.created_at) : ""}{l.created_by ? ` · ${l.created_by}` : ""}</td>
                 <td className="small nowrap">{l.expires_at ? longDate(l.expires_at) : ""}</td>
                 <td className="num">{l.views}</td>
-                <td className="small nowrap">{SHARE_STATUS[l.status]}</td>
-                <td>{l.status === "on" && <button className="link small" onClick={() => turnOff(l)}>Turn Off</button>}</td>
+                <td className="small nowrap hide-mobile">{SHARE_STATUS[l.status]}</td>
+                <td className="nowrap">{l.status === "on" && <button className="link small" onClick={() => turnOff(l)}>Turn Off</button>}</td>
               </tr>
             ))}
           </tbody>

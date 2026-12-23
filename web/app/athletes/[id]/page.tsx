@@ -114,6 +114,7 @@ function AthletePage() {
   const a = info.athlete;
   const isCurrent = seasonId === info.current_season_id;
   const totalRaces = raceYears ? raceYears.reduce((n, y) => n + y.races, 0) : info.seasons.reduce((n, s) => n + (s.races ?? 0), 0);
+  const isNew = totalRaces === 0; // nothing to predict from yet: lead with logging or importing a race
   const nextYear = raceYears?.find((y) => !(y.year in yearRaces) && (loadedYears.length === 0 || y.year < loadedYears[loadedYears.length - 1]));
 
   return (
@@ -125,22 +126,22 @@ function AthletePage() {
             {sexLabel(a.sex)}{a.grad_year ? ` · Class of ${a.grad_year}` : ""}{a.event_group ? ` · ${a.event_group}` : ""}{a.code ? ` · ID ${a.code}` : ""}
           </div>
         </div>
-        <div className="row" style={{ alignItems: "flex-end" }}>
-          <button className="show-mobile log-shortcut" onClick={goLog}>Log a Race</button>
-          <label>Season
+        <div className="row athlete-actions">
+          {!isNew && <button className="show-mobile" onClick={goLog}>Log a Race</button>}
+          {!isNew && <label className="season-pick">Season
             <select value={seasonId ?? ""} onChange={(e) => setSeasonId(Number(e.target.value))}>
               {info.seasons.map((s) => <option key={s.id} value={s.id}>{s.label}{s.races ? ` (${s.races})` : ""}</option>)}
             </select>
-          </label>
-          <button className="secondary" onClick={() => router.push(`/athletes/${a.id}/report`)}>Share Report</button>
-          <button className="secondary" onClick={() => setEditing(!editing)}>Edit Athlete</button>
+          </label>}
+          {!isNew && <button className="secondary" onClick={() => router.push(`/athletes/${a.id}/report`)}>Share<span className="hide-mobile"> Report</span></button>}
+          <button className="secondary" onClick={() => setEditing(!editing)}>Edit<span className="hide-mobile"> Athlete</span></button>
         </div>
       </div>
 
       {editing && <EditAthlete athlete={a} onDone={(deleted) => { if (deleted) router.push("/roster"); else { setEditing(false); loadInfo(); loadPreds(); } }} />}
 
       {/* Top: predictions beside Furthest Behind and Your Prediction, both columns ending level (phones: one column, in that order). */}
-      <div className="grid2 level">
+      {!isNew && <div className="grid2 level">
         <div className="stack">
           {preds && <PredictionsPanel data={preds} seasonBests={hist?.season_bests ?? {}} type={type} setType={setType} types={meta.prediction_types} />}
         </div>
@@ -148,11 +149,17 @@ function AthletePage() {
           {preds && <OpportunityPanel profile={preds.profile} />}
           {coachView && <CoachPanel athleteId={a.id} view={coachView} meta={meta} onChange={() => { loadCoach(); loadHist(); }} />}
         </div>
-      </div>
+      </div>}
 
-      <ProgressPanel athleteId={a.id} version={changes} />
+      {!isNew && <ProgressPanel athleteId={a.id} version={changes} />}
 
       <div className="panel" id="log">
+        {isNew && (
+          <>
+            <h2 style={{ marginBottom: 2 }}>Add {a.first_name}&apos;s First Race</h2>
+            <p className="muted small" style={{ margin: "0 0 14px" }}>Log one, or import past races. Predictions and progress show up as soon as there&apos;s a race.</p>
+          </>
+        )}
         <div className="tabs">
           <button className={logTab === "race" ? "active" : ""} onClick={() => setLogTab("race")}><span className="hide-mobile">Log a Race</span><span className="show-mobile-inline">Race</span></button>
           <button className={logTab === "import" ? "active" : ""} onClick={() => setLogTab("import")}><span className="hide-mobile">Import Races</span><span className="show-mobile-inline">Import</span></button>
@@ -163,7 +170,9 @@ function AthletePage() {
         {logTab === "workout" && <WorkoutForm athleteId={a.id} meta={meta} onSaved={afterChange} />}
       </div>
 
-      <div className="panel">
+      {isNew && coachView && coachView.picks.length > 0 && <CoachPanel athleteId={a.id} view={coachView} meta={meta} onChange={() => { loadCoach(); loadHist(); }} />}
+
+      {(!isNew || (hist?.workouts.length ?? 0) > 0) && <div className="panel">
         <button className="collapse-head" aria-expanded={histOpen} onClick={toggleHistory}>
           <h2 style={{ margin: 0 }}>History</h2>
           <span className="muted small">{totalRaces} {totalRaces === 1 ? "Race" : "Races"}</span>
@@ -199,7 +208,7 @@ function AthletePage() {
                     return (
                       <tr key={m.id}>
                         <td className="nowrap"><span className="hide-mobile">{usDate(m.date)}</span><span className="show-mobile-inline">{shortDate(m.date)}</span></td>
-                        <td>{eventName(key)}{m.kind === "relay_split" && " Split"}{m.venue === "indoor" && " (Indoor)"}</td>
+                        <td>{eventName(key)}{m.kind === "relay_split" && " Split"}{m.venue === "indoor" && <span className="hide-mobile"> (Indoor)</span>}</td>
                         <td className="num nowrap">{fmtTime(m.mark)}{m.hand_timed && " h"}{m.wind !== null && <span className="muted small"> ({m.wind > 0 ? "+" : ""}{m.wind})</span>}{pb && <span className="badge sb">SB</span>}</td>
                         <td className="small">{meetText(m)}</td>
                         <td className="num"><button className="link small" onClick={() => del(`/marks/${m.id}`)} aria-label="Delete race"><span className="hide-mobile">Delete</span><span className="show-mobile-inline">✕</span></button></td>
@@ -240,7 +249,7 @@ function AthletePage() {
         )}
         {hist && histTab === "accuracy" && <AccuracyTab rows={hist.timeline} accuracy={hist.accuracy} />}
         </>}
-      </div>
+      </div>}
     </div>
   );
 }

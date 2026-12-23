@@ -105,6 +105,19 @@ def test_past_meet_predicts_from_before_and_shows_result(coach):
     assert row["predicted"] == before  # the meet's own result never changes its prediction
     assert row["result"] == 49.0 and row["error"] == round(49.0 - before, 2)
     assert row["season_best"] == 50.1  # season best going into the meet
+    assert row["pr"] is True  # faster than every earlier race
+
+
+def test_pr_flag_needs_an_earlier_slower_race(coach):
+    slower = runner(coach, "Slower", e400=[50.1, 50.6])
+    debut = runner(coach, "Debut")
+    m = meet(coach, days=-2)
+    coach.post(f"/meets/{m['id']}/entries", json={"event": "400m", "athlete_ids": [slower["id"], debut["id"]]})
+    assert [r["pr"] for r in coach.get(f"/meets/{m['id']}").json()["entries"]] == [False, False]  # no results yet
+    for a, mark in ((slower, 50.4), (debut, 55.0)):
+        coach.post(f"/athletes/{a['id']}/marks", json={"date": iso(-2), "event": "400m", "mark": mark})
+    rows = coach.get(f"/meets/{m['id']}").json()["entries"]
+    assert all(r["result"] is not None and r["pr"] is False for r in rows)
 
 
 def test_pick_for_meet_day_shows_on_entry(coach):

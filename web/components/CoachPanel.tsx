@@ -125,8 +125,8 @@ export function AccuracyTab({ rows, accuracy }: { rows: TimelineRow[]; accuracy:
   return (
     <>
       <h3 style={{ marginTop: 0 }}>How Close Each One Has Been This Season</h3>
-      <div className="table-scroll"><table>
-        <thead><tr><th>Event</th><th>Source</th><th className="num">Races</th><th className="num">Average Miss</th><th className="num">On Average the Athlete Ran</th><th className="num">Closest</th></tr></thead>
+      <div className="table-scroll"><table className="accuracy">
+        <thead><tr><th>Event</th><th>Source</th><th className="num">Races</th><th className="num">Average Miss</th><th className="num"><span className="hide-mobile">On Average the </span>Athlete Ran</th><th className="num">Closest</th></tr></thead>
         <tbody>
           {accuracy.map((a, i) => (
             <tr key={`${a.event}-${a.source}`}>
@@ -142,7 +142,17 @@ export function AccuracyTab({ rows, accuracy }: { rows: TimelineRow[]; accuracy:
       </table></div>
       <p className="muted small">Average miss: seconds away from the actual result, either way. Closest: races where it came nearest (ties count for each).</p>
       <h3>Race by Race</h3>
-      <div className="table-scroll"><table>
+      <ul className="picks show-mobile">
+        {rows.map((t, i) => (
+          <li key={i} className="race-sources">
+            <div className="row between"><span>{eventName(t.event)} <b className="mono">{fmtTime(t.actual)}</b></span><span className="muted small">{shortDate(t.date)}</span></div>
+            <div className="row between small"><span className="muted">App Model</span><span>{cell(t.predicted, t.error)}{t.in_range === false && <span className="muted"> outside range</span>}</span></div>
+            {t.formulas.map((x) => <div key={x.formula_id} className="row between small"><span className="muted">{x.name}</span><span>{cell(x.predicted, x.error)}</span></div>)}
+            {t.pick && <div className="row between small"><span className="muted">Your Prediction</span><span>{cell(t.pick.predicted, t.pick.error)}</span></div>}
+          </li>
+        ))}
+      </ul>
+      <div className="table-scroll hide-mobile"><table>
         <thead><tr><th>Date</th><th>Event</th><th className="num">Result</th><th className="num">App Model</th>
           {formulaCols.map(([id, name]) => <th key={id} className="num">{name}</th>)}
           {hasPick && <th className="num">Your Prediction</th>}</tr></thead>

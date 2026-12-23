@@ -111,6 +111,12 @@ class Planner:
         rows = [m for m in self._races(athlete_id, event) if m.date == self.meet.date]
         return round(min(P._fat(m) for m in rows), 2) if rows else None
 
+    def is_pr(self, athlete_id: int, event: str) -> bool:
+        """The result at this meet beats every earlier race in the event (a first-ever race isn't a PR)."""
+        got = self.result(athlete_id, event)
+        earlier = [P._fat(m) for m in self._races(athlete_id, event) if m.date < self.meet.date]
+        return got is not None and bool(earlier) and got < round(min(earlier), 2)
+
     def last_split(self, athlete_id: int, leg_event: str) -> dict | None:
         marks, _ = self.inputs[athlete_id]
         rows = [m for m in marks if m.kind == "relay_split" and m.event == leg_event and m.date <= self.as_of]
@@ -165,6 +171,7 @@ def entry_rows(db: Session, plan: Planner, entries: list[MeetEntry]) -> list[dic
                        if pick else None)
         actual = plan.result(e.athlete_id, e.event)
         row["result"] = actual
+        row["pr"] = plan.is_pr(e.athlete_id, e.event)
         row["error"] = (round(actual - row["predicted"], 2)
                         if actual is not None and row["predicted"] is not None else None)
         row["in_range"] = (row["range_low"] <= actual <= row["range_high"]

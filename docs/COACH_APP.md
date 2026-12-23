@@ -77,7 +77,7 @@ the start-up table creation adds it without changing existing tables.
 
 One line per athlete. Column headers sort (blanks always last). Choosing an
 event keeps only athletes who have raced it and ranks them by the app's time.
-Phones sort from a dropdown.
+On phones the filters, sort and season sit behind **Filter**.
 
 ## Coach formulas and coach picks
 
@@ -137,9 +137,13 @@ The **Meets** page lists upcoming and past meets. On a meet:
   them. Each entry shows the app's Expected time and range, the coach's own prediction (Lock In right on the meet page;
   it is the same record as on the athlete page and locks the same way), season best and best of the past year.
 * **Upcoming vs past.** An upcoming meet predicts from today's marks. Once the meet day comes, predictions use only
-  races logged before it, and the page adds each result and how far it was from Expected.
+  races logged before it. From meet day on, results lead: a summary (results in, PRs, how many beat Expected, how many
+  landed in range), then each event ranked by result. A missing result can be typed right in the table; it is saved as a
+  race on the athlete's page (date, venue and name come from the meet) and can be undone there. PR means faster than
+  every earlier logged race in the event, so a first race isn't one. Add Entries moves to the bottom after meet day.
 * **Championship meet.** Uses Championship/Tapered for 100/200/400 and Current Fitness for 800/1600.
-* **Relays.** 4x100, 4x200, 4x400 and 4x800, teams A to D. "Fill Fastest 4" puts the four fastest predicted athletes
+* **Relays.** 4x100, 4x200, 4x400 and 4x800, teams A to D. Each is one line with its names and estimated time; tap it
+  to change legs. "Fill Fastest 4" puts the four fastest predicted athletes
   in the leg distance on the relay, fastest first, skipping anyone on another team in the same relay (and, if ticked,
   anyone on any other relay at the meet). The coach sets the order. The estimate is the sum of leg predictions with a
   running-start allowance taken off legs 2 to 4 (defaults in `meets.RUNNING_START`: 4x100 0.7 s, 4x200 0.5 s, 4x400

@@ -305,6 +305,8 @@ export type MeetEntryRow = Candidate & {
   id: number; event: string; events_at_meet: number;
   pick: { id: number; mark: number; locked: boolean } | null;
   result: number | null; error: number | null; in_range: boolean | null;
+  /** The result beat every earlier race in the event. */
+  pr: boolean;
 };
 
 export type RelayLeg = Candidate & { leg_estimate: number | null; last_split: { mark: number; date: string } | null; events_at_meet: number };
