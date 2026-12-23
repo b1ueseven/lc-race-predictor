@@ -326,7 +326,7 @@ table.races th:nth-child(4), table.races td:nth-child(4) { padding-left: 28px; }
   color: var(--accent-ink); font-size: 38px; font-weight: 750; letter-spacing: -.02em;
   box-shadow: 0 0 0 5px var(--panel), var(--shadow-lg); }
 .hero-logo img { width: 100%; height: 100%; object-fit: cover; background: var(--panel); }
-.hero-title { padding-bottom: 6px; min-width: 0; }
+.hero-title { padding: 64px 0 4px; min-width: 0; align-self: flex-start; }  /* clears the banner: 48px overlap + 16px */
 .hero-title h1 { font-size: 30px; margin: 0; overflow-wrap: anywhere; }
 .hero-stats { display: grid; grid-template-columns: repeat(6, 1fr); margin: 20px 24px 22px; border: 1px solid var(--line);
   border-radius: var(--radius-sm); background: var(--panel-2); }
@@ -375,7 +375,8 @@ input[type="range"] { padding: 0; border: none; box-shadow: none; accent-color: 
 }
 @media (max-width: 700px) {
   .hero-banner { height: 140px; }
-  .hero-body { flex-direction: column; align-items: flex-start; gap: 10px; padding: 0 14px; margin-top: -40px; }
+  .hero-body { flex-direction: column; align-items: flex-start; gap: 12px; padding: 0 14px; margin-top: -40px; }
+  .hero-title { padding: 0; }
   .hero-logo { width: 80px; height: 80px; border-radius: 20px; font-size: 28px; box-shadow: 0 0 0 4px var(--panel), var(--shadow-lg); }
   .hero-title h1 { font-size: 23px; }
   .hero-stats { margin: 14px 14px 16px; }
