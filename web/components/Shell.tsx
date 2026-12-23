@@ -56,7 +56,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <span className="brand-name">{me.team_name}</span>
           </Link>
           <span className="spacer" />
-          <span className="muted small hide-mobile">{me.name}</span>
+          <span className="muted small hide-mobile coach-name">{me.name}</span>
           <ThemePicker />
           <button className="secondary nowrap" style={{ padding: "6px 12px" }} onClick={logout}>Log Out</button>
         </div>
