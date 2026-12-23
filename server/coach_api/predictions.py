@@ -18,6 +18,10 @@ How logged marks become model inputs (looking back one year from the date):
                  for future fitting but don't change predictions yet.
 * Middle         every 400-5000 track race and XC 5K/6K/8K race in the past
                  year goes to the 800/1600 models, which weight them by date.
+
+The first race of a season in an event is harder to call than the ones after
+it, so until there is one the range is wider, and the 100/200 prediction moves
+a little (racepred.models.season_opener).
 """
 
 from __future__ import annotations
@@ -26,12 +30,12 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from racepred.insight.profile import EVENT_LABELS, NEXT_SEASON_GAIN_400, event_profile
-from racepred.models import hs_middle, hs_next_season, model_100, model_200, model_middle
+from racepred.models import hs_middle, hs_next_season, model_100, model_200, model_middle, season_opener
 from racepred.models.model_middle import fmt_time
 from racepred.models.baseline_400 import InputError, predict_400
 from racepred.models.fitted_middle import FAMILY_OF
 
-MODEL_VERSION = "2026-12-17"
+MODEL_VERSION = "2026-12-23"
 LOOKBACK_DAYS = 365
 WORKOUT_LOOKBACK_DAYS = 42
 HAND_TO_FAT = {"55m": 0.24, "60m": 0.24, "100m": 0.24, "200m": 0.24, "400m": 0.14}
@@ -45,6 +49,7 @@ SUPPORTED_TYPES = {
     "800m": ("Current Fitness", "Next Season Potential"),
     "1600m": ("Current Fitness", "Next Season Potential"),
 }
+SEASON_OPENER_NOTE = "First race of the season in this event, so the range is wider"
 SPECIAL_DISTANCES = (150, 200, 300)
 # Workout types (from the workout log sheet) that count as special endurance reps.
 SPECIAL_TYPES = {"special endurance", "150 time trial", "300 time trial", "other time trial"}
@@ -201,13 +206,27 @@ def _hs_middle(event: str, res: dict, marks: list[MarkIn], sex: str, as_of: date
             "range_high": res["range_high"] + shift, "inputs_used": [*res["inputs_used"], note]}
 
 
+def _season_opener(event: str, res: dict, inp: Inputs, sex: str) -> dict:
+    """Use the first-race-of-the-season range (and 100/200 shift) until the event is raced this season."""
+    if sex not in ("M", "F"):
+        return res
+    same = ("1500m", "1600m", "mile") if event == "1600m" else (event,)
+    races = [m for m in inp.races if m.event in same]
+    this_season = hs_middle.season_of(inp.as_of + timedelta(days=1))
+    if not races or any(hs_middle.season_of(m.date) == this_season for m in races):
+        return res
+    got = season_opener.adjust(event, sex, res["prediction"], len(races))
+    return {**res, **got} if got else res
+
+
 def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of: date,
                 prediction_type: str = "Current Fitness", fatigue: int = 3,
                 hs_adjust: bool = True) -> dict:
     """Predictions for every event the athlete's marks support, plus the event profile.
 
-    hs_adjust: apply the high school 800/1600 correction (racepred.models.hs_middle). The
-    validation turns it off to score the general model it is built on.
+    hs_adjust: apply the high school 800/1600 correction (racepred.models.hs_middle) and the
+    first-race-of-the-season one (racepred.models.season_opener). The validation turns it off to
+    score the general models they are built on.
     """
     if prediction_type not in PREDICTION_TYPES:
         raise InputError(f"Unknown prediction type: {prediction_type!r}")
@@ -224,6 +243,13 @@ def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of:
     fly_t = fly[1] if fly else None
     fly_used = [_fmt("Flying 30 (workout, best rep)", fly_t)] if fly else []
 
+    def add(event, result, used):
+        if hs_adjust and prediction_type != "Next Season Potential":
+            result = _season_opener(event, result, inp, sex)
+        if result.get("opener"):
+            used = [*used, SEASON_OPENER_NOTE]
+        out["predictions"].append(_pack(event, result, used, inp))
+
     def run(event, fn, used):
         if prediction_type not in SUPPORTED_TYPES[event]:
             return
@@ -233,7 +259,7 @@ def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of:
             out["errors"].append({"event": event, "message": str(err)})
             return
         if result is not None:
-            out["predictions"].append(_pack(event, result, used, inp))
+            add(event, result, used)
 
     # 100m
     b100, r100 = inp.best("100m"), inp.recent("100m")
@@ -295,7 +321,7 @@ def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of:
                 if res is not None:
                     if hs_adjust:
                         res = _hs_middle(event, res, marks, sex, as_of)
-                    out["predictions"].append(_pack(event, res, res["inputs_used"], inp))
+                    add(event, res, res["inputs_used"])
     elif prediction_type == "Next Season Potential":
         for event in ("800m", "1600m"):
             res = _next_season_middle(event, marks, sex, as_of)
