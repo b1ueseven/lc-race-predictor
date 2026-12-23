@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import coach_inputs as C
 from . import predictions as P
 from .models import Athlete, Mark, PredictionSnapshot, Workout
 from .seasons import season_for
@@ -33,7 +34,7 @@ def engine_inputs(db: Session, athlete_id: int):
 def predict_athlete(db: Session, athlete: Athlete, as_of: date | None = None,
                     prediction_type: str = "Current Fitness", fatigue: int = 3) -> dict:
     marks, workouts = engine_inputs(db, athlete.id)
-    return P.predict_all(marks, workouts, athlete.sex, as_of or date.today(), prediction_type, fatigue)
+    return P.predict_all(marks, workouts, athlete.sex, as_of or C.today_local(), prediction_type, fatigue)
 
 
 def refresh(db: Session, athlete: Athlete, trigger: str, season_id: int | None = None) -> dict:
@@ -41,12 +42,53 @@ def refresh(db: Session, athlete: Athlete, trigger: str, season_id: int | None =
 
     season_id: the season of the mark or workout that changed (default: today's by date).
     """
-    today = date.today()
+    today = C.today_local()
     result = predict_athlete(db, athlete, today)
     season_id = season_id or season_for(db, athlete.team_id, today).id
     db.add(PredictionSnapshot(athlete_id=athlete.id, season_id=season_id, as_of=today, trigger=trigger,
                               model_version=P.MODEL_VERSION, payload=_slim(result)))
     return result
+
+
+def team_inputs(db: Session, athlete_ids: list[int]):
+    """engine_inputs for many athletes in two queries: {athlete_id: (marks, workouts)}."""
+    out: dict[int, tuple[list, list]] = {i: ([], []) for i in athlete_ids}
+    if not athlete_ids:
+        return out
+    for m in db.scalars(select(Mark).where(Mark.athlete_id.in_(athlete_ids))).all():
+        out[m.athlete_id][0].append(P.MarkIn(m.date, m.event, m.mark, m.kind, m.venue, m.hand_timed,
+                                             m.wind, m.season_id))
+    for w in db.scalars(select(Workout).where(Workout.athlete_id.in_(athlete_ids))).all():
+        out[w.athlete_id][1].append(P.WorkoutIn(w.date, w.workout_type, w.distance_m,
+                                                list(w.rep_times or []), w.fatigue))
+    return out
+
+
+def live_summaries(db: Session, athletes: list[Athlete], as_of: date | None = None) -> dict[int, dict]:
+    """Each athlete's predictions as of today, in the snapshot's shape, for lists of athletes.
+
+    Worked out fresh, not read from the last snapshot: predictions move with the calendar (days since
+    the last race, marks passing a year old), so a snapshot from weeks ago would disagree with the
+    athlete's own page. Athletes with nothing logged are left out.
+    """
+    as_of = as_of or C.today_local()
+    inputs = team_inputs(db, [a.id for a in athletes])
+    return {a.id: _slim(P.predict_all(*inputs[a.id], a.sex, as_of)) for a in athletes if any(inputs[a.id])}
+
+
+def refresh_many(db: Session, team_id: int, athlete_ids: list[int], trigger: str) -> None:
+    """refresh() for every athlete an import touched, with a handful of queries in all."""
+    db.flush()
+    athletes = db.scalars(select(Athlete).where(Athlete.team_id == team_id, Athlete.id.in_(athlete_ids))).all()
+    if not athletes:
+        return
+    today = C.today_local()
+    season_id = season_for(db, team_id, today).id
+    inputs = team_inputs(db, [a.id for a in athletes])
+    for a in athletes:
+        db.add(PredictionSnapshot(athlete_id=a.id, season_id=season_id, as_of=today, trigger=trigger,
+                                  model_version=P.MODEL_VERSION,
+                                  payload=_slim(P.predict_all(*inputs[a.id], a.sex, today))))
 
 
 def _slim(result: dict) -> dict:

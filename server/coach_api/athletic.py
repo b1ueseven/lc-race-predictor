@@ -48,7 +48,7 @@ from sqlalchemy.orm import Session
 from racepred.ingest import athletic_xc as axc
 from racepred.marks import parse_time
 
-from .events import XC_EVENTS, parse_event
+from .events import XC_EVENTS, parse_event, time_problem
 from .models import Athlete, Mark, Season
 from .seasons import KIND_NAMES, label, season_bounds, school_year
 
@@ -165,7 +165,10 @@ def parse_page(text: str) -> ParsedPage:
             except ValueError:
                 warnings.append(f"{current.header}: couldn't read the mark {line!r} for {athlete.name}")
                 continue
-            if m is not None:
+            problem = time_problem(current.event, m[0], current.relay) if m else None
+            if problem:
+                warnings.append(f"{current.header}: skipped {line!r} for {athlete.name}. {problem}")
+            elif m is not None:
                 athlete.marks.append(m)
             continue
         found = _athlete_line(line)

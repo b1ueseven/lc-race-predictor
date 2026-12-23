@@ -15,11 +15,7 @@ SEASON = {"kind": "outdoor", "year": 2024, "sex": "M"}  # "2025 Outdoor"
 
 
 def _today(monkeypatch, d: date):
-    class FakeDate(date):
-        @classmethod
-        def today(cls):
-            return d
-    monkeypatch.setattr("coach_api.routers.imports.date", FakeDate)
+    monkeypatch.setattr("coach_api.coach_inputs.today_local", lambda: d)
 
 
 @pytest.fixture(autouse=True)

@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from racepred.models.baseline_400 import InputError
 
 from . import predictions as P
+from .coach_inputs import today_local
 from .events import EVENTS, event_name
 from .models import Athlete, Mark, Season, Team
 from .seasons import label
@@ -161,7 +162,7 @@ def _opportunity(db: Session, a: Athlete, as_of: date) -> dict | None:
 def build(db: Session, a: Athlete, options: dict | None = None, note: str | None = None,
           as_of: date | None = None) -> dict:
     opts = clean_options(options)
-    as_of = as_of or date.today()
+    as_of = as_of or today_local()
     team = db.get(Team, a.team_id)
     races = db.scalars(select(Mark).where(Mark.athlete_id == a.id, Mark.kind == "race")
                        .order_by(Mark.date)).all()

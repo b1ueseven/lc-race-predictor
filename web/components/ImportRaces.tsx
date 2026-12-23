@@ -57,8 +57,8 @@ export function ImportRaces({ athleteId, name, onSaved }: { athleteId: number; n
         placeholder={"2025 Outdoor\n400 Meters\n52.31  Apr 12  League Meet\n53.04  Mar 29  Season Opener"} />
       <div className="row">
         <button type="button" onClick={check} disabled={!text.trim() || busy}>Check Races</button>
-        <label className="small" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>or load a file
-          <input type="file" accept=".txt,.csv,.tsv,text/plain,text/csv" onChange={(e) => loadFile(e.target.files?.[0])} />
+        <label className="small" style={{ flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0, maxWidth: "100%" }}><span className="nowrap">or load a file</span>
+          <input type="file" style={{ minWidth: 0 }} accept=".txt,.csv,.tsv,text/plain,text/csv" onChange={(e) => loadFile(e.target.files?.[0])} />
         </label>
       </div>
       {error && <div className="err">{error}</div>}

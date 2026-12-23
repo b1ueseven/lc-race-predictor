@@ -37,7 +37,8 @@ from sqlalchemy.orm import Session
 from . import coach_inputs as C
 from . import predictions as P
 from .events import EVENTS, event_name
-from .models import Athlete, CoachPick, Mark, Meet, MeetEntry, MeetRelay, MeetRules, Workout
+from .models import Athlete, CoachPick, Meet, MeetEntry, MeetRelay, MeetRules
+from .services import team_inputs
 
 RELAYS = {"4x100": "100m", "4x200": "200m", "4x400": "400m", "4x800": "800m"}
 # Median gain per leg 2-4 for HS crews that raced together 2+ times (reports/relay_gain_v1.md):
@@ -51,20 +52,6 @@ def as_of(meet: Meet, today: date | None = None) -> date:
     """Predict from marks logged before the meet: today, or the day before a meet that has come."""
     today = today or C.today_local()
     return today if meet.date > today else meet.date - timedelta(days=1)
-
-
-def team_inputs(db: Session, athlete_ids: list[int]):
-    """engine_inputs for many athletes in two queries: {athlete_id: (marks, workouts)}."""
-    out: dict[int, tuple[list, list]] = {i: ([], []) for i in athlete_ids}
-    if not athlete_ids:
-        return out
-    for m in db.scalars(select(Mark).where(Mark.athlete_id.in_(athlete_ids))).all():
-        out[m.athlete_id][0].append(P.MarkIn(m.date, m.event, m.mark, m.kind, m.venue, m.hand_timed,
-                                             m.wind, m.season_id))
-    for w in db.scalars(select(Workout).where(Workout.athlete_id.in_(athlete_ids))).all():
-        out[w.athlete_id][1].append(P.WorkoutIn(w.date, w.workout_type, w.distance_m,
-                                                list(w.rep_times or []), w.fatigue))
-    return out
 
 
 class Planner:

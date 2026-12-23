@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -17,15 +17,15 @@ from .. import predictions as P
 from .. import progress as PG
 from .. import prs as PR
 from ..db import get_db
-from ..events import EVENTS, KINDS, RELAY_LEGS, VENUES, XC_EVENTS
+from ..events import EVENTS, KINDS, RELAY_LEGS, VENUES, XC_EVENTS, time_problem
 from ..models import Athlete, CoachPick, Mark, Mileage, PredictionSnapshot, Season, Workout
 from ..schemas import (
     AthleteIn, AthleteOut, AthletePatch, MarkIn, MarkOut, MileageIn, MileageOut, WorkoutIn, WorkoutOut,
 )
-from ..seasons import chosen_season, label, season_for
+from ..seasons import chosen_season, label, kind_by_date, school_year, season_for
 from ..security import Ctx, current
 from .coach import athlete_picks, team_formulas
-from ..services import engine_inputs, get_athlete, predict_athlete, refresh
+from ..services import engine_inputs, get_athlete, live_summaries, predict_athlete, refresh
 
 router = APIRouter(tags=["athletes"])
 
@@ -67,33 +67,23 @@ def _season(s: Season) -> dict:
 
 # ---- roster ---------------------------------------------------------------
 
-def _latest_snapshots(db: Session, athlete_ids: list[int]) -> dict[int, dict]:
-    if not athlete_ids:
-        return {}
-    rows = db.scalars(select(PredictionSnapshot).where(PredictionSnapshot.athlete_id.in_(athlete_ids))
-                      .order_by(PredictionSnapshot.id)).all()
-    return {r.athlete_id: r.payload for r in rows}  # later rows win
-
-
 @router.get("/athletes")
 def list_athletes(include_inactive: bool = False, season_id: int | None = None, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
     q = select(Athlete).where(Athlete.team_id == ctx.team_id)
     if not include_inactive:
         q = q.where(Athlete.active.is_(True))
     athletes = db.scalars(q.order_by(Athlete.last_name, Athlete.first_name)).all()
-    snaps = _latest_snapshots(db, [a.id for a in athletes])
+    snaps = live_summaries(db, athletes)
     season = db.get(Season, season_id) if season_id else _default_season(db, ctx.team_id)
     if season is None or season.team_id != ctx.team_id:
         raise HTTPException(404, "Season not found")
     db.commit()
-    bests: dict[int, dict[str, float]] = {}
+    by_athlete: dict[int, list[Mark]] = {}
     rows = db.scalars(select(Mark).where(Mark.season_id == season.id, Mark.kind == "race")).all()
     for m in rows:
-        key = f"xc:{m.event}" if m.venue == "xc" else m.event
-        b = bests.setdefault(m.athlete_id, {})
-        b[key] = min(b.get(key, m.mark), m.mark)
+        by_athlete.setdefault(m.athlete_id, []).append(m)
     return [{**AthleteOut.model_validate(a).model_dump(), "summary": snaps.get(a.id),
-             "season_bests": bests.get(a.id, {})} for a in athletes]
+             "season_bests": P.season_bests(by_athlete.get(a.id, []))} for a in athletes]
 
 
 @router.post("/athletes", response_model=AthleteOut)
@@ -245,10 +235,9 @@ def get_history(athlete_id: int, season_id: int | None = None, ctx: Ctx = Depend
                        .order_by(Mark.date.desc(), Mark.id.desc())).all()
     workouts = db.scalars(select(Workout).where(Workout.athlete_id == a.id, Workout.season_id == season.id)
                           .order_by(Workout.date.desc(), Workout.id.desc())).all()
-    miles = db.scalars(select(Mileage).where(Mileage.athlete_id == a.id,
-                                             Mileage.week_start >= season.start_date,
-                                             Mileage.week_start <= season.end_date)
-                       .order_by(Mileage.week_start.desc())).all()
+    miles = [w for w in db.scalars(select(Mileage).where(Mileage.athlete_id == a.id)
+                                   .order_by(Mileage.week_start.desc()))
+             if kind_by_date(w.week_start) == season.kind and school_year(w.week_start) == school_year(season.start_date)]
     snaps = db.scalars(select(PredictionSnapshot).where(PredictionSnapshot.athlete_id == a.id,
                                                         PredictionSnapshot.season_id == season.id)
                        .order_by(PredictionSnapshot.id)).all()
@@ -278,6 +267,18 @@ def _validate_mark(body: MarkIn) -> None:
         raise HTTPException(422, str(err)) from err
     if body.venue == "xc" and body.event not in XC_EVENTS:
         raise HTTPException(422, f"Cross country races must be one of {', '.join(XC_EVENTS)}.")
+    problem = time_problem(body.event, body.mark, body.kind == "relay_split")
+    if problem:
+        raise HTTPException(422, problem)
+    _check_date(body.date, "race")
+
+
+def _check_date(d: date, what: str) -> None:
+    """A slip in the year would put it in a season of its own. One day's grace covers time zones ahead of the team's."""
+    if d > C.today_local() + timedelta(days=1):
+        raise HTTPException(422, f"That date is in the future. Log the {what} once it has happened.")
+    if d.year < 2000:
+        raise HTTPException(422, "Check the year in the date.")
 
 
 @router.post("/athletes/{athlete_id}/marks")
@@ -330,6 +331,7 @@ def delete_mark(mark_id: int, ctx: Ctx = Depends(current), db: Session = Depends
 @router.post("/athletes/{athlete_id}/workouts")
 def add_workout(athlete_id: int, body: WorkoutIn, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
     a = get_athlete(db, ctx.team_id, athlete_id)
+    _check_date(body.date, "workout")
     season = season_for(db, ctx.team_id, body.date)
     w = Workout(athlete_id=a.id, season_id=season.id, entered_by=ctx.coach.id, **body.model_dump())
     db.add(w)

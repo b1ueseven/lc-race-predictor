@@ -115,10 +115,17 @@ class AthletePatch(BaseModel):
     active: bool | None = None
     notes: str | None = None
 
+    @field_validator("first_name", "last_name", "sex", "active", mode="before")
+    @classmethod
+    def _not_blank(cls, v):
+        if v is None:
+            raise ValueError("This can't be blank.")
+        return v
+
     @field_validator("sex")
     @classmethod
     def _v_sex(cls, v):
-        return None if v is None else _sex(v)
+        return _sex(v)
 
 
 class AthleteOut(BaseModel):

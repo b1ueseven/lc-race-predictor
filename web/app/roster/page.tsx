@@ -254,7 +254,7 @@ function Roster() {
                     <>
                       <td className="small marks">
                         {keyPredictions(r.summary).map((p) => <span key={p.event}>{eventName(p.event)} <b>{fmtTime(p.value)}</b></span>)}
-                        {!r.summary && <span className="muted">No marks yet</span>}
+                        {!keyPredictions(r.summary).length && <span className="muted">{r.summary ? "No races in the past year" : "No marks yet"}</span>}
                       </td>
                       <td className="small marks col-best" title={topBests(r.season_bests).map((b) => `${b.label} ${fmtTime(b.value)}`).join(", ")}>
                         {topBests(r.season_bests).slice(0, 2).map((b) => <span key={b.key}>{b.label} <b>{fmtTime(b.value)}</b></span>)}

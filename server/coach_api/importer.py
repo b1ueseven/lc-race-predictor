@@ -17,7 +17,7 @@ from __future__ import annotations
 import csv
 import io
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 import openpyxl
 from sqlalchemy import select
@@ -25,11 +25,12 @@ from sqlalchemy.orm import Session
 
 from racepred.marks import parse_time
 
+from .coach_inputs import today_local
 from .athletic import looks_like_season_page
-from .events import XC_EVENTS, parse_event
+from .events import XC_EVENTS, parse_event, time_problem
 from .models import Athlete, Mark, Mileage, Workout
 from .schemas import _sex
-from .seasons import season_for
+from .seasons import school_year, season_for
 
 MAX_ROWS = 20000
 
@@ -167,13 +168,20 @@ def _date(v) -> date:
     raise ValueError(f"Unrecognised date {v!r} (use YYYY-MM-DD or MM/DD/YYYY)")
 
 
-def _time(v) -> float | None:
+def _time(v, event: str | None = None, relay: bool = False) -> float | None:
+    """Seconds from a cell. Excel reads a typed 18:05 as five past six in the evening, so a clock time that
+    can't be right for the event (or, without one, runs to hours) is read as minutes and seconds."""
     if v is None:
         return None
     if isinstance(v, (int, float)):
         return float(v)
-    if hasattr(v, "hour"):  # Excel stored "1:04.18" as a time of day
-        return v.hour * 3600 + v.minute * 60 + v.second + v.microsecond / 1e6
+    if isinstance(v, datetime):  # past 24:00, Excel rolls into a date
+        v = v - datetime(1899, 12, 31)
+    if isinstance(v, (time, timedelta)):
+        secs = (v.total_seconds() if isinstance(v, timedelta)
+                else v.hour * 3600 + v.minute * 60 + v.second + v.microsecond / 1e6)
+        wrong = time_problem(event, secs, relay) if event else secs >= 3600
+        return secs / 60 if wrong and secs % 60 == 0 else secs
     return parse_time(str(v).replace(",", "."))
 
 
@@ -199,6 +207,28 @@ class AthleteIndex:
         self.by_name: dict[str, list[Athlete]] = {}
         for a in athletes:
             self.by_name.setdefault(_key(a.first_name, a.last_name), []).append(a)
+
+        self.team_id = team_id
+        self._logged: set[tuple] | None = None
+        self._seasons: dict[tuple, int] = {}
+
+    def is_new_race(self, db: Session, key: tuple) -> bool:
+        """False when (athlete, date, event, kind, time) is already logged or earlier in this file."""
+        if self._logged is None:
+            rows = db.execute(select(Mark.athlete_id, Mark.date, Mark.event, Mark.kind, Mark.mark)
+                              .join(Athlete, Athlete.id == Mark.athlete_id).where(Athlete.team_id == self.team_id))
+            self._logged = {(*r[:4], round(r[4], 3)) for r in rows}
+        key = (*key[:4], round(key[4], 3))
+        if key in self._logged:
+            return False
+        self._logged.add(key)
+        return True
+
+    def season_id(self, db: Session, d: date, venue: str) -> int:
+        key = (venue, school_year(d))
+        if key not in self._seasons:
+            self._seasons[key] = season_for(db, self.team_id, d, venue).id
+        return self._seasons[key]
 
     def add(self, a: Athlete) -> None:
         if a.code:
@@ -260,8 +290,11 @@ def commit(db: Session, team_id: int, coach_id: int, kind: str, headers, rows, m
     touched: set[int] = set()
     for i, row in enumerate(rows, start=2):
         try:
-            with db.begin_nested():
-                result = _ROW[kind](db, team_id, coach_id, idx, row, m, touched)
+            if kind == "results":  # checks everything before adding, so it needs no savepoint (thousands of rows)
+                result = _results_row(db, team_id, coach_id, idx, row, m, touched)
+            else:
+                with db.begin_nested():
+                    result = _ROW[kind](db, team_id, coach_id, idx, row, m, touched)
             if result == "created":
                 created += 1
             elif result == "updated":
@@ -290,18 +323,21 @@ def _roster_row(db, team_id, coach_id, idx, row, m, touched):
     if grad is not None and not 2000 <= grad <= 2100:
         raise ValueError(f"Grad year {grad} looks wrong")
     group = _cell(row, m.get("event_group"))
-    active = _truthy(_cell(row, m.get("active"))) if m.get("active") is not None else True
+    raw_active = _cell(row, m.get("active"))
+    active = None if raw_active is None else _truthy(raw_active)
     a = idx.find(code, first, last)
     fields = dict(first_name=first, last_name=last or "", sex=sex, grad_year=grad,
-                  event_group=str(group) if group is not None else None, active=active)
+                  event_group=str(group) if group is not None else None)
     if a is None:
-        a = Athlete(team_id=team_id, code=code, **fields)
+        a = Athlete(team_id=team_id, code=code, active=active is not False, **fields)
         db.add(a)
         db.flush()
         idx.add(a)
         return "created"
-    for k, v in fields.items():
-        setattr(a, k, v)
+    # A column that isn't in the file (or a blank cell) leaves what the roster already has.
+    for k, v in {**fields, "active": active}.items():
+        if v not in (None, ""):
+            setattr(a, k, v)
     if code:
         a.code = code
     return "updated"
@@ -311,10 +347,17 @@ def _results_row(db, team_id, coach_id, idx, row, m, touched):
     a = _athlete_for(idx, row, m)
     raw_event = _cell(row, m["event"])
     event, relay = parse_event(raw_event)
-    mark = _time(_cell(row, m["mark"]))
+    mark = _time(_cell(row, m["mark"]), event, relay)
     if mark is None:
         return "skipped"  # DNF, DNS, DQ, blank
+    problem = time_problem(event, mark, relay)
+    if problem:
+        raise ValueError(problem)
     d = _date(_cell(row, m["date"]))
+    if d > today_local() + timedelta(days=1):
+        raise ValueError(f"The date {d.isoformat()} is in the future")
+    if d.year < 2000:
+        raise ValueError(f"Check the year in the date {d.isoformat()}")
     venue_raw = _norm(_cell(row, m.get("venue")))
     venue = ("xc" if "xc" in venue_raw or "cross" in venue_raw else
              "indoor" if "indoor" in venue_raw else "outdoor")
@@ -332,11 +375,9 @@ def _results_row(db, team_id, coach_id, idx, row, m, touched):
     notes = _cell(row, m.get("notes"))
     # Same athlete, date, event, mark and kind already stored: don't duplicate.
     kind = "relay_split" if relay else "race"
-    dup = db.scalar(select(Mark).where(Mark.athlete_id == a.id, Mark.date == d, Mark.event == event,
-                                       Mark.kind == kind, Mark.mark == mark))
-    if dup:
+    if not idx.is_new_race(db, (a.id, d, event, kind, mark)):
         return "skipped"
-    db.add(Mark(athlete_id=a.id, season_id=season_for(db, team_id, d, venue).id, date=d, event=event,
+    db.add(Mark(athlete_id=a.id, season_id=idx.season_id(db, d, venue), date=d, event=event,
                 mark=mark, kind=kind, venue=venue, hand_timed=hand, wind=wind,
                 meet=str(meet) if meet else None, round=str(rnd) if rnd else None,
                 notes=str(notes) if notes else None, source="import", entered_by=coach_id))

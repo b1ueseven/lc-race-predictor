@@ -333,11 +333,13 @@ def _next_season_middle(event: str, marks: list[MarkIn], sex: str, as_of: date) 
 
 
 def season_bests(marks: list[MarkIn]) -> dict[str, float]:
-    best: dict[str, float] = {}
+    """Best race per event, as run. Compared on a FAT basis, so an 11.2 hand time doesn't beat an 11.35."""
+    best: dict[str, MarkIn] = {}
     for m in marks:
         if m.kind != "race":
             continue
         key = f"xc:{m.event}" if m.venue == "xc" else m.event
-        best[key] = min(best.get(key, m.mark), m.mark)
-    return best
+        if key not in best or _fat(m) < _fat(best[key]):
+            best[key] = m
+    return {k: m.mark for k, m in best.items()}
 
