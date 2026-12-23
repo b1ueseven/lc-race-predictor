@@ -102,7 +102,7 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
         raise HTTPException(403, "You don't have access to a team yet.")
     _set_cookie(response, coach.id, version)
     _remember_device(request, response, coach.id)
-    return _me(Ctx(coach, m, bool(sec and sec.temporary)))
+    return _me(Ctx(coach, m, bool(sec and sec.temporary)), db)
 
 
 @router.put("/password", response_model=Me)

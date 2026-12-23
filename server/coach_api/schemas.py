@@ -91,7 +91,8 @@ class Me(BaseModel):
 
 
 class ThemeIn(BaseModel):
-    accent: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+    # None: no color picked, so the app shows a random one each visit.
+    accent: str | None = Field(pattern=r"^#[0-9a-fA-F]{6}$")
     mode: Literal["system", "light", "dark"] = "system"
 
 

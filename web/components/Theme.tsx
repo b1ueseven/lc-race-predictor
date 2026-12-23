@@ -2,19 +2,22 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import { DEFAULT_THEME, KEY, PRESETS, inkFor, type Mode, type Theme } from "@/lib/theme";
+import { DEFAULT_THEME, KEY, LAST_KEY, PRESETS, RANDOM_ACCENTS, VISIT_KEY, inkFor, type Mode, type Theme } from "@/lib/theme";
 
 /*
  * Per-coach look: an accent color and light / dark / system mode. Saved to the
  * coach's account (PUT /auth/theme) so it follows them to any computer, and
  * cached in this browser (localStorage) so THEME_SCRIPT can apply it in <head>
- * before the page paints, with no flash of the default theme.
+ * before the page paints, with no flash of another color. Until a coach picks a
+ * color, each visit to the site gets a random preset (see THEME_SCRIPT).
  */
 
 const CHANGED = "coach-theme-changed";
 
+const HEX = /^#[0-9a-f]{6}$/i;
+
 function valid(t: Partial<Theme> | null | undefined): t is Theme {
-  return !!t && /^#[0-9a-f]{6}$/i.test(t.accent || "") && ["system", "light", "dark"].includes(t.mode as string);
+  return !!t && (t.accent === null || HEX.test(t.accent || "")) && ["system", "light", "dark"].includes(t.mode as string);
 }
 
 function store(t: Theme) {
@@ -30,7 +33,7 @@ function store(t: Theme) {
 export function syncAccountTheme(saved: Theme | null | undefined) {
   if (valid(saved)) {
     const local = load();
-    if (local.accent.toLowerCase() !== saved.accent.toLowerCase() || local.mode !== saved.mode) {
+    if (local.accent?.toLowerCase() !== saved.accent?.toLowerCase() || local.mode !== saved.mode) {
       store(saved);
       apply(saved);
       window.dispatchEvent(new Event(CHANGED));
@@ -46,7 +49,7 @@ function load(): Theme {
   try {
     const t = JSON.parse(localStorage.getItem(KEY) || "{}");
     return {
-      accent: /^#[0-9a-f]{6}$/i.test(t.accent || "") ? t.accent : DEFAULT_THEME.accent,
+      accent: HEX.test(t.accent || "") ? t.accent : null,
       mode: ["system", "light", "dark"].includes(t.mode) ? t.mode : "system",
     };
   } catch {
@@ -54,12 +57,31 @@ function load(): Theme {
   }
 }
 
+/** This visit's random color. THEME_SCRIPT normally picked it already; fresh picks a new one (Reset). */
+function visitColor(fresh = false): string {
+  try {
+    const now = sessionStorage.getItem(VISIT_KEY) || "";
+    if (!fresh && HEX.test(now)) return now;
+    const last = localStorage.getItem(LAST_KEY);
+    const from = RANDOM_ACCENTS.filter((c) => c !== last);
+    const next = from[Math.floor(Math.random() * from.length)];
+    sessionStorage.setItem(VISIT_KEY, next);
+    localStorage.setItem(LAST_KEY, next);
+    return next;
+  } catch {
+    return RANDOM_ACCENTS[0];
+  }
+}
+
 function apply(t: Theme) {
   const r = document.documentElement;
   const dark = t.mode === "dark" || (t.mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   r.dataset.theme = dark ? "dark" : "light";
-  r.style.setProperty("--accent", t.accent);
-  r.style.setProperty("--accent-ink", inkFor(t.accent));
+  const accent = t.accent ?? visitColor();
+  r.style.setProperty("--accent", accent);
+  r.style.setProperty("--accent-ink", inkFor(accent));
+  if (t.accent) r.style.setProperty("--accent-picked", t.accent);
+  else r.style.removeProperty("--accent-picked");
 }
 
 export function ThemePicker({ compact = false }: { compact?: boolean }) {
@@ -107,7 +129,8 @@ export function ThemePicker({ compact = false }: { compact?: boolean }) {
     saveTimer.current = setTimeout(() => api("/auth/theme", { method: "PUT", json: next }).catch(() => {}), 400);
   }
 
-  const isPreset = PRESETS.some((p) => p.hex.toLowerCase() === theme.accent.toLowerCase());
+  const picked = theme.accent?.toLowerCase();
+  const isCustom = !!picked && !PRESETS.some((p) => p.hex.toLowerCase() === picked);
 
   return (
     <div className="theme-wrap" ref={wrap}>
@@ -123,14 +146,15 @@ export function ThemePicker({ compact = false }: { compact?: boolean }) {
             <div className="swatches">
               {PRESETS.map((p) => (
                 <button key={p.hex} type="button" title={p.name} aria-label={p.name}
-                  className={`swatch${p.hex.toLowerCase() === theme.accent.toLowerCase() ? " on" : ""}`}
+                  className={`swatch${p.hex.toLowerCase() === picked ? " on" : ""}`}
                   style={{ background: p.hex }} onClick={() => update({ accent: p.hex })} />
               ))}
-              <label className={`swatch custom${isPreset ? "" : " on"}`} title="Pick any color">
-                <input type="color" value={theme.accent} aria-label="Custom color"
+              <label className={`swatch custom${isCustom ? " on" : ""}`} title="Pick any color">
+                <input type="color" value={theme.accent ?? "#6366f1"} aria-label="Custom color"
                   onChange={(e) => update({ accent: e.target.value })} />
               </label>
             </div>
+            {!picked && <div className="small muted" style={{ marginTop: 10 }}>You get a new color each visit until you pick one.</div>}
           </div>
           <div>
             <div className="title">Appearance</div>
@@ -144,7 +168,7 @@ export function ThemePicker({ compact = false }: { compact?: boolean }) {
           </div>
           <div className="row between small muted">
             <span>Saved to your account</span>
-            <button type="button" className="link small" onClick={() => update(DEFAULT_THEME)}>Reset</button>
+            <button type="button" className="link small" onClick={() => { visitColor(true); update(DEFAULT_THEME); }}>Reset</button>
           </div>
         </div>
       )}
