@@ -151,11 +151,15 @@ def test_saved_ahead_needs_a_prediction_from_before_race_day(c, engine):
     assert d["saved_ahead"]["races"] == 0 and d["estimated_dates"] == 1
 
 
-def test_future_races_wait_and_inactive_athletes_count(c, engine):
+def test_future_races_wait_and_inactive_athletes_count(c, engine, monkeypatch):
     a = add_athlete(c)["id"]
     race(c, a, "2026-04-01", "400m", 54.0)
     race(c, a, "2026-05-01", "400m", 53.0)
-    race(c, a, (TODAY + timedelta(days=3)).isoformat(), "400m", 52.0)
+    later = TODAY + timedelta(days=3)
+    monkeypatch.setattr("coach_api.coach_inputs.today_local", lambda: later)  # logged on its own day
+    race(c, a, later.isoformat(), "400m", 52.0)
+    assert get(c)["overall"]["races"] == 2
+    monkeypatch.setattr("coach_api.coach_inputs.today_local", lambda: TODAY)
     with Session(engine) as db:
         db.execute(update(Athlete).values(active=False))
         db.commit()
