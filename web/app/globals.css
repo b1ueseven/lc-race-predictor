@@ -639,3 +639,15 @@ th[aria-sort] button.sort { color: var(--text); }
   .see-all { margin-top: 3px; }
   .events .collapse-head { padding: 9px 0; margin: -9px 0; }
 }
+
+/* Team banner: zoom and drag to choose what shows (Edit Team Page). */
+.hero-banner img { will-change: transform; user-select: none; -webkit-user-drag: none; }
+.hero-banner.adjusting { cursor: grab; touch-action: none; outline: 2px dashed color-mix(in oklab, var(--accent) 70%, white); outline-offset: -6px; }
+.hero-banner.adjusting:active { cursor: grabbing; }
+.hero-hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; pointer-events: none;
+  padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #fff; background: rgb(0 0 0 / .5);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.banner-zoom { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.banner-zoom label { font-size: 14px; }
+.banner-zoom input[type="range"] { flex: 1; min-width: 120px; }
+.zoom-step { width: 32px; height: 32px; padding: 0; font-size: 18px; line-height: 1; border: 1px solid var(--line-strong); }

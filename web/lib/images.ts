@@ -3,7 +3,7 @@
 export type ImageKind = "banner" | "logo";
 
 const SIZES: Record<ImageKind, { w: number; h: number; square: boolean }> = {
-  banner: { w: 2000, h: 800, square: false },  // fits inside 2000 x 800, keeps its shape
+  banner: { w: 2400, h: 1600, square: false },  // fits inside 2400 x 1600, keeps its shape (room to zoom in)
   logo: { w: 400, h: 400, square: true },       // centre square crop
 };
 

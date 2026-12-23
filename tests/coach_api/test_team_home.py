@@ -147,6 +147,18 @@ def test_banner_and_logo_upload(home_coach, client):
     p = c.patch("/team/profile", json={"tagline": "Tigers Track & Field", "location": "Spokane, WA", "banner_position": 30})
     assert p.json()["tagline"] == "Tigers Track & Field" and p.json()["banner_position"] == 30
 
+    # Zoom and drag: focal point and zoom are kept, and a partial update leaves the rest alone.
+    v = c.patch("/team/profile", json={"banner_x": 22.5, "banner_zoom": 1.8}).json()
+    assert (v["banner_x"], v["banner_position"], v["banner_zoom"]) == (22.5, 30, 1.8)
+    assert v["tagline"] == "Tigers Track & Field"
+    h = c.get("/team/home").json()["team"]
+    assert (h["banner_x"], h["banner_position"], h["banner_zoom"]) == (22.5, 30, 1.8)
+    assert c.patch("/team/profile", json={"banner_zoom": 5}).status_code == 422
+    assert c.patch("/team/profile", json={"banner_x": -1}).status_code == 422
+    # A new photo starts centred and unzoomed.
+    r = c.put("/team/images/banner", content=img).json()
+    assert (r["banner_x"], r["banner_position"], r["banner_zoom"]) == (50, 50, 1)
+
     assert c.delete("/team/images/logo").json()["has_logo"] is False
     assert c.get("/auth/me").json()["team_logo"] is None
 

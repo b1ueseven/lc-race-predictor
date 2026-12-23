@@ -314,5 +314,10 @@ Lists show five names, with See All for the rest.
 Banner photo and logo: the browser resizes them (`web/lib/images.ts`), the
 API checks the bytes are PNG, JPEG or WebP (max 2.5 MB) and stores them in
 the `team_profiles` table (Vercel has no lasting disk), served only to the
-team's own coaches at `/team/images/{banner|logo}?v=<version>`. Any coach
+team's own coaches at `/team/images/{banner|logo}?v=<version>`.
+In Edit Team Page a coach zooms the banner (100-300%) and drags the photo
+to choose what shows; the focal point and zoom are saved in
+`team_banner_view` and applied with CSS, so the same spot stays in view
+on wide screens and phones, and it can be changed later without
+uploading again. Any coach
 on the team can edit the page; renaming the team stays head coach only.

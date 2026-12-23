@@ -76,6 +76,21 @@ class TeamProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class TeamBannerView(Base):
+    """How the banner photo sits in its frame: a focal point and a zoom.
+
+    x and y (0-100) are the point of the photo that stays in view at every
+    screen width; zoom 1 fills the banner, up to 3 is closer in. y mirrors
+    team_profiles.banner_position. Its own table so the start-up table
+    creation adds it without changing team_profiles.
+    """
+    __tablename__ = "team_banner_view"
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True)
+    x: Mapped[float] = mapped_column(Float, default=50.0)
+    y: Mapped[float] = mapped_column(Float, default=50.0)
+    zoom: Mapped[float] = mapped_column(Float, default=1.0)
+
+
 class TeamStandard(Base):
     """A qualifying or goal mark the team tracks on its home page, e.g. "District Qualifier" 800m 2:02.00 boys."""
     __tablename__ = "team_standards"
