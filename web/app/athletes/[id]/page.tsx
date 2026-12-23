@@ -2,6 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { GroupFields, groupLabel } from "@/components/EventGroups";
 import Shell from "@/components/Shell";
 import { OpportunityPanel, PredictionsPanel } from "@/components/Insights";
 import { RaceForm, WorkoutForm } from "@/components/LogForms";
@@ -124,7 +125,7 @@ function AthletePage() {
         <div>
           <h1>{a.name}{!a.active && <span className="badge grey" style={{ marginLeft: 8 }}>Inactive</span>}</h1>
           <div className="muted small">
-            {sexLabel(a.sex)}{a.grad_year ? ` · Class of ${a.grad_year}` : ""}{a.event_group ? ` · ${a.event_group}` : ""}{a.code ? ` · ID ${a.code}` : ""}
+            {sexLabel(a.sex)}{a.grad_year ? ` · Class of ${a.grad_year}` : ""}{groupLabel(a) ? ` · ${groupLabel(a)}` : ""}{a.code ? ` · ID ${a.code}` : ""}
           </div>
         </div>
         <div className="row athlete-actions">
@@ -259,14 +260,15 @@ function AthletePage() {
 
 function EditAthlete({ athlete, onDone }: { athlete: Athlete; onDone: (deleted: boolean) => void }) {
   const [f, setF] = useState({ first_name: athlete.first_name, last_name: athlete.last_name, sex: athlete.sex,
-    grad_year: athlete.grad_year?.toString() ?? "", event_group: athlete.event_group ?? "", code: athlete.code ?? "", active: athlete.active });
+    grad_year: athlete.grad_year?.toString() ?? "", event_group: (athlete.event_group_picked && athlete.event_group) || "",
+    event_group_2: athlete.event_group_2 ?? "", code: athlete.code ?? "", active: athlete.active });
   const [error, setError] = useState("");
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     try {
       await api(`/athletes/${athlete.id}`, { method: "PATCH", json: { ...f, grad_year: f.grad_year ? Number(f.grad_year) : null,
-        event_group: f.event_group || null, code: f.code || null } });
+        event_group: f.event_group || null, event_group_2: f.event_group_2 || null, code: f.code || null } });
       onDone(false);
     } catch (err) { setError((err as Error).message); }
   }
@@ -291,7 +293,8 @@ function EditAthlete({ athlete, onDone }: { athlete: Athlete; onDone: (deleted: 
         <label>Last Name<input value={f.last_name} onChange={(e) => setF({ ...f, last_name: e.target.value })} /></label>
         <label>Boys / Girls<select value={f.sex} onChange={(e) => setF({ ...f, sex: e.target.value as "M" | "F" })}><option value="M">Boys</option><option value="F">Girls</option></select></label>
         <label>Grad Year<input value={f.grad_year} onChange={(e) => setF({ ...f, grad_year: e.target.value })} /></label>
-        <label>Event Group<input value={f.event_group} onChange={(e) => setF({ ...f, event_group: e.target.value })} /></label>
+        <GroupFields group={f.event_group} second={f.event_group_2} auto={athlete.event_group_auto}
+          onChange={(event_group, event_group_2) => setF({ ...f, event_group, event_group_2 })} />
         <label>Athlete ID<input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></label>
         <label className="check"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />Active</label>
         <button>Save</button>

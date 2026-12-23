@@ -29,16 +29,21 @@ Definitions (shown to coaches on the page, keep them in step):
 * **Standards**: the team's own qualifying or goal marks. Met means a
   season best at or under the mark; otherwise athletes are ranked by how
   far their most likely time (or season best, without one) is from it.
+* **Event groups** (groups.py): the counts above for each group, and the area
+  most of its athletes are furthest behind in (the athlete page's
+  "Furthest Behind Other Events"). It compares today's marks; it
+  doesn't forecast improvement.
 """
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from . import groups
 from .events import event_name
 from .models import Athlete, Mark, Meet, MeetEntry, MeetRelay, Season, TeamStandard
 from .prs import NEW_PR_DAYS, fat, pr_races
@@ -51,6 +56,7 @@ STALL_RACES = 3       # races without a new season best before an improving athl
 PR_WINDOW_PCT = 1.5   # predicted within this % of the PR
 STANDARD_WINDOW_PCT = 4.0
 RECENT_PR_DAYS = NEW_PR_DAYS
+SHARED_GAP_MIN = 3    # athletes furthest behind in the same area before it is shown for their group
 
 
 def _key(m: Mark) -> str:
@@ -75,7 +81,7 @@ def _pick_season(db: Session, team_id: int, today: date, marks: list[Mark]) -> t
 
 
 def _athlete(a: Athlete) -> dict:
-    return {"athlete_id": a.id, "name": a.name, "sex": a.sex, "event_group": a.event_group}
+    return {"athlete_id": a.id, "name": a.name, "sex": a.sex}
 
 
 def _pct(new: float, base: float) -> float:
@@ -192,6 +198,29 @@ def recent_prs(athletes: dict[int, Athlete], marks: list[Mark]) -> list[dict]:
     return out
 
 
+def group_summary(found: dict[int, groups.Group], snaps: dict[int, dict], improving: list, flat: list,
+                  prs: list) -> list[dict]:
+    """Each event group as a whole. An athlete with two groups counts in both."""
+    out = []
+    for name in groups.GROUPS:
+        ids = {aid for aid, g in found.items() if name in g.all}
+        if not ids:
+            continue
+        limiters = [snap["limiter"] for aid, snap in snaps.items() if aid in ids and snap.get("limiter")]
+        behind = Counter(x for x in limiters if x != "Balanced")
+        top = max(behind.values(), default=0)
+        shared = sorted(k for k, n in behind.items() if n == top) if top >= SHARED_GAP_MIN else []
+        out.append({
+            "name": name, "athletes": len(ids),
+            "improving": sum(r["athlete_id"] in ids for r in improving),
+            "flat": sum(r["athlete_id"] in ids for r in flat),
+            "recent_prs": sum(r["athlete_id"] in ids for r in prs),
+            "compared": len(limiters),  # athletes with enough events to compare
+            "gap": {"labels": shared, "athletes": top} if shared else None,
+        })
+    return out
+
+
 def standards_view(db: Session, team_id: int, athletes: dict[int, Athlete], marks: list[Mark],
                    season: Season, snaps: dict[int, dict]) -> list[dict]:
     rows = db.scalars(select(TeamStandard).where(TeamStandard.team_id == team_id)
@@ -249,6 +278,10 @@ def home(db: Session, team_id: int, today: date) -> dict:
     improving, flat = season_trends(athletes, marks, season)
     prs = recent_prs(athletes, marks)
     season_marks = [m for m in marks if m.season_id == season.id]
+    closest = closest_to_pr(athletes, marks, snaps)
+    found = groups.for_athletes(db, list(athletes.values()), marks)
+    for row in (*improving, *flat, *closest, *prs):
+        row["groups"] = found[row["athlete_id"]].all
     return {
         "season": {"id": season.id, "label": label(season)},
         "season_note": note,
@@ -263,8 +296,10 @@ def home(db: Session, team_id: int, today: date) -> dict:
         },
         "improving": improving,
         "flat": flat,
-        "closest_pr": closest_to_pr(athletes, marks, snaps),
+        "closest_pr": closest,
         "recent_prs": prs,
+        "groups": group_summary(found, snaps, improving, flat, prs),
+        "ungrouped": sum(1 for g in found.values() if not set(g.all) & set(groups.GROUPS)),
         "standards": standards_view(db, team_id, athletes, marks, season, snaps),
         "definitions": {"improving_pct": IMPROVING_PCT, "flat_races": FLAT_RACES, "pr_window_pct": PR_WINDOW_PCT,
                         "standard_window_pct": STANDARD_WINDOW_PCT, "recent_pr_days": RECENT_PR_DAYS},

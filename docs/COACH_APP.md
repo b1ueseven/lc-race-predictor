@@ -82,6 +82,17 @@ On phones the filters, sort and season sit behind **Filter**.
 The predictions are worked out when the page loads (`services.live_summaries`), so the roster and the home page
 always match the athlete page. The saved snapshots are history only.
 
+### Event groups
+
+Four groups: Sprints, Mid Distance, Distance and Hurdles (`server/coach_api/groups.py`). An athlete's group fills in from
+the races they ran most in their last year of racing, and follows them as they race. The 1500, 1600 and mile go with
+the 800 or the 3200, whichever the athlete races more. Cross country decides only for athletes with no track races
+that year. A coach can pick a group instead, and add a second one, under Edit Athlete; Automatic goes back to the races.
+
+The pick is `athletes.event_group` and the second group is `athlete_second_groups`. The column used to be free text, and
+spreadsheets still fill it, so "400" or "sprint" reads as Sprints, and "Throws" stays as typed.
+Groups are for sorting and summaries only; they never change a prediction.
+
 ## Checks on what gets logged
 
 * A time faster than anyone has run the event, or more than six times the record, is refused wherever races are
@@ -385,6 +396,9 @@ latest season with races, when the current one has none yet):
   of team racing. One rule decides PRs everywhere (`prs.py`): faster than every
   race in the event on an earlier day, with hand times adjusted to FAT.
   Wind-aided times still count; a time with a tailwind over +2.0 shows in red.
+* **Event Groups**: athletes, Improving, Flat and New PRs for each group, and the area most of its athletes are furthest
+  behind in (at least three of them, from "Furthest Behind Other Events" on the athlete page). Picking a group narrows the
+  four lists to it. An athlete with two groups counts in both.
 * **Qualifying Marks**: the team's own standards (`team_standards`); met =
   season best at or under the mark, close = Most Likely (or SB) within 4%.
 * **Next Meet**: the soonest meet from today on, with its entry and relay counts.

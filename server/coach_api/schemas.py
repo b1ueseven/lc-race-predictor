@@ -108,7 +108,8 @@ class AthleteIn(BaseModel):
     last_name: str = Field(default="", max_length=100)
     sex: str
     grad_year: int | None = Field(default=None, ge=2000, le=2100)
-    event_group: str | None = Field(default=None, max_length=50)
+    event_group: str | None = Field(default=None, max_length=50)  # None: from their races
+    event_group_2: Literal["Sprints", "Mid Distance", "Distance", "Hurdles"] | None = None
     code: str | None = Field(default=None, max_length=50)
     active: bool = True
     notes: str | None = None
@@ -121,7 +122,8 @@ class AthletePatch(BaseModel):
     last_name: str | None = Field(default=None, max_length=100)
     sex: str | None = None
     grad_year: int | None = Field(default=None, ge=2000, le=2100)
-    event_group: str | None = Field(default=None, max_length=50)
+    event_group: str | None = Field(default=None, max_length=50)  # None: from their races
+    event_group_2: Literal["Sprints", "Mid Distance", "Distance", "Hurdles"] | None = None
     code: str | None = Field(default=None, max_length=50)
     active: bool | None = None
     notes: str | None = None
@@ -148,7 +150,10 @@ class AthleteOut(BaseModel):
     name: str
     sex: str
     grad_year: int | None
-    event_group: str | None
+    event_group: str | None  # as shown: the coach's pick, else from their races (groups.py)
+    event_group_2: str | None = None
+    event_group_picked: bool = False
+    event_group_auto: str | None = None  # what their races say
     active: bool
     notes: str | None
 
