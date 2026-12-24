@@ -130,7 +130,7 @@ function EntryPicker({ plan, meta, onAdded }: { plan: MeetPlan; meta: Meta; onAd
 
   return (
     <>
-      <div className="row">
+      <div className="row control-row">
         <select value={event} onChange={(e) => setEvent(e.target.value)} aria-label="Event" style={{ width: "auto" }}>
           {events.map((ev) => <option key={ev.code} value={ev.code}>{ev.name}</option>)}
         </select>
@@ -563,7 +563,7 @@ function Relays({ plan, reload, open, setOpen }: {
     <div className="stack">
       <form className="panel" onSubmit={add}>
         <h2>Add a Relay</h2>
-        <div className="row">
+        <div className="row control-row">
           <select value={relay} onChange={(e) => setRelay(e.target.value)} style={{ width: "auto" }} aria-label="Relay">
             {RELAYS.map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
