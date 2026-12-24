@@ -88,7 +88,7 @@ export default function LoginPage() {
         )}
       </p>
       </div>
-      <div className="auth-demo small"><span className="muted">Just looking?</span> <DemoButton className="link">Try the Demo Team</DemoButton></div>
+      <div className="auth-demo small">Just looking? <DemoButton className="link">Try the Demo Team</DemoButton></div>
     </div>
   );
 }

@@ -126,7 +126,8 @@ function PredRow({ p, sb }: { p: Prediction; sb?: number }) {
   );
 }
 
-export function OpportunityPanel({ profile }: { profile: Profile }) {
+/** name: whose times these are, where the page around it doesn't already say (the front page's example). */
+export function OpportunityPanel({ profile, name }: { profile: Profile; name?: string }) {
   if (!profile || !profile.limiter) {
     return (
       <div className="panel opportunity">
@@ -138,8 +139,13 @@ export function OpportunityPanel({ profile }: { profile: Profile }) {
   const max = Math.max(1.5, ...profile.events.map((r) => Math.abs(r.spreads)));
   return (
     <div className="panel opportunity">
-      <h2 style={{ marginBottom: 6 }}>Furthest Behind<span className="hide-mobile"> Other Events</span></h2>
-      <div className="label">{profile.limiter}</div>
+      {name ? <>
+        <h3 className="part">{name}</h3>
+        <h3>Furthest Behind: {profile.limiter}</h3>
+      </> : <>
+        <h2 style={{ marginBottom: 6 }}>Furthest Behind<span className="hide-mobile"> Other Events</span></h2>
+        <div className="label">{profile.limiter}</div>
+      </>}
       {profile.biggest_gap ? (
         <p className="small" style={{ marginTop: 0 }}>
           The <b>{eventName(`${profile.biggest_gap}m`)}</b> is the furthest behind what the athlete&apos;s{" "}
