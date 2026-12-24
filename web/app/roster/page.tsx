@@ -33,6 +33,9 @@ function keyPredictions(s: Summary) {
 /** Which times the table shows, one column per event. */
 type View = "predicted" | "best";
 /** "predicted:800m" and "best:800m" sort by one event's column while every event is showing. */
+/** How the list is split up. */
+type Split = "group" | "sex" | "none";
+const SPLIT_KEY = "gressen-roster-sections";
 type SortKey = "name" | "sex" | "grad" | "group" | "behind" | View | `${View}:${string}`;
 type Sort = { key: SortKey; desc: boolean };
 
@@ -73,6 +76,19 @@ function sortRows(rows: Row[], { key, desc }: Sort, event: string) {
   });
 }
 
+const SPLITS = [["group", "Event Group"], ["sex", "Boys and Girls"], ["none", "None"]] as const;
+const VIEWS = [["predicted", "Predicted"], ["best", "Season Bests"]] as const;
+
+function Tabs<T extends string>({ options, value, onPick }: { options: readonly (readonly [T, string])[]; value: T; onPick: (v: T) => void }) {
+  return (
+    <div className="tabs">
+      {options.map(([v, label]) => (
+        <button type="button" key={v} className={value === v ? "active" : undefined} aria-pressed={value === v} onClick={() => onPick(v)}>{label}</button>
+      ))}
+    </div>
+  );
+}
+
 function Roster() {
   const router = useRouter();
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -85,6 +101,8 @@ function Roster() {
   const [sort, setSort] = useState<Sort>({ key: "name", desc: false });
   const [filtering, setFiltering] = useState(false); // phones only: the filters are always out on a computer
   const [view, setView] = useState<View>("predicted");
+  const [split, setSplit] = useState<Split>("group");
+  const [closed, setClosed] = useState<Set<string>>(new Set()); // sections folded away
   const [seasonOpen, setSeasonOpen] = useState(false); // computers only: phones have it behind Filter
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
@@ -93,6 +111,15 @@ function Roster() {
   useEffect(() => { api<TeamSeasons>("/seasons").then(setSeasons).catch((e) => setError(e.message)); }, []);
   // The home page's group summary opens the roster on one group.
   useEffect(() => { setGroup(new URLSearchParams(window.location.search).get("group") ?? ""); }, []);
+  // How this coach last split the list, on this browser.
+  useEffect(() => {
+    try { const s = localStorage.getItem(SPLIT_KEY); if (s === "sex" || s === "none") setSplit(s); } catch {}
+  }, []);
+  function pickSplit(s: Split) {
+    setSplit(s);
+    setClosed(new Set());
+    if (!event) try { localStorage.setItem(SPLIT_KEY, s); } catch {}
+  }
   const seasonId = seasons?.current_season_id;
   useEffect(() => {
     if (!seasonId) return;
@@ -119,8 +146,14 @@ function Roster() {
       (!sex || r.sex === sex) &&
       (!group || r.event_group === group || r.event_group_2 === group),
   ), sort, event);
-  // One column per event, so a time always sits under its event and reads straight down.
-  const columns = Array.from(new Set(shown.flatMap((r) => Object.keys(timesIn(r, view))))).sort(byDistance);
+  // Someone with two groups is in both sections, the same as in Home's counts.
+  const sections: { name: string; rows: Row[] }[] = (split === "none" ? [{ name: "", rows: shown }]
+    : split === "sex" ? ["M", "F"].map((s) => ({ name: sexLabel(s), rows: shown.filter((r) => r.sex === s) }))
+    : [...(group ? [group] : groups).map((g) => ({ name: g, rows: shown.filter((r) => r.event_group === g || r.event_group_2 === g) })),
+      { name: "No Event Group", rows: shown.filter((r) => !r.event_group && !r.event_group_2) }]
+  ).filter((s) => s.rows.length > 0);
+  const isOpen = (name: string) => !!q || !closed.has(name); // a search looks in every section
+  const fold = (name: string) => setClosed((prev) => { const next = new Set(prev); if (!next.delete(name)) next.add(name); return next; });
 
   function pickView(v: View) {
     setView(v);
@@ -134,6 +167,9 @@ function Roster() {
   // Picking an event ranks the roster by it; going back to all events returns to names.
   function pickEvent(e: string) {
     setEvent(e);
+    // Event groups would cut one ranking into pieces, so boys and girls are ranked instead until all events are back.
+    if (e && !event && split === "group") setSplit("sex");
+    if (!e) try { const s = localStorage.getItem(SPLIT_KEY); setSplit(s === "sex" || s === "none" ? s : "group"); } catch { setSplit("group"); }
     if (e) setSort({ key: (rows ?? []).some((r) => predictedIn(r, e) !== null) ? "predicted" : "best", desc: false });
     else if (sort.key.startsWith("predicted") || sort.key.startsWith("best")) setSort({ key: "name", desc: false });
   }
@@ -171,6 +207,78 @@ function Roster() {
       </HowItWorks>
     </>
   );
+  /** Phones: a card per athlete. */
+  const cards = (list: Row[]) => (
+    <ul className="cards show-mobile">
+      {list.map((r) => (
+        <li key={r.id}>
+          <Link href={`/athletes/${r.id}`} className="card">
+            <div className="row between" style={{ flexWrap: "nowrap" }}>
+              <b>{r.name}</b>
+              <span className="muted small nowrap">{[sexLabel(r.sex), r.grad_year, !r.active && "Inactive"].filter(Boolean).join(" · ")}</span>
+            </div>
+            <div className={`card-line${event || !keyPredictions(r.summary).length ? " few" : ""}`}>
+              {event ? (
+                <>
+                  <span>Predicted <b>{fmtTime(predictedIn(r, event)) || "–"}</b></span>
+                  <span>SB <b>{fmtTime(r.season_bests[event]) || "–"}</b></span>
+                </>
+              ) : keyPredictions(r.summary).map((p) => <span key={p.event}>{eventName(p.event)} <b>{fmtTime(p.value)}</b></span>)}
+              {!event && !keyPredictions(r.summary).length && (topBests(r.season_bests).length
+                ? topBests(r.season_bests).map((b) => <span key={b.key}>SB {b.label} <b>{fmtTime(b.value)}</b></span>)
+                : <span className="muted">No marks yet</span>)}
+            </div>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+  /** Computers: a column per event this section has times in, so a time sits under its event and reads straight down. */
+  const table = (list: Row[]) => {
+    const columns = Array.from(new Set(list.flatMap((r) => Object.keys(timesIn(r, view))))).sort(byDistance);
+    return (
+    <div className="table-scroll hide-mobile"><table className="roster-table">
+      <colgroup>
+        <col className="col-name" />{split !== "sex" && <col className="col-team" />}<col className="col-grad" />{split !== "group" && <col className="col-group" />}
+        {(event || view === "predicted") && <col className="col-behind" />}
+        {event ? <><col className="col-pick" /><col className="col-pick" /></> : columns.map((e) => <col key={e} className="col-time" />)}
+        <col />
+      </colgroup>
+      <thead>
+        <tr>
+          {th("name", "Name")}{split !== "sex" && th("sex", "Team")}{th("grad", "Grad", "col-grad")}{split !== "group" && th("group", "Group", "col-group")}
+          {(event || view === "predicted") && th("behind", "Furthest Behind", "col-behind")}
+          {event ? <>{th("predicted", `${eventName(event)} Predicted`, "num")}{th("best", "Season Best", "num")}</>
+            : columns.map((e) => <Fragment key={e}>{th(`${view}:${e}`, eventName(e), "num")}</Fragment>)}
+          <th aria-hidden />
+        </tr>
+      </thead>
+      <tbody>
+        {list.map((r) => (
+          <tr key={r.id} className="clickable" onClick={() => router.push(`/athletes/${r.id}`)}>
+            <td><Link href={`/athletes/${r.id}`}>{r.name}</Link>{!r.active && <span className="badge grey" style={{ marginLeft: 6 }}>Inactive</span>}</td>
+            {split !== "sex" && <td>{sexLabel(r.sex)}</td>}
+            <td className="col-grad">{r.grad_year ?? ""}</td>
+            {split !== "group" && <td className="col-group">{groupLabel(r)}</td>}
+            {(event || view === "predicted") && <td className={`col-behind${flagged(r) ? " on" : ""}`}>{r.summary?.limiter ?? ""}</td>}
+            {event ? (
+              <>
+                <td className="num time">{fmtTime(predictedIn(r, event)) || "—"}</td>
+                <td className="num time">{fmtTime(r.season_bests[event]) || "—"}</td>
+              </>
+            ) : (
+              !Object.keys(timesIn(r, view)).length
+                ? <td className="muted small" colSpan={Math.max(1, columns.length)}>{view === "best" ? "No races this season" : r.summary ? "No races in the past year" : "No marks yet"}</td>
+                : columns.map((e) => <td key={e} className="num time">{fmtTime(timesIn(r, view)[e])}</td>)
+            )}
+            <td aria-hidden />
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+    );
+  };
+
   const filtersOn = [sex, group, event, showInactive].filter(Boolean).length;
 
   return (
@@ -230,74 +338,35 @@ function Roster() {
             <option value="group">Sort: Event Group</option>
             <option value="behind">Sort: Furthest Behind</option>
           </select>
+          <select className="show-mobile" value={split} onChange={(e) => pickSplit(e.target.value as Split)} aria-label="Sections">
+            <option value="group">By Event Group</option>
+            <option value="sex">By Boys and Girls</option>
+            <option value="none">No Sections</option>
+          </select>
           <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Show Inactive</label>
           <div className="show-mobile filter-season">{seasonBox}</div>
-          {!event && (
-            <div className="tabs hide-mobile">
-              {([["predicted", "Predicted"], ["best", "Season Bests"]] as const).map(([v, label]) => (
-                <button type="button" key={v} className={view === v ? "active" : undefined} aria-pressed={view === v} onClick={() => pickView(v)}>{label}</button>
-              ))}
-            </div>
-          )}
+        </div>
+        <div className="row between roster-views hide-mobile">
+          <div className="row"><span className="muted small">Sections</span><Tabs options={SPLITS} value={split} onPick={pickSplit} /></div>
+          {!event && <div className="row"><span className="muted small">Times</span><Tabs options={VIEWS} value={view} onPick={pickView} /></div>}
         </div>
         {rows && rows.length === 0 ? (
           <p className="muted">No athletes yet. Add one, or import your roster.</p>
         ) : (
           <>
-          <ul className="cards show-mobile">
-            {shown.map((r) => (
-              <li key={r.id}>
-                <Link href={`/athletes/${r.id}`} className="card">
-                  <div className="row between" style={{ flexWrap: "nowrap" }}>
-                    <b>{r.name}</b>
-                    <span className="muted small nowrap">{[sexLabel(r.sex), r.grad_year, !r.active && "Inactive"].filter(Boolean).join(" · ")}</span>
-                  </div>
-                  <div className={`card-line${event || !keyPredictions(r.summary).length ? " few" : ""}`}>
-                    {event ? (
-                      <>
-                        <span>Predicted <b>{fmtTime(predictedIn(r, event)) || "–"}</b></span>
-                        <span>SB <b>{fmtTime(r.season_bests[event]) || "–"}</b></span>
-                      </>
-                    ) : keyPredictions(r.summary).map((p) => <span key={p.event}>{eventName(p.event)} <b>{fmtTime(p.value)}</b></span>)}
-                    {!event && !keyPredictions(r.summary).length && (topBests(r.season_bests).length
-                      ? topBests(r.season_bests).map((b) => <span key={b.key}>SB {b.label} <b>{fmtTime(b.value)}</b></span>)
-                      : <span className="muted">No marks yet</span>)}
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <div className="table-scroll hide-mobile"><table className="roster-table">
-            <thead>
-              <tr>
-                {th("name", "Name")}{th("sex", "Team")}{th("grad", "Grad", "col-grad")}{th("group", "Group", "col-group")}
-                {(event || view === "predicted") && th("behind", "Furthest Behind", "col-behind")}
-                {event ? <>{th("predicted", `${eventName(event)} Predicted`, "num")}{th("best", "Season Best", "num")}</>
-                  : columns.map((e) => <Fragment key={e}>{th(`${view}:${e}`, eventName(e), "num")}</Fragment>)}
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((r) => (
-                <tr key={r.id} className="clickable" onClick={() => router.push(`/athletes/${r.id}`)}>
-                  <td><Link href={`/athletes/${r.id}`}>{r.name}</Link>{!r.active && <span className="badge grey" style={{ marginLeft: 6 }}>Inactive</span>}</td>
-                  <td>{sexLabel(r.sex)}</td>
-                  <td className="col-grad">{r.grad_year ?? ""}</td>
-                  <td className="col-group">{groupLabel(r)}</td>
-                  {(event || view === "predicted") && <td className={`col-behind${flagged(r) ? " on" : ""}`}>{r.summary?.limiter ?? ""}</td>}
-                  {event ? (
-                    <>
-                      <td className="num time">{fmtTime(predictedIn(r, event)) || "—"}</td>
-                      <td className="num time">{fmtTime(r.season_bests[event]) || "—"}</td>
-                    </>
-                  ) : (
-                    !Object.keys(timesIn(r, view)).length
-                      ? <td className="muted small" colSpan={columns.length}>{view === "best" ? "No races this season" : r.summary ? "No races in the past year" : "No marks yet"}</td>
-                      : columns.map((e) => <td key={e} className="num time">{fmtTime(timesIn(r, view)[e])}</td>)
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table></div>
+          {sections.map((s) => (
+            <section key={s.name} className={`roster-section by-${split}`}>
+              {s.name && (
+                <h2>
+                  <button type="button" className="section-head" aria-expanded={isOpen(s.name)} onClick={() => fold(s.name)}>
+                    <span className="section-name">{s.name}<span className="section-count">{s.rows.length}</span></span>
+                    <span className="chevron" aria-hidden>▾</span>
+                  </button>
+                </h2>
+              )}
+              {isOpen(s.name) && <>{cards(s.rows)}{table(s.rows)}</>}
+            </section>
+          ))}
           {rows && shown.length === 0 && <p className="muted">No athletes match.</p>}
           </>
         )}

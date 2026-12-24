@@ -115,7 +115,11 @@ One line per athlete, with one column per event so times line up. **Predicted**
 and **Season Bests** switch which times show. Column headers sort (blanks always
 last), including each event's. Choosing an
 event keeps only athletes who have raced it and ranks them by the app's time.
-On phones the filters, sort and season sit behind **Filter**.
+The list is split into sections by event group (someone with two groups is in
+both), by boys and girls, or not at all; the choice is kept in that browser.
+Choosing an event switches event group sections to boys and girls, so one
+ranking isn't cut into pieces.
+On phones the filters, sort, sections and season sit behind **Filter**.
 
 The predictions are worked out when the page loads (`services.live_summaries`), so the roster and the home page
 always match the athlete page. The saved snapshots are history only.
