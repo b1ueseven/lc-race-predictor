@@ -43,7 +43,7 @@ function Home() {
               <h2 style={{ margin: 0 }}>{data.season.label}</h2>
               {data.season_note && <div className="muted small">{data.season_note}</div>}
             </div>
-            <Link href="/roster"><button className="secondary"><span className="hide-mobile">Open </span>Roster</button></Link>
+            <Link href="/roster" className="hide-mobile"><button className="secondary">Open Roster</button></Link>
           </div>
         )}
         onChange={(team) => setData({ ...data, team })}>

@@ -525,6 +525,8 @@ refreshes the made-up athletes pictured on the front page.
   angle of the E's in the lettering (`--slant`, 17.7 degrees). Keep the angle to those two places.
 * **Words**: the app's time is always "Predicted". "Expected" is only for Furthest Behind, where it means what the
   athlete's other events suggest. Differences read "1.26 faster" or "slower" (`timeDiff`), never plus or minus.
+* **Heading sizes** (`--h-area`, `--h-part`, `--h-label` in `globals.css`): three under the page title, the same on every
+  page. An area is a plain `h2`, a part of an area gets `className="part"`, and a label over a table or chart is an `h3`.
 * **Fonts** (`web/app/layout.tsx`): Mona Sans for everything, wider for headings, names and big numbers, because the
   Gressen lettering is drawn from it. Don't use tabular-nums with it: that swaps in slashed zeros. Athlete reports keep Geist.
 * **Color**: each coach picks theirs in Theme and it is saved to their account. Until then every visit gets a random
