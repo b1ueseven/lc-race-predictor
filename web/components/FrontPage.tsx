@@ -54,6 +54,16 @@ function Trend({ rows, title, trend }: { rows: TrendRow[]; title: string; trend:
   );
 }
 
+/** One number, what it is beside it, and what it means underneath. */
+function Figure({ value, label, children }: { value: string; label: string; children: React.ReactNode }) {
+  return (
+    <div className="front-figure">
+      <h3><b>{value}</b> {label}</h3>
+      <p>{children}</p>
+    </div>
+  );
+}
+
 export default function FrontPage() {
   return (
     <div className="front">
@@ -62,7 +72,7 @@ export default function FrontPage() {
           <Wordmark className="front-brand" />
           <span className="front-top-actions">
             <ThemePicker compact />
-            <Link href="/login" className="front-login">Log In</Link>
+            <Link href="/login" className="front-login">Login</Link>
           </span>
         </header>
       </div>
@@ -108,7 +118,7 @@ export default function FrontPage() {
           </div>
         </section>
 
-        <section className="front-split flip">
+        <section className="front-split">
           <div className="front-words">
             <h2>Find Where an Athlete Can Improve</h2>
             <p>
@@ -117,8 +127,7 @@ export default function FrontPage() {
             </p>
           </div>
           <div>
-            <div className="front-caption muted small">{sample.gap.name}</div>
-            <OpportunityPanel profile={sample.gap.profile as unknown as Profile} />
+            <OpportunityPanel name={sample.gap.name} profile={sample.gap.profile as unknown as Profile} />
           </div>
         </section>
 
@@ -157,12 +166,12 @@ export default function FrontPage() {
           </p>
           <div className="front-data-grid">
             <div>
-              <div className="front-figure"><b>{n(DATA.checked)}</b><span>high school races predicted from earlier results only, then checked against what was run</span></div>
-              <div className="front-figure"><b>{DATA.avgMissPct}%</b><span>average miss, either way. That&apos;s about 1.2 seconds in a 55-second 400m</span></div>
-              <div className="front-figure"><b>{DATA.inRangePct}%</b><span>of those races landed inside the likely range, which is built to hold 80%</span></div>
+              <Figure value={n(DATA.checked)} label="Races Checked">High school races, each predicted from earlier results only, then compared with the time that was run.</Figure>
+              <Figure value={`${DATA.avgMissPct}%`} label="Average Miss">Faster or slower than predicted. That&apos;s about 1.2 seconds in a <span className="nowrap">55-second</span> 400m.</Figure>
+              <Figure value={`${DATA.inRangePct}%`} label="Inside the Likely Range">The range is set so about 80% of races should land inside it.</Figure>
             </div>
             <div>
-              <h3 className="part" style={{ marginTop: 0 }}>Average Miss Against Repeating the Season Best</h3>
+              <h3 className="part" style={{ marginTop: 0 }}>Average Miss: App vs. Season Best</h3>
               <table>
                 <thead><tr><th>Event</th><th className="num">Races</th><th className="num">App</th><th className="num">Season Best</th></tr></thead>
                 <tbody>
@@ -177,19 +186,23 @@ export default function FrontPage() {
                 </tbody>
               </table>
               <p className="muted small">
-                Races where the athlete had already run the event that season. First races of a season are harder: they miss by
+                The Season Best column is how far off you&apos;d be by expecting every athlete to repeat theirs. These are races where
+                the athlete had already run the event that season. First races of a season are harder: they miss by
                 3.2% on average. The 800m and 1600m were tuned on these same teams; tested on teams left out, they missed by 3.37
                 and 6.12 seconds.
               </p>
             </div>
           </div>
+          <h3 className="part">The Work Isn&apos;t Finished</h3>
           <p className="front-lede">
-            The work isn&apos;t finished. As teams log more results, they can be added without names when the models are updated and
+            As teams log more results, they can be added without names when the models are updated and
             tested again. A head coach can keep their team&apos;s results out.
           </p>
         </section>
 
-        <section className="front-facts">
+        <section>
+          <h2>Made to Fit Your Team</h2>
+          <div className="front-facts">
           <div>
             <h3 className="part">Works Next to Athletic.net</h3>
             <p>Paste in results you already have, or use a spreadsheet. Bring in your meet calendar with its link.</p>
@@ -201,6 +214,7 @@ export default function FrontPage() {
           <div>
             <h3 className="part">Rosters Stay Private</h3>
             <p>Only your team&apos;s coaches can log in to see your athletes. You choose if you share an athlete&apos;s report.</p>
+          </div>
           </div>
         </section>
 

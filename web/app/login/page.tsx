@@ -46,7 +46,7 @@ export default function LoginPage() {
         <Wordmark />
       </Link>
       <div className="center-card panel">
-      <h1>{mode === "login" ? "Coach Log In" : "Set Up Your Team"}</h1>
+      <h1>{mode === "login" ? "Coach Login" : "Set Up Your Team"}</h1>
       <p className="muted small">
         {mode === "login"
           ? "Predictions and improvement opportunities for your athletes."
@@ -73,7 +73,7 @@ export default function LoginPage() {
             autoComplete={mode === "login" ? "current-password" : "new-password"} />
         </label>
         {error && <div className="err">{error}</div>}
-        <button type="submit" disabled={busy} style={{ marginTop: 4 }}>{mode === "login" ? "Log In" : "Create Team"}</button>
+        <button type="submit" disabled={busy} style={{ marginTop: 4 }}>{mode === "login" ? "Login" : "Create Team"}</button>
       </form>
       {mode === "login" && (
         <p className="muted small" style={{ marginTop: 16, marginBottom: 0 }}>
@@ -84,11 +84,11 @@ export default function LoginPage() {
         {mode === "login" ? (
           <>New here? <button className="link" onClick={() => setMode("signup")}>Set Up a Team</button></>
         ) : (
-          <>Have an account? <button className="link" onClick={() => setMode("login")}>Log In</button></>
+          <>Have an account? <button className="link" onClick={() => setMode("login")}>Login</button></>
         )}
       </p>
       </div>
-      <div className="auth-demo small"><span className="muted">Just looking?</span> <DemoButton className="link">Try the Demo Team</DemoButton></div>
+      <div className="auth-demo small">Just looking? <DemoButton className="link">Try the Demo Team</DemoButton></div>
     </div>
   );
 }

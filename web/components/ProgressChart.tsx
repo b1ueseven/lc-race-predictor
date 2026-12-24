@@ -215,8 +215,23 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
   const breaks = ev.points.reduce((n, p, i) => n + (i > 0 && p.season_id !== ev.points[i - 1].season_id ? 1 : 0), 0)
     + (ev.now ? 1 : 0);
   const minSlot = narrow ? 26 : 30;
+  const minWhole = narrow ? 20 : 26;
   const fitSlot = (box - m.left - m.right - breaks * gap) / slots.length;
-  const slotW = Math.min(140, Math.max(minSlot, fitSlot));
+  // Too many races for the screen: size the slots so the view opens on whole seasons, as many of the latest as fit,
+  // instead of cutting one in half. A season too long for the screen by itself just scrolls.
+  let wholeSlot = 0;
+  if (fitSlot < minSlot) {
+    let count = ev.now ? 1 : 0, gaps = ev.now ? 1 : 0;
+    for (let i = ev.points.length - 1; i >= 0; i--) {
+      count++;
+      if (i > 0 && ev.points[i - 1].season_id === ev.points[i].season_id) continue;
+      const w = (box - m.left - m.right - gaps * gap) / count;
+      if (w < minWhole) break;
+      wholeSlot = w;
+      gaps++;
+    }
+  }
+  const slotW = Math.min(140, wholeSlot || Math.max(minSlot, fitSlot));
   const used = m.left + m.right + slots.length * slotW + breaks * gap;
   const width = Math.max(box, Math.round(used));
   const H = height - m.top - m.bottom;
@@ -262,6 +277,11 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
     else groups.push({ id: p.season_id, label: ev.seasons.find((s) => s.season_id === p.season_id)?.label ?? "", a: xs[i], b: xs[i] });
   });
 
+  // One style of season name for the whole chart: the longest that fits every season.
+  const bandW = (g: { a: number; b: number }) => g.b - g.a + slotW - 4;
+  const names = [(l: string) => l, shortSeason, (l: string) => l.slice(0, 4)];
+  const nameOf = names.find((f) => groups.every((g) => bandW(g) > f(g.label).length * 7.5 + 8));
+
   // Date labels: every race when there is room, otherwise every k-th.
   // The standing PR, marked in green (one race alone isn't a PR).
   const prId = ev.points.length > 1 ? ev.points.reduce((b, p) => (p.time < b.time ? p : b), ev.points[0]).id : null;
@@ -289,18 +309,19 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
   const tipLeftSide = tipX > width - 240;
 
   return (
+    <>
     <div className="progress-chart-wrap" style={{ height }}>
     <div ref={outer} className="progress-chart">
       <div style={{ width, height, position: "relative" }}>
         <svg width={width} height={height} role="img" aria-label={summary} tabIndex={0} onKeyDown={onKey} onBlur={() => setHover(null)}>
           {/* season bands */}
           {groups.map((g, k) => {
-            const w = g.b - g.a + slotW - 4;
+            const w = bandW(g);
             return (
               <g key={`${g.id}-${k}`}>
                 <rect x={g.a - slotW / 2 + 2} y={m.top - 4} width={w} height={H + 8} className="pc-season" />
                 <text x={g.a - slotW / 2 + 6} y={m.top - 12} className="pc-label">
-                  {w > g.label.length * 7.1 + 8 ? g.label : w > shortSeason(g.label).length * 7.1 ? shortSeason(g.label) : ""}
+                  {nameOf ? nameOf(g.label) : names.map((f) => f(g.label)).find((l) => w > l.length * 7.5 + 8) ?? ""}
                 </text>
               </g>
             );
@@ -396,5 +417,7 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
         ))}
       </svg>
     </div>
+    {width > box && <p className="pc-more muted small">Slide the chart to see earlier races.</p>}
+    </>
   );
 }
