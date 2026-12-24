@@ -508,8 +508,8 @@ refreshes the made-up athletes pictured on the front page.
 
 * **Name**: Gressen, drawn as shapes in `web/components/Brand.tsx` (`APP_NAME` for text). The top bar shows it left of the
   team's name, and only the G on narrower screens. The tab icon is `web/app/icon.svg`.
-* **Fonts** (`web/app/layout.tsx`): Barlow Condensed for headings, team names and big numbers (`--display`), Geist for
-  everything else. Barlow Condensed is narrow, so its sizes are about a fifth larger than Geist's would be.
+* **Fonts** (`web/app/layout.tsx`): Mona Sans, set slightly wide, for headings, team names and big numbers (`--display`),
+  because the Gressen lettering is drawn from it. Geist for everything else.
 * **Color**: each coach picks theirs in Theme and it is saved to their account. Until then every visit gets a random
   preset (`web/lib/theme.ts`), which holds from page to page until the tab closes and never repeats twice in a row.
   Some presets can be picked but are left out of the random ones: Lime and Amber, because links in them are hard to
