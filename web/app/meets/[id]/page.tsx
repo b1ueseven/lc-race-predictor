@@ -190,7 +190,7 @@ function PickCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onSav
     <div className="row" style={{ gap: 6, justifyContent: "flex-end", flexWrap: "nowrap" }}>
       <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Time" className="pick-time"
              aria-label={`Your prediction for ${r.name}`} onKeyDown={(e) => e.key === "Enter" && save()} />
-      {changed && <button className="secondary" style={{ padding: "5px 10px" }} onClick={save}>{r.pick ? "Save" : "Lock In"}</button>}
+      {changed && <button className="secondary" onClick={save}>{r.pick ? "Save" : "Lock In"}</button>}
       {error && <div className="err small">{error}</div>}
     </div>
   );
@@ -246,7 +246,7 @@ function ResultCell({ plan, r, onSaved }: { plan: MeetPlan; r: MeetEntryRow; onS
           {showWind && <input value={wind} onChange={(e) => setWind(e.target.value)} placeholder="Wind" className="pick-time wind-box"
                               aria-label={`Wind for ${r.name}, optional`} onKeyDown={(e) => e.key === "Enter" && save()} />}
           <label className="check small"><input type="checkbox" checked={hand} onChange={(e) => setHand(e.target.checked)} />Hand</label>
-          <button type="button" className="secondary" style={{ padding: "5px 10px" }} disabled={busy} onClick={save}>Save</button>
+          <button type="button" className="secondary" disabled={busy} onClick={save}>Save</button>
         </>
       )}
       {error && <div className="err small">{error}</div>}

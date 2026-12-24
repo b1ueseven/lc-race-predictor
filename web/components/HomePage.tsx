@@ -36,19 +36,20 @@ function Home() {
   return (
     <div className="stack">
       <TeamHero team={data.team} stats={data.stats} seasonLabel={data.season.label} meet={!empty && <NextMeet meet={data.next_meet} />}
+        statsHead={(
+          <div className="row between">
+            <div>
+              <h2 style={{ margin: 0 }}>{data.season.label}</h2>
+              {data.season_note && <div className="muted small">{data.season_note}</div>}
+            </div>
+            <Link href="/roster"><button className="secondary">Open Roster</button></Link>
+          </div>
+        )}
         onChange={(team) => setData({ ...data, team })}>
         <TeamGraph improving={data.improving} flat={data.flat} declining={data.declining ?? []} />
       </TeamHero>
 
       <CalendarNotice />
-
-      <div className="row between">
-        <div>
-          <h2 style={{ margin: 0 }}>{data.season.label}</h2>
-          {data.season_note && <div className="muted small">{data.season_note}</div>}
-        </div>
-        <Link href="/roster"><button className="secondary">Open Roster</button></Link>
-      </div>
 
       {empty ? (
         <div className="panel">
@@ -259,7 +260,7 @@ function TrendItem({ r }: { r: TrendRow }) {
       <Link href={`/athletes/${r.athlete_id}`} className="home-item">
         <div className="home-item-main">
           <b>{r.name}</b>
-          <span className="muted small">{r.event_name} · SB {fmtTime(r.season_best)}</span>
+          <span className="item-time">{r.event_name} SB <b>{fmtTime(r.season_best)}</b></span>
           <span className="muted small">{r.baseline_label} {fmtTime(r.baseline)}</span>
           {r.note && <span className="muted small">{r.note}</span>}
         </div>

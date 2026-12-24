@@ -84,7 +84,7 @@ country, Dec 10-Feb indoor, Mar-Jul outdoor. Log a Race uses the same dates
 to choose Where, and follows the race date until the coach picks it. Predictions still look back a
 full year across seasons.
 
-The team has a current season (Roster > Season). Automatic follows the
+The team has a current season (Roster > Change Season; behind Filter on phones). Automatic follows the
 calendar; a coach can pick any season instead (say, stay on cross country
 into December), and that choice is what the roster's season bests,
 athlete pages and coach formulas use. Seasons can be added ahead of time
@@ -111,7 +111,9 @@ athletes, and types the times or pastes a list of names and times.
 
 ## Roster
 
-One line per athlete. Column headers sort (blanks always last). Choosing an
+One line per athlete, with one column per event so times line up. **Predicted**
+and **Season Bests** switch which times show. Column headers sort (blanks always
+last), including each event's. Choosing an
 event keeps only athletes who have raced it and ranks them by the app's time.
 On phones the filters, sort and season sit behind **Filter**.
 

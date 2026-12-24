@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { EVENT_GROUPS, GroupFields, groupLabel } from "@/components/EventGroups";
 import { HowItWorks } from "@/components/HowItWorks";
 import { PageTop } from "@/components/PageTop";
@@ -12,6 +12,10 @@ import { api, Athlete, Summary, TeamSeasons } from "@/lib/api";
 import { eventName, fmtTime, sexLabel } from "@/lib/format";
 
 type Row = Athlete & { summary: Summary; season_bests: Record<string, number> };
+
+/** Shortest event first, cross country last. */
+const metres = (e: string) => (e.startsWith("xc:") ? 1e6 : 0) + (e === "mile" ? 1609 : e === "2mile" ? 3219 : parseInt(e.replace("xc:", ""), 10));
+const byDistance = (a: string, b: string) => metres(a) - metres(b) || a.localeCompare(b);
 
 function topBests(b: Record<string, number>) {
   return Object.entries(b ?? {}).slice(0, 3).map(([k, v]) => ({
@@ -26,15 +30,27 @@ function keyPredictions(s: Summary) {
   return events.slice(0, 3).map((e) => ({ event: e, value: s.predictions[e][0] }));
 }
 
-type SortKey = "name" | "sex" | "grad" | "group" | "behind" | "predicted" | "best";
+/** Which times the table shows, one column per event. */
+type View = "predicted" | "best";
+/** "predicted:800m" and "best:800m" sort by one event's column while every event is showing. */
+type SortKey = "name" | "sex" | "grad" | "group" | "behind" | View | `${View}:${string}`;
 type Sort = { key: SortKey; desc: boolean };
 
 const lastName = (r: Row) => `${r.last_name || r.first_name} ${r.first_name}`.toLowerCase();
 /** The app's time for one event, only where the athlete has raced it in the past year. */
 const predictedIn = (r: Row, event: string) => (r.summary?.own.includes(event) ? r.summary.predictions[event]?.[0] ?? null : null);
+/** The times in a row: events raced in the past year, or every prediction for someone with none of those. */
+function timesIn(r: Row, view: View): Record<string, number> {
+  if (view === "best") return r.season_bests ?? {};
+  if (!r.summary) return {};
+  const own = r.summary.own.filter((e) => e in r.summary!.predictions);
+  return Object.fromEntries((own.length ? own : Object.keys(r.summary.predictions)).map((e) => [e, r.summary!.predictions[e][0]]));
+}
 const flagged = (r: Row) => (r.summary?.limiter && r.summary.limiter !== "Balanced" ? r.summary.limiter : null);
 
 function sortValue(r: Row, key: SortKey, event: string): string | number | null {
+  const at = key.indexOf(":");
+  if (at > 0) return timesIn(r, key.slice(0, at) as View)[key.slice(at + 1)] ?? null;
   switch (key) {
     case "name": return lastName(r);
     case "sex": return sexLabel(r.sex);
@@ -43,6 +59,7 @@ function sortValue(r: Row, key: SortKey, event: string): string | number | null 
     case "behind": return flagged(r);
     case "predicted": return predictedIn(r, event);
     case "best": return r.season_bests[event] ?? null;
+    default: return null;
   }
 }
 
@@ -67,6 +84,8 @@ function Roster() {
   const [event, setEvent] = useState("");
   const [sort, setSort] = useState<Sort>({ key: "name", desc: false });
   const [filtering, setFiltering] = useState(false); // phones only: the filters are always out on a computer
+  const [view, setView] = useState<View>("predicted");
+  const [seasonOpen, setSeasonOpen] = useState(false); // computers only: phones have it behind Filter
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState({ first_name: "", last_name: "", sex: "M", grad_year: "", event_group: "", event_group_2: "" });
@@ -91,8 +110,7 @@ function Roster() {
   // Events someone on the roster has raced (this season, or in the past year), in the order of the event list.
   const events = useMemo(() => {
     const raced = new Set((rows ?? []).flatMap((r) => [...(r.summary?.own ?? []), ...Object.keys(r.season_bests ?? {})]));
-    const metres = (e: string) => (e.startsWith("xc:") ? 1e6 : 0) + (e === "mile" ? 1609 : e === "2mile" ? 3219 : parseInt(e.replace("xc:", ""), 10));
-    return Array.from(raced).sort((a, b) => metres(a) - metres(b) || a.localeCompare(b));
+    return Array.from(raced).sort(byDistance);
   }, [rows]);
   const shown = sortRows((rows ?? []).filter(
     (r) =>
@@ -101,12 +119,23 @@ function Roster() {
       (!sex || r.sex === sex) &&
       (!group || r.event_group === group || r.event_group_2 === group),
   ), sort, event);
+  // One column per event, so a time always sits under its event and reads straight down.
+  const columns = Array.from(new Set(shown.flatMap((r) => Object.keys(timesIn(r, view))))).sort(byDistance);
+
+  function pickView(v: View) {
+    setView(v);
+    // Keep ranking by the same event, unless nobody has a time for it here.
+    const at = sort.key.indexOf(":");
+    if (at < 0) return;
+    const e = sort.key.slice(at + 1);
+    setSort((rows ?? []).some((r) => e in timesIn(r, v)) ? { ...sort, key: `${v}:${e}` } : { key: "name", desc: false });
+  }
 
   // Picking an event ranks the roster by it; going back to all events returns to names.
   function pickEvent(e: string) {
     setEvent(e);
     if (e) setSort({ key: (rows ?? []).some((r) => predictedIn(r, e) !== null) ? "predicted" : "best", desc: false });
-    else if (sort.key === "predicted" || sort.key === "best") setSort({ key: "name", desc: false });
+    else if (sort.key.startsWith("predicted") || sort.key.startsWith("best")) setSort({ key: "name", desc: false });
   }
   const th = (key: SortKey, label: string, className?: string) => (
     <th className={className} aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}>
@@ -131,7 +160,7 @@ function Roster() {
     }
   }
 
-  // Above the list on a computer; behind the Filter button on phones.
+  // Behind Change Season on a computer; behind the Filter button on phones.
   const seasonBox = seasons && (
     <>
       <SeasonBar data={seasons} onChange={setSeasons} />
@@ -147,11 +176,12 @@ function Roster() {
   return (
     <div className="stack roster">
       <PageTop title="Roster" sub={rows ? `${rows.length} athletes${seasonLabel ? ` · ${seasonLabel}` : ""}` : "Loading…"}>
+        {seasons && <button type="button" className="secondary hide-mobile" aria-expanded={seasonOpen} onClick={() => setSeasonOpen(!seasonOpen)}>Change Season</button>}
         <Link href="/import"><button className="secondary">Import</button></Link>
         <button onClick={() => setAdding(!adding)}>Add Athlete</button>
       </PageTop>
 
-      {seasons && (
+      {seasons && seasonOpen && (
         <div className="hide-mobile">{seasonBox}</div>
       )}
 
@@ -172,7 +202,7 @@ function Roster() {
       )}
       {error && <div className="err">{error}</div>}
 
-      <div className="panel">
+      <div>
         <div className={`row filters${filtering ? " open" : ""}`}>
           <input placeholder="Search Name" aria-label="Search name" value={q} onChange={(e) => setQ(e.target.value)} />
           <button type="button" className="secondary show-mobile" aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>
@@ -202,6 +232,13 @@ function Roster() {
           </select>
           <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Show Inactive</label>
           <div className="show-mobile filter-season">{seasonBox}</div>
+          {!event && (
+            <div className="tabs hide-mobile">
+              {([["predicted", "Predicted"], ["best", "Season Bests"]] as const).map(([v, label]) => (
+                <button type="button" key={v} className={view === v ? "active" : undefined} aria-pressed={view === v} onClick={() => pickView(v)}>{label}</button>
+              ))}
+            </div>
+          )}
         </div>
         {rows && rows.length === 0 ? (
           <p className="muted">No athletes yet. Add one, or import your roster.</p>
@@ -215,7 +252,7 @@ function Roster() {
                     <b>{r.name}</b>
                     <span className="muted small nowrap">{[sexLabel(r.sex), r.grad_year, !r.active && "Inactive"].filter(Boolean).join(" · ")}</span>
                   </div>
-                  <div className="card-line small">
+                  <div className={`card-line${event || !keyPredictions(r.summary).length ? " few" : ""}`}>
                     {event ? (
                       <>
                         <span>Predicted <b>{fmtTime(predictedIn(r, event)) || "–"}</b></span>
@@ -234,35 +271,28 @@ function Roster() {
             <thead>
               <tr>
                 {th("name", "Name")}{th("sex", "Team")}{th("grad", "Grad", "col-grad")}{th("group", "Group", "col-group")}
-                {th("behind", "Furthest Behind")}
+                {(event || view === "predicted") && th("behind", "Furthest Behind", "col-behind")}
                 {event ? <>{th("predicted", `${eventName(event)} Predicted`, "num")}{th("best", "Season Best", "num")}</>
-                  : <><th>Predicted</th><th className="col-best" title={seasonLabel}>Season Bests</th></>}
+                  : columns.map((e) => <Fragment key={e}>{th(`${view}:${e}`, eventName(e), "num")}</Fragment>)}
               </tr>
             </thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r.id} className="clickable" onClick={() => router.push(`/athletes/${r.id}`)}>
                   <td><Link href={`/athletes/${r.id}`}>{r.name}</Link>{!r.active && <span className="badge grey" style={{ marginLeft: 6 }}>Inactive</span>}</td>
-                  <td className="muted">{sexLabel(r.sex)}</td>
+                  <td>{sexLabel(r.sex)}</td>
                   <td className="col-grad">{r.grad_year ?? ""}</td>
                   <td className="col-group">{groupLabel(r)}</td>
-                  <td>{flagged(r) ? <span className="badge">{flagged(r)}</span> : <span className="muted small">{r.summary?.limiter ?? "—"}</span>}</td>
+                  {(event || view === "predicted") && <td className={`col-behind${flagged(r) ? " on" : ""}`}>{r.summary?.limiter ?? ""}</td>}
                   {event ? (
                     <>
-                      <td className="num"><b>{fmtTime(predictedIn(r, event)) || "—"}</b></td>
-                      <td className="num">{fmtTime(r.season_bests[event]) || "—"}</td>
+                      <td className="num time">{fmtTime(predictedIn(r, event)) || "—"}</td>
+                      <td className="num time">{fmtTime(r.season_bests[event]) || "—"}</td>
                     </>
                   ) : (
-                    <>
-                      <td className="small marks">
-                        {keyPredictions(r.summary).map((p) => <span key={p.event}>{eventName(p.event)} <b>{fmtTime(p.value)}</b></span>)}
-                        {!keyPredictions(r.summary).length && <span className="muted">{r.summary ? "No races in the past year" : "No marks yet"}</span>}
-                      </td>
-                      <td className="small marks col-best" title={topBests(r.season_bests).map((b) => `${b.label} ${fmtTime(b.value)}`).join(", ")}>
-                        {topBests(r.season_bests).slice(0, 2).map((b) => <span key={b.key}>{b.label} <b>{fmtTime(b.value)}</b></span>)}
-                        {topBests(r.season_bests).length === 0 && <span className="muted">—</span>}
-                      </td>
-                    </>
+                    !Object.keys(timesIn(r, view)).length
+                      ? <td className="muted small" colSpan={columns.length}>{view === "best" ? "No races this season" : r.summary ? "No races in the past year" : "No marks yet"}</td>
+                      : columns.map((e) => <td key={e} className="num time">{fmtTime(timesIn(r, view)[e])}</td>)
                   )}
                 </tr>
               ))}

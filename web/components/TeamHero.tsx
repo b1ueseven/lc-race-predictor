@@ -21,8 +21,8 @@ export function bannerStyle(v: BannerView): React.CSSProperties {
  * Top of Home: the team on its color, then the team graph (children) and the season's numbers. The next meet sits
  * beside the team's name, or in a strip under the numbers when there's a banner photo there.
  */
-export function TeamHero({ team, stats, seasonLabel, meet, onChange, children }: {
-  team: TeamProfile; stats: Stats; seasonLabel: string; meet: React.ReactNode; onChange: (t: TeamProfile) => void; children: React.ReactNode;
+export function TeamHero({ team, stats, seasonLabel, statsHead, meet, onChange, children }: {
+  team: TeamProfile; stats: Stats; seasonLabel: string; statsHead: React.ReactNode; meet: React.ReactNode; onChange: (t: TeamProfile) => void; children: React.ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   const [view, setView] = useState<BannerView>(viewOf(team));
@@ -111,15 +111,18 @@ export function TeamHero({ team, stats, seasonLabel, meet, onChange, children }:
       {editing && <Editor team={team} view={view} viewSaved={viewSaved} changeView={changeView}
         onChange={(t) => { onChange(t); setView(viewOf(t)); }} />}
       {children}
-      <div className="hero-stats">
-        <Stat label="Athletes" value={stats.athletes} />
-        <Stat label="Racing" value={stats.racing} hint={seasonLabel} />
-        <Stat label="Races" value={stats.races} hint={seasonLabel} />
-        <Stat label="New PRs" value={stats.recent_prs} hint="Last 30 days of racing" />
-        <Stat label="Improving" value={stats.improving} tone="good" />
-        <Stat label="Flat" value={stats.flat} tone="warn" />
-        <Stat label="Declining" value={stats.declining} tone="bad" />
-      </div>
+      <section className="panel">
+        {statsHead}
+        <div className="hero-stats">
+          <Stat label="Athletes" value={stats.athletes} />
+          <Stat label="Racing" value={stats.racing} hint={seasonLabel} />
+          <Stat label="Races" value={stats.races} hint={seasonLabel} />
+          <Stat label="New PRs" value={stats.recent_prs} hint="Last 30 days of racing" />
+          <Stat label="Improving" value={stats.improving} tone="good" />
+          <Stat label="Flat" value={stats.flat} tone="warn" />
+          <Stat label="Declining" value={stats.declining} tone="bad" />
+        </div>
+      </section>
       {team.has_banner && meet && <div className="next-meet meet-strip">{meet}</div>}
     </>
   );
