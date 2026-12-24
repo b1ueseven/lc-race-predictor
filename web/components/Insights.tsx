@@ -130,7 +130,7 @@ export function OpportunityPanel({ profile }: { profile: Profile }) {
   if (!profile || !profile.limiter) {
     return (
       <div className="panel opportunity">
-        <h2>Furthest Behind Other Events</h2>
+        <h2>Furthest Behind<span className="hide-mobile"> Other Events</span></h2>
         <p className="muted" style={{ margin: 0 }}>{profile?.notes?.[0] ?? "Log marks in at least two events to compare them."}</p>
       </div>
     );
@@ -138,7 +138,7 @@ export function OpportunityPanel({ profile }: { profile: Profile }) {
   const max = Math.max(1.5, ...profile.events.map((r) => Math.abs(r.spreads)));
   return (
     <div className="panel opportunity">
-      <h2 style={{ marginBottom: 0 }}>Furthest Behind Other Events</h2>
+      <h2 style={{ marginBottom: 6 }}>Furthest Behind<span className="hide-mobile"> Other Events</span></h2>
       <div className="label">{profile.limiter}</div>
       {profile.biggest_gap ? (
         <p className="small" style={{ marginTop: 0 }}>

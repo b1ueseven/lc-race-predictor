@@ -38,7 +38,7 @@ function Lanes() {
 function Trend({ rows, title, trend }: { rows: TrendRow[]; title: string; trend: TrendName }) {
   return (
     <div className={`panel trend-card ${trend}`}>
-      <h3 style={{ margin: "0 0 4px" }}>{title}</h3>
+      <h3 className="part" style={{ margin: "0 0 4px" }}>{title}</h3>
       <ul className="home-list">
         {rows.map((r) => (
           <li key={r.athlete_id} className="front-trend">
@@ -131,13 +131,13 @@ export default function FrontPage() {
             </p>
           </div>
           <div className="panel">
-            <h3 style={{ margin: "0 0 4px" }}>{entries.meet}: Boys {eventName(entries.event)}</h3>
+            <h3 className="part" style={{ margin: "0 0 4px" }}>{entries.meet}: Boys {eventName(entries.event)}</h3>
             <table>
               <thead><tr><th>Athlete</th><th className="num">Predicted</th><th className="num hide-mobile">Likely Range</th><th className="num">Season Best</th></tr></thead>
               <tbody>
                 {entries.rows.map((r) => (
                   <tr key={r.name}>
-                    <td>{r.name}</td>
+                    <td className="lead">{r.name}</td>
                     <td className="num"><b>{fmtTime(r.predicted)}</b></td>
                     <td className="num range hide-mobile">{fmtTime(r.range_low)}–{fmtTime(r.range_high)}</td>
                     <td className="num">{fmtTime(r.season_best)}</td>
@@ -162,7 +162,7 @@ export default function FrontPage() {
               <div className="front-figure"><b>{DATA.inRangePct}%</b><span>of those races landed inside the likely range, which is built to hold 80%</span></div>
             </div>
             <div>
-              <h3 style={{ marginTop: 0 }}>Average Miss Against Repeating the Season Best</h3>
+              <h3 className="part" style={{ marginTop: 0 }}>Average Miss Against Repeating the Season Best</h3>
               <table>
                 <thead><tr><th>Event</th><th className="num">Races</th><th className="num">App</th><th className="num">Season Best</th></tr></thead>
                 <tbody>
@@ -191,15 +191,15 @@ export default function FrontPage() {
 
         <section className="front-facts">
           <div>
-            <h3>Works Next to Athletic.net</h3>
+            <h3 className="part">Works Next to Athletic.net</h3>
             <p>Paste in results you already have, or use a spreadsheet. Bring in your meet calendar with its link.</p>
           </div>
           <div>
-            <h3>Your Numbers Count Too</h3>
+            <h3 className="part">Your Numbers Count Too</h3>
             <p>Add your own conversion formulas and predictions, and see how they do against the app over a season.</p>
           </div>
           <div>
-            <h3>Rosters Stay Private</h3>
+            <h3 className="part">Rosters Stay Private</h3>
             <p>Only your team&apos;s coaches can log in to see your athletes. You choose if you share an athlete&apos;s report.</p>
           </div>
         </section>

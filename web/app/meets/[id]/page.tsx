@@ -262,7 +262,9 @@ function MeetSummaryBar({ plan, onEnter }: { plan: MeetPlan; onEnter: () => void
   const missing = plan.entries.length - ran.length;
   if (!plan.entries.length) return null;
   return (
+    <>
     <div className="panel">
+      <h2>How They Did</h2>
       <div className="progress-stats meet-stats">
         <div className="stat-block">
           <div className="stat-label">Results In</div>
@@ -285,8 +287,9 @@ function MeetSummaryBar({ plan, onEnter }: { plan: MeetPlan; onEnter: () => void
           <div className="stat-sub">Inside the likely range</div>
         </div>
       </div>
-      <MeetPrs rows={prs} />
     </div>
+    <MeetPrs rows={prs} />
+    </>
   );
 }
 
@@ -299,7 +302,7 @@ function MeetPrs({ rows }: { rows: MeetEntryRow[] }) {
   const size = (r: MeetEntryRow) => (r.pr_gain ?? 0) / (r.result ?? 1);
   const ranked = [...rows].sort((a, b) => size(b) - size(a));
   return (
-    <div className="meet-prs">
+    <div className="panel meet-prs">
       <h2>New PRs</h2>
       <ul>
         {(all ? ranked : ranked.slice(0, PRS_SHOWN)).map((r) => (
@@ -361,7 +364,7 @@ function Entries({ plan, reload, open, setOpen }: {
       {groups.map((g) => (
         <section className="event-group" key={g.key}>
           <button className="collapse-head" aria-expanded={open.has(g.key)} onClick={() => toggle(g.key)}>
-            <h2 style={{ margin: 0 }}>{sexLabel(g.sex)} {eventName(g.event)} <span className="muted small">({g.rows.length})</span>{raced && <PrCount n={g.rows.filter((r) => r.pr).length} />}</h2>
+            <h2 className="part" style={{ margin: 0 }}>{sexLabel(g.sex)} {eventName(g.event)} <span className="muted small">({g.rows.length})</span>{raced && <PrCount n={g.rows.filter((r) => r.pr).length} />}</h2>
             <span className="muted small event-preview">
               {!open.has(g.key) && g.rows.slice(0, PREVIEW).map((r) => {
                 const t = raced ? r.result : r.predicted ?? r.season_best ?? r.year_best;
@@ -384,7 +387,7 @@ function Entries({ plan, reload, open, setOpen }: {
               {g.rows.map((r, i) => (
                 <tr key={r.id} className={raced && r.pr ? "pr-row" : undefined}>
                   <td className={`muted${raced ? " hide-mobile" : ""}`}>{i + 1}</td>
-                  <td>
+                  <td className="lead">
                     <Link href={`/athletes/${r.athlete_id}`}>{r.name}</Link>{!raced && <EventsBadge n={r.events_at_meet} limit={plan.event_limit} />}
                     {raced && (
                       <div className="show-mobile small muted">
@@ -464,7 +467,7 @@ function RelayCard({ plan, team, options, reload, open, onToggle }: {
   return (
     <section className="event-group">
       <button className="collapse-head" aria-expanded={open} onClick={onToggle}>
-        <h2 style={{ margin: 0 }}>{sexLabel(team.sex)} {team.relay} {team.squad}</h2>
+        <h2 className="part" style={{ margin: 0 }}>{sexLabel(team.sex)} {team.relay} {team.squad}</h2>
         <span className="muted small event-preview relay-names">{team.legs.map((l) => l?.name ?? "Open Leg").join(", ")}</span>
         <b className="relay-time">{team.estimate !== null ? fmtTime(team.estimate) : "–"}</b>
         <span className="chevron" aria-hidden>▾</span>

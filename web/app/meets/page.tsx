@@ -21,7 +21,9 @@ function MeetList({ meets }: { meets: MeetSummary[] }) {
               {m.championship && <span className="badge" style={{ marginLeft: 8 }}>Championship</span>}
               <div className="small muted">{usDate(m.date)} · {m.venue === "indoor" ? "Indoor" : "Outdoor"}</div>
             </span>
-            <span className="small muted nowrap">{m.entries} {m.entries === 1 ? "Entry" : "Entries"} · {m.relays} {m.relays === 1 ? "Relay" : "Relays"}</span>
+            <span className="small muted nowrap">
+              {[m.entries > 0 && `${m.entries} ${m.entries === 1 ? "Entry" : "Entries"}`, m.relays > 0 && `${m.relays} ${m.relays === 1 ? "Relay" : "Relays"}`].filter(Boolean).join(" · ") || "No Entries Yet"}
+            </span>
           </Link>
         </li>
       ))}

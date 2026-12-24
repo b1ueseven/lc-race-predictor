@@ -115,7 +115,8 @@ function Overall({ data, event }: { data: TrackRecord; event: string }) {
   const miss = (x: { avg_miss: number | null; avg_miss_pct: number | null }) => (event ? secs(x.avg_miss) : pct(x.avg_miss_pct, 1));
   return (
     <div className="panel">
-      <p style={{ margin: "0 0 12px" }}>
+      <h2 style={{ marginBottom: 6 }}>Overall</h2>
+      <p style={{ margin: "0 0 14px" }}>
         Based on <b>{count(o.races, "race")}</b> by <b>{count(o.athletes, "athlete")}</b>.
       </p>
       <div className="progress-stats">
@@ -248,7 +249,7 @@ function Races({ races }: { races: TrackRecord["races"] }) {
             const day = `${shortDate(r.date)}${r.estimated ? " est." : ""}`;
             return (
               <tr key={r.id}>
-                <td><Link href={`/athletes/${r.athlete_id}`}>{r.name}</Link><div className="muted small show-mobile">{eventName(r.event)} · {day}</div></td>
+                <td className="lead"><Link href={`/athletes/${r.athlete_id}`}>{r.name}</Link><div className="muted small show-mobile">{eventName(r.event)} · {day}</div></td>
                 <td className="hide-mobile">{eventName(r.event)}</td>
                 <td className="nowrap hide-mobile">{day}</td>
                 <td className="num">{fmtTime(r.predicted)}</td>

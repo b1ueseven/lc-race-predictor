@@ -158,6 +158,7 @@ function AthletePage() {
       {!isNew && <ProgressPanel athleteId={a.id} version={changes} />}
 
       <div className="panel" id="log">
+        {!isNew && <h2 style={{ marginBottom: 10 }}>Log or Import</h2>}
         {isNew && (
           <>
             <h2 style={{ marginBottom: 2 }}>Add {a.first_name}&apos;s First Race</h2>
@@ -196,7 +197,7 @@ function AthletePage() {
         {histTab === "races" && (raceYears === null ? <p className="muted">Loading…</p> : raceYears.length === 0 ? <p className="muted">No races yet.</p> : <>
           {loadedYears.map((year) => (
             <div key={year} className="year-races">
-              <h3 className="year-head">{year}<span className="muted small"> · {raceYears.find((y) => y.year === year)?.races ?? 0} {raceYears.find((y) => y.year === year)?.races === 1 ? "race" : "races"}</span></h3>
+              <h3 className="part year-head">{year}<span className="muted small"> · {raceYears.find((y) => y.year === year)?.races ?? 0} {raceYears.find((y) => y.year === year)?.races === 1 ? "race" : "races"}</span></h3>
               {yearRaces[year].map((g) => (
             <section key={g.id} className="season-races">
               <h3>
@@ -289,6 +290,7 @@ function EditAthlete({ athlete, onDone }: { athlete: Athlete; onDone: (deleted: 
 
   return (
     <form className="panel" onSubmit={save}>
+      <h2>Edit Athlete</h2>
       <div className="form">
         <label>First Name<input value={f.first_name} onChange={(e) => setF({ ...f, first_name: e.target.value })} required /></label>
         <label>Last Name<input value={f.last_name} onChange={(e) => setF({ ...f, last_name: e.target.value })} /></label>

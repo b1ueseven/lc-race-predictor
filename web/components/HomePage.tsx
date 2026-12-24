@@ -31,18 +31,19 @@ function Home() {
   const improving = data.improving.filter(inGroup), flat = data.flat.filter(inGroup);
   const declining = (data.declining ?? []).filter(inGroup);
   const closest = data.closest_pr.filter(inGroup), newPrs = data.recent_prs.filter(inGroup);
+  const only = group && <span className="small only"> {group} Only</span>;
   const who = group ? `Nobody in ${group}` : "Nobody";
 
   return (
     <div className="stack">
       <TeamHero team={data.team} stats={data.stats} seasonLabel={data.season.label} meet={!empty && <NextMeet meet={data.next_meet} />}
         statsHead={(
-          <div className="row between">
+          <div className="row between" style={{ flexWrap: "nowrap" }}>
             <div>
               <h2 style={{ margin: 0 }}>{data.season.label}</h2>
               {data.season_note && <div className="muted small">{data.season_note}</div>}
             </div>
-            <Link href="/roster"><button className="secondary">Open Roster</button></Link>
+            <Link href="/roster"><button className="secondary"><span className="hide-mobile">Open </span>Roster</button></Link>
           </div>
         )}
         onChange={(team) => setData({ ...data, team })}>
@@ -63,6 +64,8 @@ function Home() {
         <>
           {(data.groups.length > 0 || data.few_races > 0) && <Groups groups={data.groups} ungrouped={data.ungrouped} fewRaces={data.few_races} picked={group} onPick={setGroup} />}
           <div className="home-grid" key={group}>
+            <section className="panel trends">
+            <h2 style={{ margin: 0 }}>Trends{only}</h2>
             <div className="tabs trend-tabs show-mobile">
               {TRENDS.map((t) => (
                 <button type="button" key={t.key} className={`${t.key}${trend === t.key ? " active" : ""}`} aria-pressed={trend === t.key} onClick={() => setTrend(t.key)}>
@@ -70,6 +73,7 @@ function Home() {
                 </button>
               ))}
             </div>
+            <div className="trend-grid">
             <Card title="Improving" trend="improving" off={trend !== "improving"} count={improving.length}
               hint={`Season best at least ${d.improving_pct}% faster than before the season, in their main event.`}
               empty={`${who} is ahead of their pre-season best yet.`}>
@@ -85,7 +89,9 @@ function Home() {
               empty={`${who} is behind their pre-season best.`}>
               {declining.map((r) => <TrendItem key={r.athlete_id} r={r} />)}
             </Card>
-            <Card title="Closest to a PR" count={closest.length}
+            </div>
+            </section>
+            <Card title="Closest to a PR" only={only} count={closest.length}
               hint={`Predicted time within ${d.pr_window_pct}% of their all-time best.`}
               how="PR Likely means the predicted time beats the PR by more than the app's usual miss. PR Possible means it beats the PR by less than that. Otherwise the gap to the PR is shown."
               empty={`${who} has a predicted time near their PR yet.`}>
@@ -103,7 +109,7 @@ function Home() {
                 </li>
               ))}
             </Card>
-            <Card title="New PRs" count={newPrs.length}
+            <Card title="New PRs" only={only} count={newPrs.length}
               hint={`Races that beat the athlete's earlier best, in the last ${d.recent_pr_days} days of team racing.`}
               empty={`No new PRs${group ? ` in ${group}` : ""} in the last month of racing.`}>
               {newPrs.map((r, i) => (
@@ -152,7 +158,7 @@ function Groups({ groups, ungrouped, fewRaces, picked, onPick }: {
           <button type="button" key={g.name} className="group-tile" aria-pressed={picked === g.name}
             onClick={() => onPick(picked === g.name ? "" : g.name)}>
             <span className="row between" style={{ flexWrap: "nowrap" }}>
-              <b>{g.name}</b>
+              <b className="part">{g.name}</b>
               <span className="muted small nowrap">{g.athletes} {g.athletes === 1 ? "Athlete" : "Athletes"}</span>
             </span>
             <span className="group-stats">
@@ -235,8 +241,8 @@ function NextMeet({ meet }: { meet: TeamHome["next_meet"] }) {
   );
 }
 
-function Card({ title, count, hint, how, empty, trend, off, children }: {
-  title: string; count: number; hint: string; how?: string; empty: string; trend?: TrendName;
+function Card({ title, only, count, hint, how, empty, trend, off, children }: {
+  title: string; only?: React.ReactNode; count: number; hint: string; how?: string; empty: string; trend?: TrendName;
   /** Phones: another tab is showing. */
   off?: boolean; children: React.ReactNode;
 }) {
@@ -244,7 +250,7 @@ function Card({ title, count, hint, how, empty, trend, off, children }: {
   return (
     <section className={`panel${trend ? ` trend-card ${trend}` : ""}${off ? " off" : ""}`}>
       <div className="row between card-head" style={{ flexWrap: "nowrap" }}>
-        <h2 style={{ margin: 0 }}>{title}</h2>
+        {trend ? <h3 className="part" style={{ margin: 0 }}>{title}</h3> : <h2 style={{ margin: 0 }}>{title}{only}</h2>}
         <span className="card-count">{count}</span>
       </div>
       <p className="muted small" style={{ margin: "4px 0 8px" }}>{hint}</p>
@@ -340,7 +346,7 @@ function Standards({ views, windowPct, onChange }: { views: StandardView[]; wind
           <div key={s.id} className="standard">
             <button type="button" className="collapse-head show-mobile" aria-expanded={open.has(s.id)} onClick={() => setOpen(flip(s.id))}>
               <span className="home-item-main">
-                <b>{s.name}</b>
+                <b className="part">{s.name}</b>
                 <span className="muted small">{s.sex ? `${sexLabel(s.sex)} ` : ""}{s.event_name} · {fmtTime(s.mark)}</span>
               </span>
               <span className="small nowrap"><b className={s.met.length ? "good-text" : undefined}>{s.met.length} Hit</b> · {s.close.length} Close</span>
@@ -348,7 +354,7 @@ function Standards({ views, windowPct, onChange }: { views: StandardView[]; wind
             </button>
             <div className="row between hide-mobile" style={{ flexWrap: "nowrap" }}>
               <div>
-                <b>{s.name}</b>
+                <b className="part">{s.name}</b>
                 <div className="muted small">{s.sex ? `${sexLabel(s.sex)} ` : ""}{s.event_name} · {fmtTime(s.mark)}</div>
               </div>
               <button className="ghost small" onClick={() => remove(s)} aria-label={`Remove ${s.name}`}>Remove</button>

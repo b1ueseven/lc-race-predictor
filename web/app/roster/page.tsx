@@ -294,7 +294,9 @@ function Roster() {
       )}
 
       {adding && (
-        <form className="panel form" onSubmit={add}>
+        <form className="panel" onSubmit={add}>
+          <h2>Add Athlete</h2>
+          <div className="form">
           <label>First Name<input value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} required /></label>
           <label>Last Name<input value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} /></label>
           <label>Boys / Girls
@@ -306,6 +308,7 @@ function Roster() {
           <GroupFields group={form.event_group} second={form.event_group_2}
             onChange={(event_group, event_group_2) => setForm({ ...form, event_group, event_group_2 })} />
           <button>Save</button>
+          </div>
         </form>
       )}
       {error && <div className="err">{error}</div>}
@@ -358,7 +361,12 @@ function Roster() {
             <section key={s.name} className={`roster-section by-${split}`}>
               {s.name && (
                 <h2>
-                  <button type="button" className="section-head" aria-expanded={isOpen(s.name)} onClick={() => fold(s.name)}>
+                  <button type="button" className="section-head" aria-expanded={isOpen(s.name)} onClick={(e) => {
+                    // Folded partway down its list: go back to its heading, not somewhere further down the page.
+                    const box = e.currentTarget.closest("section");
+                    fold(s.name);
+                    if (box && box.getBoundingClientRect().top < 0) requestAnimationFrame(() => box.scrollIntoView());
+                  }}>
                     <span className="section-name">{s.name}</span>
                     <span className="section-count">{s.rows.length}<span className="word"> {s.rows.length === 1 ? "athlete" : "athletes"}</span></span>
                     <span className="chevron" aria-hidden>▾</span>
