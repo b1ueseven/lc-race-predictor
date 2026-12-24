@@ -2,9 +2,10 @@
 
 import { Prediction, Predictions, Profile } from "@/lib/api";
 import { HowItWorks } from "@/components/HowItWorks";
-import { eventName, fmtTime, shortDate } from "@/lib/format";
+import { eventName, fmtTime, shortDate, timeDiff } from "@/lib/format";
 
 const FATIGUE = ["Fatigue 1 (Fresh)", "Fatigue 2", "Fatigue 3 (Normal)", "Fatigue 4", "Fatigue 5 (Exhausted)"];
+const FATIGUE_EVENTS = ["100m", "200m", "400m"]; // the ones the Fatigue menu changes
 const ORDER = ["100m", "200m", "400m", "800m", "1600m"];
 
 export function PredictionsPanel({ data, seasonBests, type, setType, types, fatigue, setFatigue }: {
@@ -14,23 +15,24 @@ export function PredictionsPanel({ data, seasonBests, type, setType, types, fati
   const preds = [...data.predictions].sort((a, b) => ORDER.indexOf(a.event) - ORDER.indexOf(b.event));
   const own = preds.filter((p) => p.has_own_mark);
   const other = preds.filter((p) => !p.has_own_mark);
+  const tires = preds.some((p) => FATIGUE_EVENTS.includes(p.event));
   return (
     <div className="panel">
       <div className="row between">
         <h2 style={{ margin: 0 }}>Predictions</h2>
-        <div className="row">
+        <div className="row pred-picks">
           <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Prediction type">
             {types.map((t) => <option key={t}>{t}</option>)}
           </select>
-          <select value={fatigue} onChange={(e) => setFatigue(Number(e.target.value))} aria-label="Fatigue level">
+          {tires && <select value={fatigue} onChange={(e) => setFatigue(Number(e.target.value))} aria-label="Fatigue level">
             {FATIGUE.map((label, i) => <option key={label} value={i + 1}>{label}</option>)}
-          </select>
+          </select>}
         </div>
       </div>
       {type === "Next Season Potential" && (
         <p className="muted small">Next spring&apos;s likely season best. For the 800m and 1600m it comes from last spring and this fall&apos;s cross country.</p>
       )}
-      {fatigue !== 3 && (
+      {tires && fatigue !== 3 && (
         <p className="muted small">Fatigue changes the 100m, 200m and 400m here only. It isn&apos;t saved or used on other pages.</p>
       )}
       {(data.notes ?? []).map((n) => <p key={n} className="muted small">{n}</p>)}
@@ -39,7 +41,7 @@ export function PredictionsPanel({ data, seasonBests, type, setType, types, fati
       ) : (
         <div className="table-scroll"><table style={{ marginTop: 10 }}>
           <thead>
-            <tr><th>Event</th><th className="num">Most Likely</th><th className="num">Likely Range</th><th className="num">Season Best</th><th className="hide-mobile"></th></tr>
+            <tr><th>Event</th><th className="num">Predicted</th><th className="num">Likely Range</th><th className="num">Season Best</th><th className="hide-mobile"></th></tr>
           </thead>
           <tbody>
             {own.map((p) => <PredRow key={p.event} p={p} sb={seasonBests[p.event]} />)}
@@ -52,7 +54,8 @@ export function PredictionsPanel({ data, seasonBests, type, setType, types, fati
       )}
       {preds.length > 0 && (
         <p className="muted small" style={{ margin: "10px 0 0" }}>
-          About 80% of real races landed inside the likely range when these models were tested. Estimates, not guarantees.
+          The bar is the likely range, the colored line is the predicted time and the dark line is the season best. Faster is to the
+          right. About 80% of real races landed inside the likely range when these models were tested. Estimates, not guarantees.
         </p>
       )}
       {data.errors.map((e) => <div key={e.event} className="warnbox" style={{ marginTop: 8 }}>{eventName(e.event)}: {e.message}</div>)}
@@ -74,6 +77,21 @@ function Inputs({ p }: { p: Prediction }) {
   );
 }
 
+const STRIP_SPAN = 0.085; // the scale runs this far either side of the predicted time
+
+/** The likely range to scale, with the predicted time in the middle and the season best. Faster is to the right. */
+function RangeStrip({ p, sb }: { p: Prediction; sb?: number }) {
+  const W = 120;
+  const x = (t: number) => Math.max(2, Math.min(W - 2, W / 2 + ((p.prediction - t) / p.prediction / STRIP_SPAN) * (W / 2)));
+  return (
+    <svg className="strip" width={W} height={16} aria-hidden>
+      <rect className="strip-range" x={x(p.range_high)} y={3} width={x(p.range_low) - x(p.range_high)} height={10} />
+      {sb && <rect className="strip-best" x={x(sb) - 1.5} y={3} width={3} height={10} />}
+      <rect className="tg-line" x={W / 2 - 1.25} y={0} width={2.5} height={16} />
+    </svg>
+  );
+}
+
 function WorkoutEffect({ w }: { w: NonNullable<Prediction["workouts"]> }) {
   const reps = w.distance_m === 30 ? "flying 30s" : `${w.distance_m}s`;
   return (
@@ -87,7 +105,7 @@ function PredRow({ p, sb }: { p: Prediction; sb?: number }) {
       <tr>
         <td><b>{eventName(p.event)}</b></td>
         <td className="num"><b>{fmtTime(p.prediction)}</b></td>
-        <td className="num range">{fmtTime(p.range_low)}–{fmtTime(p.range_high)}</td>
+        <td className="num range">{fmtTime(p.range_low)}–{fmtTime(p.range_high)}<RangeStrip p={p} sb={sb} /></td>
         <td className="num">{sb ? fmtTime(sb) : ""}</td>
         <td className="hide-mobile">
           <Inputs p={p} />
@@ -129,7 +147,7 @@ export function OpportunityPanel({ profile }: { profile: Profile }) {
         </p>
       ) : null}
       <div className="table-scroll"><table>
-        <thead><tr><th>Event</th><th className="num">Best</th><th className="num" title="Expected from the athlete's other events">Expected</th><th className="num">Gap</th><th className="hide-mobile" style={{ width: "30%" }}></th></tr></thead>
+        <thead><tr><th>Event</th><th className="num">Best</th><th className="num" title="Expected from the athlete's other events">Expected</th><th className="num" style={{ width: "34%" }}>Gap</th></tr></thead>
         <tbody>
           {profile.events.map((r) => {
             const pct = (Math.min(Math.abs(r.spreads), max) / max) * 50;
@@ -138,14 +156,13 @@ export function OpportunityPanel({ profile }: { profile: Profile }) {
             const color = !behind ? "var(--good)" : profile.biggest_gap === r.event ? "var(--bad)" : "var(--muted)";
             return (
               <tr key={r.event}>
-                <td>{r.label.replace(/ \(.*\)/, "")}{profile.biggest_gap === r.event && <span className="badge" style={{ marginLeft: 6 }}>Biggest Gap</span>}</td>
+                <td>{r.label.replace(/ \(.*\)/, "")}{profile.biggest_gap === r.event && <div><span className="badge bad-text">Biggest Gap</span></div>}</td>
                 <td className="num">{fmtTime(r.mark)}</td>
                 <td className="num">{fmtTime(r.expected)}</td>
-                <td className="num" style={{ color }}>{Math.abs(r.gap) < 0.005 ? "0.00" : `${r.gap > 0 ? "+" : ""}${r.gap.toFixed(2)}`}</td>
-                <td className="hide-mobile">
-                  <div className="gapbar" title={`${r.spreads.toFixed(1)} typical spreads ${behind ? "behind" : "ahead"}`}>
-                    <span style={{ left: behind ? "50%" : `${50 - pct}%`, width: `${pct}%`, background: color }} />
-                  </div>
+                <td className="num nowrap" style={{ color }}>{timeDiff(r.gap)}
+                  <span className="gapbar" title={`${Math.abs(r.spreads).toFixed(1)} typical spreads ${behind ? "behind" : "ahead"}`}>
+                    <span style={{ left: behind ? `${50 - pct}%` : "50%", width: `${pct}%`, background: color }} />
+                  </span>
                 </td>
               </tr>
             );
@@ -153,7 +170,7 @@ export function OpportunityPanel({ profile }: { profile: Profile }) {
         </tbody>
       </table></div>
       <HowItWorks>
-        Expected is the time the athlete&apos;s other events point to. A positive gap means slower than expected. An event is
+        Expected is the time the athlete&apos;s other events point to. The bar shows how far ahead (right) or behind (left) that is. An event is
         flagged, in red, only when it is at least one typical spread behind. This compares the athlete&apos;s marks today. It
         doesn&apos;t forecast which event will improve most.
         {profile.notes.map((n) => <p key={n} style={{ margin: "6px 0 0" }}>{n}</p>)}

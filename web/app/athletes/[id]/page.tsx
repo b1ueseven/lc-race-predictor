@@ -3,6 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { GroupFields, groupLabel } from "@/components/EventGroups";
+import { PageTop } from "@/components/PageTop";
 import Shell from "@/components/Shell";
 import { OpportunityPanel, PredictionsPanel } from "@/components/Insights";
 import { RaceForm, WorkoutForm } from "@/components/LogForms";
@@ -118,18 +119,15 @@ function AthletePage() {
   const isCurrent = seasonId === info.current_season_id;
   const totalRaces = raceYears ? raceYears.reduce((n, y) => n + y.races, 0) : info.seasons.reduce((n, s) => n + (s.races ?? 0), 0);
   const isNew = totalRaces === 0; // nothing to predict from yet: lead with logging or importing a race
+  // Your Prediction goes under the shorter column, so neither ends in a long gap.
+  const longList = (preds?.predictions.length ?? 0) > 3;
+  const yours = coachView && <CoachPanel athleteId={a.id} view={coachView} meta={meta} onChange={() => { loadCoach(); loadHist(); }} />;
   const nextYear = raceYears?.find((y) => !(y.year in yearRaces) && (loadedYears.length === 0 || y.year < loadedYears[loadedYears.length - 1]));
 
   return (
     <div className="stack">
-      <div className="row between">
-        <div>
-          <h1>{a.name}{!a.active && <span className="badge grey" style={{ marginLeft: 8 }}>Inactive</span>}</h1>
-          <div className="muted small">
-            {sexLabel(a.sex)}{a.grad_year ? ` · Class of ${a.grad_year}` : ""}{groupLabel(a) ? ` · ${groupLabel(a)}` : ""}{a.code ? ` · ID ${a.code}` : ""}
-          </div>
-        </div>
-        <div className="row athlete-actions">
+      <PageTop className="athlete-actions" title={<>{a.name}{!a.active && <span className="badge">Inactive</span>}</>}
+        sub={<>{sexLabel(a.sex)}{a.grad_year ? ` · Class of ${a.grad_year}` : ""}{groupLabel(a) ? ` · ${groupLabel(a)}` : ""}{a.code ? ` · ID ${a.code}` : ""}</>}>
           {!isNew && <button className="show-mobile" onClick={goLog}>Log a Race</button>}
           {!isNew && <label className="season-pick">Season
             <select value={seasonId ?? ""} onChange={(e) => setSeasonId(Number(e.target.value))}>
@@ -138,22 +136,22 @@ function AthletePage() {
           </label>}
           {!isNew && <button className="secondary" onClick={() => router.push(`/athletes/${a.id}/report`)}>Share<span className="hide-mobile"> Report</span></button>}
           <button className="secondary" onClick={() => setEditing(!editing)}>Edit<span className="hide-mobile"> Athlete</span></button>
-        </div>
-      </div>
+      </PageTop>
 
       {editing && <EditAthlete athlete={a} onDone={(deleted) => { if (deleted) router.push("/roster"); else { setEditing(false); loadInfo(); loadPreds(); } }} />}
 
       {info.new_prs.length > 0 && <NewPrs prs={info.new_prs} />}
 
-      {/* Top: predictions beside Furthest Behind and Your Prediction, both columns ending level (phones: one column, in that order). */}
-      {!isNew && <div className="grid2 level">
+      {/* The app's times and the coach's own, beside Furthest Behind (phones: one column, in that order). */}
+      {!isNew && <div className="grid2">
         <div className="stack">
           {preds && <PredictionsPanel data={preds} seasonBests={hist?.season_bests ?? {}} type={type} setType={setType} types={meta.prediction_types}
             fatigue={fatigue} setFatigue={setFatigue} />}
+          {!longList && yours}
         </div>
         <div className="stack">
           {preds && <OpportunityPanel profile={preds.profile} />}
-          {coachView && <CoachPanel athleteId={a.id} view={coachView} meta={meta} onChange={() => { loadCoach(); loadHist(); }} />}
+          {longList && yours}
         </div>
       </div>}
 
@@ -176,7 +174,7 @@ function AthletePage() {
         {logTab === "workout" && <WorkoutForm athleteId={a.id} meta={meta} onSaved={afterChange} />}
       </div>
 
-      {isNew && coachView && coachView.picks.length > 0 && <CoachPanel athleteId={a.id} view={coachView} meta={meta} onChange={() => { loadCoach(); loadHist(); }} />}
+      {isNew && coachView && coachView.picks.length > 0 && yours}
 
       {(!isNew || (hist?.workouts.length ?? 0) > 0) && <div className="panel">
         <button className="collapse-head" aria-expanded={histOpen} onClick={toggleHistory}>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import CalendarNotice from "@/components/CalendarNotice";
+import { PageTop } from "@/components/PageTop";
 import Shell from "@/components/Shell";
 import { blankMeet, MeetFields, MeetForm } from "@/components/MeetFields";
 import { api, MeetSummary } from "@/lib/api";
@@ -57,15 +58,9 @@ function MeetsPage() {
   const past = (data?.meets ?? []).filter((m) => m.date < t);
   return (
     <div className="stack">
-      <div className="row between">
-        <div style={{ flex: "1 1 320px" }}>
-          <h1>Meets</h1>
-          <p className="muted small" style={{ margin: 0 }}>
-            Plan a meet: enter athletes and see each one&apos;s predicted time, and build relays from the fastest predicted legs.
-          </p>
-        </div>
-        <Link href="/meets/import"><button type="button" className="secondary">Import from Athletic.net</button></Link>
-      </div>
+      <PageTop title="Meets" sub="Enter athletes to see each one&apos;s predicted time, and build relays from the fastest legs.">
+        <Link href="/meets/import"><button type="button" className="secondary">Import Meets</button></Link>
+      </PageTop>
       <CalendarNotice showProblem />
       <div className="grid2">
         <div className="stack">

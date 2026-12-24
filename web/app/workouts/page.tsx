@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HowItWorks } from "@/components/HowItWorks";
+import { PageTop } from "@/components/PageTop";
 import Shell, { useMe } from "@/components/Shell";
 import { EVENT_GROUPS } from "@/components/EventGroups";
 import { api, ApiError } from "@/lib/api";
@@ -168,10 +169,7 @@ function WorkoutsPage() {
   const recent = data.recent;
   return (
     <div className="stack practice">
-      <div>
-        <h1>{f.editing ? "Fix a Workout" : "Log a Workout"}</h1>
-        <p className="muted small" style={{ margin: 0 }}>One workout, everyone who ran it, all their times.</p>
-      </div>
+      <PageTop title={f.editing ? "Fix a Workout" : "Log a Workout"} sub="One workout, everyone who ran it, all their times." />
       {saved && (
         <div className="saved-bar" role="status">
           <span>{saved.text}</span>

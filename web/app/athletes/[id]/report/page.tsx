@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { PageTop } from "@/components/PageTop";
 import Shell from "@/components/Shell";
 import { AthleteReport } from "@/components/AthleteReport";
 import { api, Report, ReportOptions, ShareLink, SHARE_STATUS, shareUrl } from "@/lib/api";
@@ -59,14 +60,10 @@ function ReportPage() {
 
   return (
     <div className="stack">
-      <div className="row between no-print">
-        <div>
-          <Link href={`/athletes/${id}`} className="small">← Back to athlete</Link>
-          <h1 style={{ marginTop: 4 }}>Athlete Report</h1>
-          <div className="muted small">A one-page summary to print, save as a PDF, or share by link with the athlete, family or college coaches.</div>
-        </div>
+      <PageTop back={<Link href={`/athletes/${id}`}>← Back to Athlete</Link>} title="Athlete Report"
+        sub="A one-page summary to print, save as a PDF, or share by link with the athlete, family or college coaches.">
         <button onClick={() => window.print()}>Print / Save PDF</button>
-      </div>
+      </PageTop>
 
       <div className="report-layout">
         <div className="panel report-controls no-print">

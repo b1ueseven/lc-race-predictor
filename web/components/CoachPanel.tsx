@@ -3,9 +3,7 @@
 import { useState } from "react";
 import { AccuracyRow, api, CoachView, Meta, Pick, TimelineRow } from "@/lib/api";
 import { HowItWorks } from "@/components/HowItWorks";
-import { eventName, fmtTime, parseTime, shortDate, today, windClass } from "@/lib/format";
-
-const diff = (e: number) => `${e > 0 ? "+" : ""}${e.toFixed(2)}`;
+import { eventName, fmtTime, parseTime, shortDate, timeDiff, today, windClass } from "@/lib/format";
 
 // The coach's own locked-in prediction for an upcoming race: the form (opened when wanted) and its history.
 export function CoachPanel({ athleteId, view, meta, onChange }: {
@@ -77,13 +75,13 @@ function PickForm({ athleteId, meta, onSaved, picks }: { athleteId: number; meta
           {(all ? picks : picks.slice(0, PICKS_SHOWN)).map((p) => (
             <li key={p.id}>
               <div className="pick-main">
-                <span>{eventName(p.event)} <b className="mono">{fmtTime(p.mark)}</b></span>
+                <span>{eventName(p.event)} <b>{fmtTime(p.mark)}</b></span>
                 <span className="muted small" title={p.created_at ? `Set ${new Date(p.created_at).toLocaleDateString()}${p.entered_by ? ` by ${p.entered_by}` : ""}` : undefined}>
                   {shortDate(p.race_date)}{p.meet ? ` · ${p.meet}` : ""}
                 </span>
               </div>
               <div className="pick-side small">
-                {p.result !== null && <span>Ran <b className={`mono ${windClass(p.result_wind) ?? ""}`}>{fmtTime(p.result)}</b>{p.error !== null && <span style={{ color: p.error < 0 ? "var(--good)" : "var(--muted)" }}> ({diff(p.error)})</span>}</span>}
+                {p.result !== null && <span>Ran <b className={windClass(p.result_wind)}>{fmtTime(p.result)}</b>{p.error !== null && <span style={{ color: p.error < 0 ? "var(--good)" : "var(--muted)" }}> · {timeDiff(p.error)}</span>}</span>}
                 {p.locked ? (p.result === null && <span className="muted">🔒 Locked</span>) : (
                   <span className="nowrap">
                     <button className="link" onClick={() => { setOpen(true); setF({ id: p.id, event: p.event, race_date: p.race_date, time: fmtTime(p.mark), meet: p.meet ?? "", notes: p.notes ?? "" }); }}>Edit</button>{" · "}
@@ -120,7 +118,7 @@ export function AccuracyTab({ rows, accuracy }: { rows: TimelineRow[]; accuracy:
   const formulaCols = [...new Map(rows.flatMap((r) => r.formulas).map((f) => [f.formula_id, f.name])).entries()];
   const hasPick = rows.some((r) => r.pick);
   const cell = (p: number | null | undefined, e: number | null | undefined) => p === null || p === undefined ? <span className="muted">–</span> : (
-    <>{fmtTime(p)} <span className="small" style={{ color: (e ?? 0) < 0 ? "var(--good)" : "var(--muted)" }}>({diff(e ?? 0)})</span></>
+    <>{fmtTime(p)} <span className="small" style={{ color: (e ?? 0) < 0 ? "var(--good)" : "var(--muted)" }}>{timeDiff(e ?? 0)}</span></>
   );
   return (
     <>
@@ -145,15 +143,15 @@ export function AccuracyTab({ rows, accuracy }: { rows: TimelineRow[]; accuracy:
       <ul className="picks show-mobile">
         {rows.map((t, i) => (
           <li key={i} className="race-sources">
-            <div className="row between"><span>{eventName(t.event)} <b className={`mono ${windClass(t.wind) ?? ""}`}>{fmtTime(t.actual)}</b></span><span className="muted small">{shortDate(t.date)}</span></div>
-            <div className="row between small"><span className="muted">App Model</span><span>{cell(t.predicted, t.error)}{t.in_range === false && <span className="muted"> outside range</span>}</span></div>
+            <div className="row between"><span>{eventName(t.event)} <b className={windClass(t.wind)}>{fmtTime(t.actual)}</b></span><span className="muted small">{shortDate(t.date)}</span></div>
+            <div className="row between small"><span className="muted">Predicted</span><span>{cell(t.predicted, t.error)}{t.in_range === false && <span className="muted"> · outside range</span>}</span></div>
             {t.formulas.map((x) => <div key={x.formula_id} className="row between small"><span className="muted">{x.name}</span><span>{cell(x.predicted, x.error)}</span></div>)}
             {t.pick && <div className="row between small"><span className="muted">Your Prediction</span><span>{cell(t.pick.predicted, t.pick.error)}</span></div>}
           </li>
         ))}
       </ul>
       <div className="table-scroll hide-mobile"><table>
-        <thead><tr><th>Date</th><th>Event</th><th className="num">Result</th><th className="num">App Model</th>
+        <thead><tr><th>Date</th><th>Event</th><th className="num">Result</th><th className="num">Predicted</th>
           {formulaCols.map(([id, name]) => <th key={id} className="num">{name}</th>)}
           {hasPick && <th className="num">Your Prediction</th>}</tr></thead>
         <tbody>
@@ -161,7 +159,7 @@ export function AccuracyTab({ rows, accuracy }: { rows: TimelineRow[]; accuracy:
             <tr key={i}>
               <td className="nowrap">{shortDate(t.date)}</td><td>{eventName(t.event)}</td>
               <td className="num"><b className={windClass(t.wind)}>{fmtTime(t.actual)}</b></td>
-              <td className="num nowrap">{cell(t.predicted, t.error)}{t.in_range !== null && <div className="small">{t.in_range ? <span className="ok">in range</span> : <span className="muted">outside range</span>}</div>}</td>
+              <td className="num nowrap">{cell(t.predicted, t.error)}{t.in_range === false && <div className="small muted">Outside {fmtTime(t.range_low)}–{fmtTime(t.range_high)}</div>}</td>
               {formulaCols.map(([id]) => { const f = t.formulas.find((x) => x.formula_id === id); return <td key={id} className="num nowrap">{cell(f?.predicted, f?.error)}</td>; })}
               {hasPick && <td className="num nowrap">{cell(t.pick?.predicted, t.pick?.error)}</td>}
             </tr>
@@ -169,7 +167,7 @@ export function AccuracyTab({ rows, accuracy }: { rows: TimelineRow[]; accuracy:
         </tbody>
       </table></div>
       <p className="muted small">
-        In brackets: result minus prediction (negative means faster than predicted). The app model and your formulas are replayed on the
+        Beside each time is how much faster or slower the athlete ran. The app&apos;s predicted times and your formulas are worked out from the
         marks logged before each race. Your predictions are exactly what you locked in.
       </p>
     </>

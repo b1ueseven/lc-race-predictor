@@ -5,8 +5,8 @@ import { APP_NAME, Wordmark } from "@/components/Brand";
 import { DemoButton } from "@/components/Demo";
 import { OpportunityPanel } from "@/components/Insights";
 import { RaceChart } from "@/components/ProgressChart";
-import { TrendMark } from "@/components/Spark";
 import { ThemePicker } from "@/components/Theme";
+import { TrendPct } from "@/components/Trend";
 import { Profile, ProgressEvent, TrendName, TrendRow } from "@/lib/api";
 import { eventName, fmtTime } from "@/lib/format";
 import { DATA, VERSUS } from "@/lib/front-numbers";
@@ -30,14 +30,14 @@ function Lanes() {
     <svg className="front-lanes" viewBox="0 0 620 560" aria-hidden>
       {lanes.map((r) => <path key={r} d={`M ${620 - r} 560 A ${r} ${r} 0 0 1 620 ${560 - r}`} />)}
       <line x1={620 - lanes[8]} y1={520} x2={620 - lanes[0]} y2={520} />
-      {lanes.slice(0, 8).map((r, i) => <text key={r} x={620 - r - 23} y={506} textAnchor="middle">{i + 1}</text>)}
+      {lanes.slice(0, 5).map((r, i) => <text key={r} x={620 - r - 23} y={506} textAnchor="middle">{i + 1}</text>)}
     </svg>
   );
 }
 
 function Trend({ rows, title, trend }: { rows: TrendRow[]; title: string; trend: TrendName }) {
   return (
-    <div className={`panel home-card trend-card ${trend}`}>
+    <div className={`panel trend-card ${trend}`}>
       <h3 style={{ margin: "0 0 4px" }}>{title}</h3>
       <ul className="home-list">
         {rows.map((r) => (
@@ -46,7 +46,7 @@ function Trend({ rows, title, trend }: { rows: TrendRow[]; title: string; trend:
               <b>{r.name}</b>
               <span className="muted small">{r.event_name} · SB {fmtTime(r.season_best)}</span>
             </div>
-            <TrendMark r={r} />
+            <TrendPct r={r} />
           </li>
         ))}
       </ul>
@@ -57,8 +57,7 @@ function Trend({ rows, title, trend }: { rows: TrendRow[]; title: string; trend:
 export default function FrontPage() {
   return (
     <div className="front">
-      <div className="front-field">
-        <Lanes />
+      <div className="front-topbar">
         <header className="front-top">
           <Wordmark className="front-brand" />
           <span className="front-top-actions">
@@ -66,6 +65,9 @@ export default function FrontPage() {
             <Link href="/login" className="front-login">Log In</Link>
           </span>
         </header>
+      </div>
+      <div className="front-field">
+        <Lanes />
         <div className="front-hero">
           <h1>What Are Your Athletes Capable of Becoming?</h1>
           <p>
@@ -87,7 +89,7 @@ export default function FrontPage() {
           </div>
           <RaceChart ev={chart} idle={0} />
           <p className="muted small" style={{ margin: "8px 0 0" }}>
-            The bar is the likely range going into the race, and the dot is what the athlete ran. Some races land outside it.
+            The gray bar is the likely range going into the race, and the dot is what the athlete ran. Some races land outside it.
           </p>
         </section>
 
@@ -131,7 +133,7 @@ export default function FrontPage() {
           <div className="panel">
             <h3 style={{ margin: "0 0 4px" }}>{entries.meet}: Boys {eventName(entries.event)}</h3>
             <table>
-              <thead><tr><th>Athlete</th><th className="num">Expected</th><th className="num hide-mobile">Likely Range</th><th className="num">Season Best</th></tr></thead>
+              <thead><tr><th>Athlete</th><th className="num">Predicted</th><th className="num hide-mobile">Likely Range</th><th className="num">Season Best</th></tr></thead>
               <tbody>
                 {entries.rows.map((r) => (
                   <tr key={r.name}>

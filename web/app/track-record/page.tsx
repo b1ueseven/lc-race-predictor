@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { HowItWorks } from "@/components/HowItWorks";
+import { PageTop } from "@/components/PageTop";
 import Shell, { useMe } from "@/components/Shell";
 import { api, TrackCompare, TrackRace, TrackRecord } from "@/lib/api";
-import { eventName, fmtTime, shortDate, windClass } from "@/lib/format";
+import { eventName, fmtTime, shortDate, timeDiff, windClass } from "@/lib/format";
 
 const EVENTS = ["100m", "200m", "400m", "800m", "1600m"];
 const LAST_RACED = {
@@ -39,11 +40,10 @@ function TrackRecordPage() {
   const nothing = data !== null && data.overall.races === 0;
   return (
     <div className="stack">
+      <PageTop title="Track Record" sub="How close the app&apos;s predictions come to what your athletes actually run." />
       <div>
-        <h1>Track Record</h1>
-        <p className="muted small" style={{ margin: 0 }}>How close the app&apos;s predictions come to what your athletes actually run.</p>
         {demo && (
-          <p className="warnbox" style={{ margin: "10px 0 0" }}>
+          <p className="warnbox" style={{ margin: "0 0 10px" }}>
             The demo team&apos;s races are made up. See how the app does on <Link href="/welcome#accuracy">real high school races</Link>.
           </p>
         )}
@@ -127,7 +127,7 @@ function Overall({ data, event }: { data: TrackRecord; event: string }) {
         <div className="stat-block">
           <div className="stat-label">In Range</div>
           <div className="stat-value">{pct(o.in_range_pct)}</div>
-          <div className="stat-sub">Ran inside the predicted range. About {data.range_pct}% is expected</div>
+          <div className="stat-sub">Ran inside the predicted range. The aim is about {data.range_pct}%</div>
         </div>
         <div className="stat-block">
           <div className="stat-label">Faster Than Predicted</div>
@@ -231,7 +231,6 @@ function Races({ races }: { races: TrackRecord["races"] }) {
   const [tab, setTab] = useState<"latest" | "biggest">("latest");
   const [all, setAll] = useState(false);
   const list = all ? races[tab] : races[tab].slice(0, SHOWN);
-  const diff = (r: TrackRace) => (r.error === 0 ? "Exact" : `${fmtTime(Math.abs(r.error))} ${r.error < 0 ? "faster" : "slower"}`);
   return (
     <div className="panel">
       <h2>Individual Races</h2>
@@ -242,7 +241,7 @@ function Races({ races }: { races: TrackRecord["races"] }) {
       <div className="table-scroll"><table className="accuracy">
         <thead><tr>
           <th>Athlete</th><th className="hide-mobile">Event</th><th className="hide-mobile">Date</th><th className="num">Predicted</th>
-          <th className="num hide-mobile">Predicted Range</th><th className="num">Ran</th><th className="num">Difference</th>
+          <th className="num hide-mobile">Likely Range</th><th className="num">Ran</th><th className="num">Difference</th>
         </tr></thead>
         <tbody>
           {list.map((r) => {
@@ -255,7 +254,7 @@ function Races({ races }: { races: TrackRecord["races"] }) {
                 <td className="num">{fmtTime(r.predicted)}</td>
                 <td className="num nowrap muted hide-mobile">{fmtTime(r.range_low)} – {fmtTime(r.range_high)}</td>
                 <td className="num"><b className={windClass(r.wind)}>{fmtTime(r.actual)}</b></td>
-                <td className="num nowrap"><span className={r.error < 0 ? "good-text" : "muted"}>{diff(r)}</span></td>
+                <td className="num nowrap"><span className={r.error < 0 ? "good-text" : "muted"}>{r.error === 0 ? "Exact" : timeDiff(r.error)}</span></td>
               </tr>
             );
           })}

@@ -22,8 +22,7 @@ export function NewPrs({ prs }: { prs: StandingPr[] }) {
       <ul>
         {prs.map((p) => (
           <li key={p.id}>
-            <span className="badge new-pr">New PR</span>
-            <span className="new-pr-event">{eventName(p.event)}</span>
+            <span className="new-pr-event">{eventName(p.event)}</span> <span className="badge new-pr">New PR</span>
             <span className={`new-pr-time ${windClass(p.wind) ?? ""}`}>{fmtTime(p.mark)}{p.hand_timed && " h"}</span>
             <span className="new-pr-sub small">
               <b className="good-text">{prGain(p.improvement)} faster</b> <span className="muted">than {fmtTime(p.previous)} · {[p.meet, usDate(p.date)].filter(Boolean).join(" · ")}</span>

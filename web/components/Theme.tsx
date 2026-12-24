@@ -142,7 +142,7 @@ export function ThemePicker({ compact = false, account = false }: { compact?: bo
       {open && (
         <div className="theme-pop" role="dialog" aria-label="Theme">
           <div>
-            <div className="title">Accent color</div>
+            <div className="title">Accent Color</div>
             <div className="swatches">
               {PRESETS.map((p) => (
                 <button key={p.hex} type="button" title={p.name} aria-label={p.name}

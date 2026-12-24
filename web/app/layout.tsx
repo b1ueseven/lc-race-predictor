@@ -4,8 +4,9 @@ import { APP_NAME } from "@/components/Brand";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
-const sans = Geist({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
-// Headings, team names and big numbers. Everything else stays in Geist.
+// Athlete reports only (.report), so a sheet a family already has still looks and prints the same.
+const sans = Geist({ subsets: ["latin"], variable: "--font-sans", display: "swap", preload: false });
+// Everything in the app: the typeface the Gressen lettering is drawn from.
 const display = Mona_Sans({ subsets: ["latin"], axes: ["wdth"], variable: "--font-display", display: "swap" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
 
@@ -17,8 +18,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fafafa" },
-    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
+    { media: "(prefers-color-scheme: light)", color: "#0f1213" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0c0d" },
   ],
 };
 

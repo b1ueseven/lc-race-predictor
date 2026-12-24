@@ -142,8 +142,8 @@ Groups are for sorting and summaries only; they never change a prediction.
 ## Accounts and passwords
 
 * **Change Password** is on the account page (`/account`), opened from the coach's name in the top bar or
-  their row on the Coaches page. It needs the current password and logs the coach out everywhere else.
-* A password typed by a head coach (Add a Coach, or **Reset Password** on the Coaches page) is temporary.
+  their row on Team Settings. It needs the current password and logs the coach out everywhere else.
+* A password typed by a head coach (Add a Coach, or **Reset Password** on Team Settings) is temporary.
   The API refuses everything else until the coach has chosen their own.
 * A head coach can reset any other coach on the team. There is no reset by email yet, so a team whose only
   head coach forgets their password is locked out. Add a second head coach to avoid that.
@@ -213,9 +213,8 @@ Relay splits are left out; hand times are plotted with the FAT adjustment.
 Cross country and events the app doesn't predict show races only. Faster is
 higher. With many races the chart scrolls sideways and the time axis stays
 put. Above the chart: best, change between the first and latest season
-bests of the main season kind, how often the athlete beat the app, and
-Current Fitness. Below: a season table (change against the last season of
-the same kind, indoor against indoor).
+bests of the main season kind, and how often the athlete was faster than
+predicted. Below: a season table with each season's trend.
 
 Current Fitness after a long gap is slower and wider than the last race's
 range on purpose: the middle-distance model counts days since the last race,
@@ -232,15 +231,16 @@ The **Meets** page lists upcoming and past meets. On a meet:
 
 * **Entries.** Each event is one line with its top three; tap it to open. Add Entries is at the top: pick an event and Boys or Girls to see every active athlete ranked by predicted time (events without a
   model, such as hurdles or the 3200, are ranked by season best, then best of the past year). Tick athletes to enter
-  them. Each entry shows the app's Expected time and range, the coach's own prediction (Lock In right on the meet page;
+  them. Each entry shows the app's Predicted time and range, the coach's own prediction (Lock In right on the meet page;
   it is the same record as on the athlete page and locks the same way), season best and best of the past year.
 * **Upcoming vs past.** An upcoming meet predicts from today's marks. Once the meet day comes, predictions use only
-  races logged before it. From meet day on, results lead: a summary (results in, PRs, how many beat Expected, how many
+  races logged before it. From meet day on, results lead: a summary (results in, PRs, how many were faster than predicted, how many
   landed in range), then each event ranked by result. A missing result can be typed right in the table; it is saved as a
   race on the athlete's page (date, venue and name come from the meet) and can be undone there. Outdoor sprints also get an
   optional Wind box once a time is typed. PR means faster than
   every earlier logged race in the event, so a first race isn't one. PRs are listed by name under the summary, counted
-  on each event's line and tagged in solid green in the table. Add Entries moves to the bottom after meet day.
+  on each event's line and tagged in green in the table. Events with two or more results also get a strip with
+  every result to scale. On past meets the range shows only for a result outside it. Add Entries moves to the bottom after meet day.
 * **Championship meet.** Uses Championship/Tapered for 100/200/400 and Current Fitness for 800/1600.
 * **Relays.** 4x100, 4x200, 4x400 and 4x800, teams A to D. Each is one line with its names and estimated time; tap it
   to change legs. "Fill Fastest 4" puts the four fastest predicted athletes
@@ -260,7 +260,7 @@ Code: `server/coach_api/meets.py`, `routers/meets.py` (tables `meets`, `meet_ent
 
 ### Importing meets
 
-**Import from Athletic.net** on the Meets page takes the team calendar's Subscribe link, its downloaded .ics file, or
+**Import Meets** on the Meets page takes the team calendar's Subscribe link, its downloaded .ics file, or
 a copied schedule, and shows every meet before saving. Athletic.net pages are never scraped and no login is asked for.
 
 * The link is saved for the team. It is fetched when a coach opens the import page or presses Check for Changes, and by
@@ -292,7 +292,7 @@ Code: `server/coach_api/calendar_import.py`, `routers/calendar.py` (tables `team
 * Model training pools every team's data, de-identified
   (`server/coach_api/training.py`): no names, athlete IDs, notes, meet
   names or team; each athlete is a keyed hash. A head coach can switch
-  their team out on the Coaches page (on by default).
+  their team out on Team Settings (on by default).
 * Stored per athlete: name, Boys/Girls, grad year, event group, optional
   team athlete ID and notes, and what coaches log. No birthdates, contact
   details or school IDs.
@@ -324,7 +324,7 @@ shows the athlete ID, notes, workouts, mileage or coach picks.
 * counts views, so coaches can see whether it was opened;
 * is sent with `X-Robots-Tag: noindex` and `Referrer-Policy: no-referrer`.
 
-The Coaches page lists every link the team has made, with **Turn Off** and
+Team Settings lists every link the team has made, with **Turn Off** and
 **Turn Off All**. Any coach on the team can make or turn off links.
 
 ## Production
@@ -348,7 +348,7 @@ Step-by-step account setup: docs/DEPLOY.md. In short:
 
 ## Pasting a season from Athletic.net
 
-Import > "Import an Athletic.net season" (also linked from the roster) takes a team's season results page copied
+Import > **A Season from Athletic.net** (`/import?from=athletic`) takes a team's season results page copied
 by hand from Athletic.net (one sex, one season). Nothing is fetched from
 Athletic.net, whose terms forbid automated collection.
 
@@ -430,11 +430,12 @@ latest season with races, when the current one has none yet):
 * **Line colors**: green improving, yellow flat, red declining, grey when it is
   too early to call. They follow the label, never the theme color. The Progress chart uses the same rule for
   each event and season.
-* **The small line** (`components/Spark.tsx`) starts at the time the percentage
-  is measured from (also the dashed level) and follows the season best race by
-  race, so it always ends on the side the percentage says. Faint dots are the
-  slower races. Its height covers at least 4%, so a flat season looks level.
-* **Closest to a PR**: Most Likely time (today's prediction) within
+* **Team graph** (`components/TeamGraph.tsx`), first on the page: every athlete in those three lists as one mark, by the
+  same percentage, faster to the right. Clicking or tapping a mark (or the arrow keys) names the athlete. Names show beside
+  the marks on a computer; Hide Names turns them off for showing the page to the team, and the browser remembers it. With
+  more than 60 athletes only the eight furthest each way are named. Marks past 12% sit at the edge.
+* On phones the three lists share one place with tabs, and each qualifying mark is one line until it's tapped.
+* **Closest to a PR**: predicted time (today's prediction) within
   1.5% of the all-time best, events raced in the past year. **PR Likely** =
   predicted under the PR by more than the model's usual miss (half the distance
   from the prediction to the end of its 80% range); **PR Possible** =
@@ -449,8 +450,9 @@ latest season with races, when the current one has none yet):
   Athletes with fewer than two races in their last year of racing are left out of the counts (and of a list narrowed to a
   group), but stay on the roster and in the full lists.
 * **Qualifying Marks**: the team's own standards (`team_standards`); met =
-  season best at or under the mark, close = Most Likely (or SB) within 4%.
-* **Next Meet**: the soonest meet from today on, with its entry and relay counts.
+  season best at or under the mark, close = predicted (or SB) within 4%.
+* **Next Meet**: the soonest meet from today on, with its entry and relay counts. It sits beside the team's name, or in a
+  strip under the numbers when there is a banner photo there.
 
 Times on this page are compared and shown on a fully automatic basis, so a hand time never passes for a faster
 automatic one.
@@ -510,13 +512,19 @@ refreshes the made-up athletes pictured on the front page.
 * **Name**: Gressen, drawn as shapes in `web/components/Brand.tsx` (`APP_NAME` for text). The top bar shows it left of the
   team's name, and only the G on narrower screens. The tab icon is `web/app/icon.svg`.
 * **Top bar** (`web/components/Shell.tsx`): Home, Roster, Meets and Workouts, then a Coaches menu with the pages opened
-  less often (Formulas, Track Record, Import and Coaches). A new page goes in that menu unless it is used every week.
-* **Fonts** (`web/app/layout.tsx`): Mona Sans, set slightly wide, for headings, team names and big numbers (`--display`),
-  because the Gressen lettering is drawn from it. Geist for everything else.
+  less often (Formulas, Track Record, Import and Team Settings). A new page goes in that menu unless it is used every week.
+* **The look** (`web/app/globals.css`): a flat cool gray page with no boxes, shadows or round corners. Sections start with a
+  heavy rule and times are the biggest thing on the page. Every page opens with the coach's color as one solid block beside
+  black (`components/PageTop.tsx`, `TeamHero.tsx` on Home). The block's right edge and the selected menu item are cut at the
+  angle of the E's in the lettering (`--slant`, 17.7 degrees). Keep the angle to those two places.
+* **Words**: the app's time is always "Predicted". "Expected" is only for Furthest Behind, where it means what the
+  athlete's other events suggest. Differences read "1.26 faster" or "slower" (`timeDiff`), never plus or minus.
+* **Fonts** (`web/app/layout.tsx`): Mona Sans for everything, wider for headings, names and big numbers, because the
+  Gressen lettering is drawn from it. Don't use tabular-nums with it: that swaps in slashed zeros. Athlete reports keep Geist.
 * **Color**: each coach picks theirs in Theme and it is saved to their account. Until then every visit gets a random
   preset (`web/lib/theme.ts`), which holds from page to page until the tab closes and never repeats twice in a row.
-  Some presets can be picked but are left out of the random ones: Lime and Amber, because links in them are hard to
-  read on white, and Indigo and Violet, because so many AI sites use them.
+  Some presets can be picked but are left out of the random ones: Lime and Amber, because they were hard to
+  read as links on white, and Indigo and Violet, because so many AI sites use them.
   Choosing only Light or Dark doesn't fix the color, and Reset goes back to random.
 * Athlete reports never use the random color: they show the viewer's own picked color, or the app's own navy (`DEFAULT_ACCENT`).
 * In dark mode very dark colors such as navy are lightened just enough to stay visible.

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { EVENT_GROUPS, GroupFields, groupLabel } from "@/components/EventGroups";
 import { HowItWorks } from "@/components/HowItWorks";
+import { PageTop } from "@/components/PageTop";
 import Shell from "@/components/Shell";
 import { SeasonBar } from "@/components/Seasons";
 import { api, Athlete, Summary, TeamSeasons } from "@/lib/api";
@@ -145,17 +146,10 @@ function Roster() {
 
   return (
     <div className="stack roster">
-      <div className="row between page-top">
-        <div>
-          <h1>Roster</h1>
-          <div className="muted small">{rows ? `${rows.length} athletes${seasonLabel ? ` · ${seasonLabel}` : ""}` : "Loading…"}</div>
-        </div>
-        <div className="row">
-          <Link href="/import" className="hide-mobile"><button className="secondary">Import Spreadsheet</button></Link>
-          <Link href="/import/athletic" className="hide-mobile"><button className="secondary">Import from Athletic.net</button></Link>
-          <button onClick={() => setAdding(!adding)}>Add Athlete</button>
-        </div>
-      </div>
+      <PageTop title="Roster" sub={rows ? `${rows.length} athletes${seasonLabel ? ` · ${seasonLabel}` : ""}` : "Loading…"}>
+        <Link href="/import"><button className="secondary">Import</button></Link>
+        <button onClick={() => setAdding(!adding)}>Add Athlete</button>
+      </PageTop>
 
       {seasons && (
         <div className="hide-mobile">{seasonBox}</div>
@@ -210,7 +204,7 @@ function Roster() {
           <div className="show-mobile filter-season">{seasonBox}</div>
         </div>
         {rows && rows.length === 0 ? (
-          <p className="muted">No athletes yet. Add one, or import your roster from a spreadsheet.</p>
+          <p className="muted">No athletes yet. Add one, or import your roster.</p>
         ) : (
           <>
           <ul className="cards show-mobile">
@@ -242,7 +236,7 @@ function Roster() {
                 {th("name", "Name")}{th("sex", "Team")}{th("grad", "Grad", "col-grad")}{th("group", "Group", "col-group")}
                 {th("behind", "Furthest Behind")}
                 {event ? <>{th("predicted", `${eventName(event)} Predicted`, "num")}{th("best", "Season Best", "num")}</>
-                  : <><th>Predictions (Most Likely)</th><th className="col-best" title={seasonLabel}>Season Bests</th></>}
+                  : <><th>Predicted</th><th className="col-best" title={seasonLabel}>Season Bests</th></>}
               </tr>
             </thead>
             <tbody>
