@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PageTop } from "@/components/PageTop";
 import Shell, { useMe } from "@/components/Shell";
 import { PasswordForm } from "@/components/PasswordForm";
 
@@ -10,7 +11,7 @@ function AccountPage() {
   if (!me) return null;
   return (
     <div className="stack">
-      <h1>Your Account</h1>
+      <PageTop title="Your Account" />
       <div className="panel">
         <h2>{me.name}</h2>
         <p className="muted small wrap" style={{ margin: 0 }}>{me.email} · {me.role === "head" ? "Head Coach" : "Assistant Coach"}</p>

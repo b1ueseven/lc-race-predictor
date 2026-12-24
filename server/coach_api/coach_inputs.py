@@ -185,11 +185,11 @@ def _accuracy(rows: list[dict], formulas: list) -> list[dict]:
     for r in rows:
         entries = []
         if r["error"] is not None:
-            entries.append(("model", "App model", r["error"]))
+            entries.append(("model", "Predicted", r["error"]))
         for fr in r["formulas"]:
             entries.append((f"formula:{fr['formula_id']}", names.get(fr["formula_id"], fr["name"]), fr["error"]))
         if r["pick"]:
-            entries.append(("pick", "Your pick", r["pick"]["error"]))
+            entries.append(("pick", "Your Prediction", r["pick"]["error"]))
         for key, label, err in entries:
             errors.setdefault(key, []).append(err)
             labels[key] = label

@@ -5,21 +5,21 @@ import { useEffect, useState } from "react";
 import { HowItWorks } from "@/components/HowItWorks";
 import CalendarNotice from "@/components/CalendarNotice";
 import Shell from "@/components/Shell";
-import { TrendMark } from "@/components/Spark";
+import { TeamGraph } from "@/components/TeamGraph";
 import { TeamHero } from "@/components/TeamHero";
+import { TrendPct } from "@/components/Trend";
 import { api, GroupSummary, Meta, Standard, StandardView, TeamHome, TrendName, TrendRow } from "@/lib/api";
-import { fmtTime, longDate, parseTime, sexLabel, shortDate, windClass } from "@/lib/format";
+import { fmtTime, longDate, parseTime, sexLabel, shortDate, timeDiff, windClass } from "@/lib/format";
 
-const secs = (s: number) => `${s > 0 ? "+" : "−"}${fmtTime(Math.abs(s))}`;
-
-const LINE_KEY = "The dashed level is their best before the season (or their first race, with nothing earlier). The line follows their "
-  + "season best from there, so it ends above the dashes when they're faster and below when they're slower. The faint dots are "
-  + "their slower races.";
+const TRENDS: { key: TrendName; title: string }[] = [
+  { key: "improving", title: "Improving" }, { key: "flat", title: "Flat" }, { key: "declining", title: "Declining" },
+];
 
 function Home() {
   const [data, setData] = useState<TeamHome | null>(null);
   const [error, setError] = useState("");
   const [group, setGroup] = useState(""); // the lists below narrow to this event group
+  const [trend, setTrend] = useState<TrendName>("improving"); // phones only: the one list showing of the three
   const load = () => api<TeamHome>("/team/home").then(setData).catch((e) => setError(e.message));
   useEffect(() => { load(); }, []);
 
@@ -35,11 +35,12 @@ function Home() {
 
   return (
     <div className="stack">
-      <TeamHero team={data.team} stats={data.stats} seasonLabel={data.season.label}
-        onChange={(team) => setData({ ...data, team })} />
+      <TeamHero team={data.team} stats={data.stats} seasonLabel={data.season.label} meet={!empty && <NextMeet meet={data.next_meet} />}
+        onChange={(team) => setData({ ...data, team })}>
+        <TeamGraph improving={data.improving} flat={data.flat} declining={data.declining ?? []} />
+      </TeamHero>
 
       <CalendarNotice />
-      {!empty && <NextMeet meet={data.next_meet} />}
 
       <div className="row between">
         <div>
@@ -53,43 +54,50 @@ function Home() {
         <div className="panel">
           <p style={{ marginTop: 0 }}>No athletes yet. Add your roster to see who&apos;s improving, flat or declining and who&apos;s closest to a PR.</p>
           <div className="row">
-            <Link href="/import/athletic"><button>Import from Athletic.net</button></Link>
-            <Link href="/import"><button className="secondary">Import Spreadsheet</button></Link>
+            <Link href="/import"><button>Import</button></Link>
+            <Link href="/roster"><button className="secondary">Add by Hand</button></Link>
           </div>
         </div>
       ) : (
         <>
           {(data.groups.length > 0 || data.few_races > 0) && <Groups groups={data.groups} ungrouped={data.ungrouped} fewRaces={data.few_races} picked={group} onPick={setGroup} />}
           <div className="home-grid" key={group}>
-            <Card title="Improving" trend="improving" how={LINE_KEY} count={improving.length}
+            <div className="tabs trend-tabs show-mobile">
+              {TRENDS.map((t) => (
+                <button type="button" key={t.key} className={`${t.key}${trend === t.key ? " active" : ""}`} aria-pressed={trend === t.key} onClick={() => setTrend(t.key)}>
+                  {t.title} {{ improving, flat, declining }[t.key].length}
+                </button>
+              ))}
+            </div>
+            <Card title="Improving" trend="improving" off={trend !== "improving"} count={improving.length}
               hint={`Season best at least ${d.improving_pct}% faster than before the season, in their main event.`}
               empty={`${who} is ahead of their pre-season best yet.`}>
               {improving.map((r) => <TrendItem key={r.athlete_id} r={r} />)}
             </Card>
-            <Card title="Flat" trend="flat" how={LINE_KEY} count={flat.length}
+            <Card title="Flat" trend="flat" off={trend !== "flat"} count={flat.length}
               hint={`${d.flat_races}+ races in their main event, and within ${d.improving_pct}% of their best before the season.`}
               empty={`${who} looks flat right now.`}>
               {flat.map((r) => <TrendItem key={r.athlete_id} r={r} />)}
             </Card>
-            <Card title="Declining" trend="declining" how={LINE_KEY} count={declining.length}
+            <Card title="Declining" trend="declining" off={trend !== "declining"} count={declining.length}
               hint={`${d.flat_races}+ races in their main event, and at least ${d.improving_pct}% slower than before the season.`}
               empty={`${who} is behind their pre-season best.`}>
               {declining.map((r) => <TrendItem key={r.athlete_id} r={r} />)}
             </Card>
             <Card title="Closest to a PR" count={closest.length}
-              hint={`Most Likely time within ${d.pr_window_pct}% of their all-time best.`}
-              how="PR Likely means the Most Likely time beats the PR by more than the app's usual miss. PR Possible means it beats the PR by less than that. Otherwise the gap to the PR is shown."
+              hint={`Predicted time within ${d.pr_window_pct}% of their all-time best.`}
+              how="PR Likely means the predicted time beats the PR by more than the app's usual miss. PR Possible means it beats the PR by less than that. Otherwise the gap to the PR is shown."
               empty={`${who} has a predicted time near their PR yet.`}>
               {closest.map((r) => (
                 <li key={r.athlete_id}>
                   <Link href={`/athletes/${r.athlete_id}`} className="home-item">
                     <div className="home-item-main">
                       <b>{r.name}</b>
-                      <span className="muted small">{r.event_name} · PR {fmtTime(r.pr)} · Most Likely {fmtTime(r.predicted)}</span>
+                      <span className="muted small">{r.event_name} · PR {fmtTime(r.pr)} · Predicted {fmtTime(r.predicted)}</span>
                     </div>
                     {r.chance === "likely" ? <span className="badge pr">PR Likely</span>
                       : r.chance === "possible" ? <span className="badge grey">PR Possible</span>
-                      : <span className="delta">{secs(r.gap)}</span>}
+                      : <span className="delta">{fmtTime(Math.abs(r.gap))} Away</span>}
                   </Link>
                 </li>
               ))}
@@ -105,8 +113,8 @@ function Home() {
                       <span className="muted small">{r.event_name} · {shortDate(r.date)}{r.meet ? ` · ${r.meet}` : ""}</span>
                     </div>
                     <div className="home-item-side">
-                      <b className={`mono ${windClass(r.wind) ?? ""}`}>{fmtTime(r.mark)}</b>
-                      <span className="delta good">{secs(-r.improvement)}</span>
+                      <b className={windClass(r.wind)}>{fmtTime(r.mark)}</b>
+                      <span className="delta good">{timeDiff(-r.improvement)}</span>
                     </div>
                   </Link>
                 </li>
@@ -205,36 +213,38 @@ function SeeAll({ items, noun = "" }: { items: React.ReactNode[]; noun?: string 
 function NextMeet({ meet }: { meet: TeamHome["next_meet"] }) {
   if (!meet) {
     return (
-      <div className="panel next-meet">
-        <div><h2 style={{ margin: 0 }}>Next Meet</h2><div className="muted small">No upcoming meets yet.</div></div>
-        <Link href="/meets"><button className="secondary">Add a Meet</button></Link>
-      </div>
+      <>
+        <div><div className="muted">Next Meet</div><h2>No Upcoming Meets</h2></div>
+        <Link href="/meets"><button>Add a Meet</button></Link>
+      </>
     );
   }
   const when = meet.days === 0 ? "Today" : meet.days === 1 ? "Tomorrow" : `In ${meet.days} Days`;
   return (
-    <div className="panel next-meet">
+    <>
       <div style={{ minWidth: 0 }}>
-        <div className="muted small">Next Meet · {when}</div>
-        <h2 style={{ margin: "2px 0" }}>{meet.name}{meet.championship && <span className="badge" style={{ marginLeft: 8 }}>Championship</span>}</h2>
-        <div className="muted small">
+        <div className="muted">Next Meet · {when}</div>
+        <h2>{meet.name}{meet.championship && <span className="badge" style={{ marginLeft: 8 }}>Championship</span>}</h2>
+        <div className="muted">
           {longDate(meet.date)} · {meet.venue === "indoor" ? "Indoor" : "Outdoor"} · {meet.entries} {meet.entries === 1 ? "Entry" : "Entries"} · {meet.relays} {meet.relays === 1 ? "Relay" : "Relays"}
         </div>
       </div>
       <Link href={`/meets/${meet.id}`}><button>{meet.entries || meet.relays ? "Open Meet" : "Plan Entries"}</button></Link>
-    </div>
+    </>
   );
 }
 
-function Card({ title, count, hint, how, empty, trend, children }: {
-  title: string; count: number; hint: string; how?: string; empty: string; trend?: TrendName; children: React.ReactNode;
+function Card({ title, count, hint, how, empty, trend, off, children }: {
+  title: string; count: number; hint: string; how?: string; empty: string; trend?: TrendName;
+  /** Phones: another tab is showing. */
+  off?: boolean; children: React.ReactNode;
 }) {
   const items = Array.isArray(children) ? children : [children];
   return (
-    <section className={`panel home-card${trend ? ` trend-card ${trend}` : ""}`}>
-      <div className="row between" style={{ flexWrap: "nowrap" }}>
+    <section className={`panel${trend ? ` trend-card ${trend}` : ""}${off ? " off" : ""}`}>
+      <div className="row between card-head" style={{ flexWrap: "nowrap" }}>
         <h2 style={{ margin: 0 }}>{title}</h2>
-        <span className="badge grey">{count}</span>
+        <span className="card-count">{count}</span>
       </div>
       <p className="muted small" style={{ margin: "4px 0 8px" }}>{hint}</p>
       {items.length === 0 ? <p className="muted small">{empty}</p> : <SeeAll items={items} />}
@@ -253,7 +263,7 @@ function TrendItem({ r }: { r: TrendRow }) {
           <span className="muted small">{r.baseline_label} {fmtTime(r.baseline)}</span>
           {r.note && <span className="muted small">{r.note}</span>}
         </div>
-        <TrendMark r={r} />
+        <TrendPct r={r} />
       </Link>
     </li>
   );
@@ -264,11 +274,12 @@ function TrendItem({ r }: { r: TrendRow }) {
 function Standards({ views, windowPct, onChange }: { views: StandardView[]; windowPct: number; onChange: () => void }) {
   const [adding, setAdding] = useState(false);
   const [allMet, setAllMet] = useState<Set<number>>(new Set());
-  const toggleMet = (id: number) => setAllMet((prev) => {
+  const [open, setOpen] = useState<Set<number>>(new Set()); // phones: each mark is one line until it's tapped
+  const flip = (id: number) => (prev: Set<number>) => {
     const next = new Set(prev);
     if (!next.delete(id)) next.add(id);
     return next;
-  });
+  };
   const [events, setEvents] = useState<{ code: string; name: string }[]>([]);
   const [f, setF] = useState({ name: "", event: "400m", sex: "", mark: "" });
   const [error, setError] = useState("");
@@ -297,7 +308,7 @@ function Standards({ views, windowPct, onChange }: { views: StandardView[]; wind
         <div>
           <h2 style={{ margin: 0 }}>Qualifying Marks</h2>
           <div className="muted small">
-            Your league, district or state standards and team goals. Close means a Most Likely time (or season best) within {windowPct}%.
+            Your league, district or state standards and team goals. Close means a predicted time (or season best) within {windowPct}%.
           </div>
         </div>
         <button className={adding ? "secondary" : undefined} onClick={() => setAdding(!adding)}>{adding ? "Cancel" : "Add Mark"}</button>
@@ -326,22 +337,31 @@ function Standards({ views, windowPct, onChange }: { views: StandardView[]; wind
       <div className="standards">
         {views.map((s) => (
           <div key={s.id} className="standard">
-            <div className="row between" style={{ flexWrap: "nowrap" }}>
+            <button type="button" className="collapse-head show-mobile" aria-expanded={open.has(s.id)} onClick={() => setOpen(flip(s.id))}>
+              <span className="home-item-main">
+                <b>{s.name}</b>
+                <span className="muted small">{s.sex ? `${sexLabel(s.sex)} ` : ""}{s.event_name} · {fmtTime(s.mark)}</span>
+              </span>
+              <span className="small nowrap"><b className={s.met.length ? "good-text" : undefined}>{s.met.length} Hit</b> · {s.close.length} Close</span>
+              <span className="chevron" aria-hidden>▾</span>
+            </button>
+            <div className="row between hide-mobile" style={{ flexWrap: "nowrap" }}>
               <div>
                 <b>{s.name}</b>
                 <div className="muted small">{s.sex ? `${sexLabel(s.sex)} ` : ""}{s.event_name} · {fmtTime(s.mark)}</div>
               </div>
               <button className="ghost small" onClick={() => remove(s)} aria-label={`Remove ${s.name}`}>Remove</button>
             </div>
+            <div className={open.has(s.id) ? undefined : "hide-mobile"}>
             {s.met.length > 0 && (
               <div className="chips">
                 {(allMet.has(s.id) ? s.met : s.met.slice(0, LIST_SHOWN)).map((m) => (
                   <Link key={m.athlete_id} href={`/athletes/${m.athlete_id}`} className="chip met" title="Season Best">
-                    ✓ {m.name} <span className="mono">{fmtTime(m.season_best)}</span>
+                    ✓ {m.name} {fmtTime(m.season_best)}
                   </Link>
                 ))}
                 {s.met.length > LIST_SHOWN && (
-                  <button type="button" className="link small" onClick={() => toggleMet(s.id)}>
+                  <button type="button" className="link small" onClick={() => setAllMet(flip(s.id))}>
                     {allMet.has(s.id) ? "Show Fewer" : `See All ${s.met.length} Who Hit It`}
                   </button>
                 )}
@@ -354,14 +374,16 @@ function Standards({ views, windowPct, onChange }: { views: StandardView[]; wind
                       <div className="home-item-main">
                         <b>{c.name}</b>
                         <span className="muted small">
-                          {[c.predicted !== null && `Most Likely ${fmtTime(c.predicted)}`, c.season_best !== null && `SB ${fmtTime(c.season_best)}`].filter(Boolean).join(" · ")}
+                          {[c.predicted !== null && `Predicted ${fmtTime(c.predicted)}`, c.season_best !== null && `SB ${fmtTime(c.season_best)}`].filter(Boolean).join(" · ")}
                         </span>
                       </div>
-                      <span className={`delta ${c.gap <= 0 ? "good" : ""}`}>{c.gap <= 0 ? "On Pace" : secs(c.gap)}</span>
+                      <span className={`delta ${c.gap <= 0 ? "good" : ""}`}>{c.gap <= 0 ? "On Pace" : `${fmtTime(c.gap)} Away`}</span>
                     </Link>
                   </li>
                 ))} />
             ) : s.met.length === 0 && <p className="muted small" style={{ margin: "8px 0 0" }}>Nobody within {windowPct}% yet.</p>}
+            <button type="button" className="link small show-mobile" onClick={() => remove(s)}>Remove This Mark</button>
+            </div>
           </div>
         ))}
       </div>

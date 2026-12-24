@@ -1,7 +1,6 @@
 // Recognising an Athletic.net season page (the same rules as server/coach_api/athletic.py).
 
 const TITLE = /\b((?:19|20)\d\d)\s+(outdoor|indoor|cross country|xc)?\s*event progress/i;
-export const PASTE_KEY = "athleticSeasonPaste";
 
 const GRID = /^\s*((?:19|20)\d\d)\s+(?:outdoor\s+|cross country\s+|xc\s+)?results grid\s*$/im;
 const BESTS = /\b((?:19|20)\d\d)\s+season bests/i;

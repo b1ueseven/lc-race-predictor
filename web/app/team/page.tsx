@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Shell, { useMe } from "@/components/Shell";
+import { PageTop } from "@/components/PageTop";
 import { HowItWorks } from "@/components/HowItWorks";
 import Link from "next/link";
 import { api, SHARE_STATUS, ShareLink } from "@/lib/api";
@@ -58,8 +59,9 @@ function TeamPage() {
 
   return (
     <div className="stack">
-      <h1>Coaches</h1>
+      <PageTop title="Team Settings" sub="Coaches, shared reports and privacy." />
       <div className="panel">
+        <h2>Coaches</h2>
         <div className="table-scroll"><table>
           <thead><tr><th>Name</th><th className="hide-mobile">Email</th><th>Role</th><th></th></tr></thead>
           <tbody>

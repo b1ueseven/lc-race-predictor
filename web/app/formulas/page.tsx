@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { HowItWorks } from "@/components/HowItWorks";
+import { PageTop } from "@/components/PageTop";
 import Shell from "@/components/Shell";
 import { api, Formula, Meta } from "@/lib/api";
 import { eventName, fmtTime, parseTime } from "@/lib/format";
@@ -62,9 +63,9 @@ function FormulasPage() {
   const events = meta?.events ?? [];
   return (
     <div className="stack">
+      <PageTop title="Coach Formulas" />
       <div>
-        <h1>Coach Formulas</h1>
-        <p className="muted small" style={{ margin: 0 }}>
+        <p style={{ margin: 0 }}>
           Your own conversions between events, e.g. <b>400 = 200 season best × 2 + 4.5</b>. See how close each one
           comes for the whole team on <Link href="/track-record">Track Record</Link>, or for one athlete under History &gt; Prediction vs Result.
         </p>

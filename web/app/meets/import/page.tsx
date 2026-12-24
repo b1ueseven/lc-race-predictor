@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { PageTop } from "@/components/PageTop";
 import Shell from "@/components/Shell";
 import { api, CalendarPreview, CalendarRow, SavedCalendar } from "@/lib/api";
 import { longDate, usDate } from "@/lib/format";
@@ -129,11 +130,7 @@ function ImportMeets() {
 
   return (
     <div className="stack">
-      <div>
-        <div className="small"><Link href="/meets">← Meets</Link></div>
-        <h1>Import Meets</h1>
-        <p className="muted small" style={{ margin: 0 }}>Bring in your meets and dates from your Athletic.net team calendar.</p>
-      </div>
+      <PageTop back={<Link href="/meets">← Meets</Link>} title="Import Meets" sub="Bring in your meets and dates from your Athletic.net team calendar." />
 
       {saved?.url && (
         <div className="panel row between">

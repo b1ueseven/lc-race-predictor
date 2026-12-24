@@ -28,7 +28,7 @@ const COACH_LINKS: NavLink[] = [
   { href: "/formulas", label: "Formulas" },
   { href: "/track-record", label: "Track Record" },
   { href: "/import", label: "Import" },
-  { href: "/team", label: "Coaches" },
+  { href: "/team", label: "Team Settings" },
 ];
 
 const isOn = (l: NavLink, path: string) =>

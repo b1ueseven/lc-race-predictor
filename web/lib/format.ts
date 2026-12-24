@@ -83,6 +83,12 @@ export const windClass = (wind: number | null | undefined) => (wind != null && w
 /** Events short enough for wind to be recorded. */
 export const WIND_EVENTS = ["55m", "60m", "100m", "200m", "100mH", "110mH"];
 
+/** A difference in seconds as words: -1.26 -> "1.26 faster". Negative is always faster. */
+export function timeDiff(seconds: number): string {
+  const v = fmtTime(Math.abs(seconds));
+  return Number(Math.abs(seconds).toFixed(2)) === 0 ? "Same" : `${v} ${seconds < 0 ? "faster" : "slower"}`;
+}
+
 /** A percentage change in time as words, since a minus sign reads as a drop: -4.4 -> ["4.4%", "Faster"]. */
 export function pctChange(p: number): [string, string] {
   return [`${Math.abs(p).toFixed(1)}%`, p < 0 ? "Faster" : p > 0 ? "Slower" : "Same"];

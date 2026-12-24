@@ -77,7 +77,7 @@ export default function LoginPage() {
       </form>
       {mode === "login" && (
         <p className="muted small" style={{ marginTop: 16, marginBottom: 0 }}>
-          Forgot your password? A head coach on your team can give you a new one from the Coaches page.
+          Forgot your password? A head coach on your team can give you a new one from Team Settings.
         </p>
       )}
       <p className="small" style={{ marginTop: 16 }}>

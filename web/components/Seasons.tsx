@@ -44,7 +44,7 @@ export function SeasonBar({ data, onChange }: { data: TeamSeasons; onChange: (d:
           ))}
         </select>
       </label>
-      <button className="secondary" type="button" onClick={() => setAdding(!adding)}>{adding ? "Cancel" : "Add season"}</button>
+      <button className="secondary" type="button" onClick={() => setAdding(!adding)}>{adding ? "Cancel" : "Add Season"}</button>
       {adding && (
         <div className="row">
           <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Season to add">

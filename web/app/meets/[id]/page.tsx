@@ -4,22 +4,24 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { HowItWorks } from "@/components/HowItWorks";
+import { PageTop } from "@/components/PageTop";
 import Shell from "@/components/Shell";
 import { PrBadge, PrCount, prGain } from "@/components/Pr";
+import { ResultStrip } from "@/components/ResultStrip";
 import { MeetFields, MeetForm } from "@/components/MeetFields";
 import { api, Candidate, MeetEntryRow, MeetPlan, Meta, RelayTeam } from "@/lib/api";
-import { eventName, fmtTime, parseTime, sexLabel, usDate, WIND_EVENTS, windClass } from "@/lib/format";
+import { eventName, fmtTime, parseTime, sexLabel, timeDiff, usDate, WIND_EVENTS, windClass } from "@/lib/format";
 
 const RELAYS = ["4x100", "4x200", "4x400", "4x800"];
-const diff = (e: number) => `${e > 0 ? "+" : ""}${e.toFixed(2)}`;
 type Sex = "M" | "F";
 
-function Expected({ r }: { r: Candidate }) {
+/** The app's time. A past race leaves the range out, since Vs Predicted gives it when the result fell outside. */
+function Predicted({ r, range = true }: { r: Candidate; range?: boolean }) {
   if (r.predicted !== null) {
     return (
       <>
         <b>{fmtTime(r.predicted)}</b>
-        <div className="small muted nowrap">{fmtTime(r.range_low)}–{fmtTime(r.range_high)}</div>
+        {range && <div className="small muted nowrap">{fmtTime(r.range_low)}–{fmtTime(r.range_high)}</div>}
       </>
     );
   }
@@ -50,22 +52,19 @@ function OverLimit({ plan }: { plan: MeetPlan }) {
   );
 }
 
-function EventLimit({ plan, reload }: { plan: MeetPlan; reload: () => void }) {
-  const [error, setError] = useState("");
-  async function save(v: string) {
-    setError("");
-    try { await api("/event-limit", { method: "PUT", json: { event_limit: v ? Number(v) : null } }); reload(); }
-    catch (e) { setError((e as Error).message); }
-  }
-  const choices = Array.from(new Set([1, 2, 3, 4, 5, 6, ...(plan.event_limit ? [plan.event_limit] : [])]));
+/** In Edit Meet, though it belongs to the team, so it says so. */
+function EventLimit({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const choices = Array.from(new Set(["1", "2", "3", "4", "5", "6", ...(value ? [value] : [])]));
   return (
-    <label className="inline small" title="Individual events and relays together. Applies to all of your team's meets. WIAA allows 4.">Event Limit Per Athlete
-      <select value={plan.event_limit ?? ""} onChange={(e) => save(e.target.value)} style={{ width: "auto" }}>
-        {choices.map((c) => <option key={c} value={c}>{c}</option>)}
-        <option value="">No Limit</option>
-      </select>
-      {error && <span className="err">{error}</span>}
-    </label>
+    <div className="form" style={{ marginTop: 12 }}>
+      <label className="wide">Event Limit Per Athlete
+        <select value={value} onChange={(e) => onChange(e.target.value)}>
+          {choices.map((c) => <option key={c} value={c}>{c}</option>)}
+          <option value="">No Limit</option>
+        </select>
+      </label>
+      <span className="muted small wide">Individual events and relays together. Applies to all of your team&apos;s meets. WIAA allows 4.</span>
+    </div>
   );
 }
 
@@ -144,7 +143,7 @@ function EntryPicker({ plan, meta, onAdded }: { plan: MeetPlan; meta: Meta; onAd
       <p className="muted small">Fastest predicted first. Events without a model are ranked by season best.</p>
       {!rows ? <p className="muted">Loading…</p> : (
         <div className="table-scroll" style={{ maxHeight: 380, overflowY: "auto" }}><table>
-          <thead><tr><th></th><th>Athlete</th><th className="num">Expected</th><th className="num">Season Best</th><th className="num hide-mobile">Best (Past Year)</th></tr></thead>
+          <thead><tr><th></th><th>Athlete</th><th className="num">Predicted</th><th className="num">Season Best</th><th className="num hide-mobile">Best (Past Year)</th></tr></thead>
           <tbody>
             {shown.map((r) => (
               <tr key={r.athlete_id} style={{ opacity: r.entered ? 0.5 : 1, cursor: r.entered ? undefined : "pointer" }}
@@ -154,7 +153,7 @@ function EntryPicker({ plan, meta, onAdded }: { plan: MeetPlan; meta: Meta; onAd
                 <td>{r.name}{r.entered && <span className="badge grey sb">Entered</span>}
                   {!r.entered && atLimit(r.athlete_id) && <span className="badge warn sb">Already in {inEvents.get(r.athlete_id)} {inEvents.get(r.athlete_id) === 1 ? "Event" : "Events"}</span>}
                   {r.event_group && <div className="small muted">{r.event_group}{r.grad_year ? ` · ${r.grad_year}` : ""}</div>}</td>
-                <td className="num"><Expected r={r} /></td>
+                <td className="num"><Predicted r={r} /></td>
                 <td className="num">{fmtTime(r.season_best)}</td>
                 <td className="num hide-mobile">{fmtTime(r.year_best)}</td>
               </tr>
@@ -276,9 +275,9 @@ function MeetSummaryBar({ plan, onEnter }: { plan: MeetPlan; onEnter: () => void
           <div className="stat-sub">Beat every earlier race</div>
         </div>
         <div className="stat-block">
-          <div className="stat-label">Beat Expected</div>
+          <div className="stat-label">Faster Than Predicted</div>
           <div className="stat-value">{judged.length ? `${judged.filter((r) => (r.error ?? 0) < 0).length} of ${judged.length}` : "–"}</div>
-          <div className="stat-sub">Faster than the app&apos;s time</div>
+          <div className="stat-sub">Beat the app&apos;s time</div>
         </div>
         <div className="stat-block">
           <div className="stat-label">In Range</div>
@@ -307,7 +306,7 @@ function MeetPrs({ rows }: { rows: MeetEntryRow[] }) {
           <li key={r.id}>
             <Link href={`/athletes/${r.athlete_id}`}>
               <span className="meet-pr-who"><b>{r.name}</b><span className="muted small">{eventName(r.event)}</span></span>
-              <span className="meet-pr-time"><b className={`mono ${windClass(r.result_wind) ?? ""}`}>{fmtTime(r.result)}</b><span className="good-text small">{prGain(r.pr_gain ?? 0)} faster</span></span>
+              <span className="meet-pr-time"><b className={windClass(r.result_wind)}>{fmtTime(r.result)}</b><span className="good-text small">{prGain(r.pr_gain ?? 0)} faster</span></span>
             </Link>
           </li>
         ))}
@@ -366,18 +365,19 @@ function Entries({ plan, reload, open, setOpen }: {
             <span className="muted small event-preview">
               {!open.has(g.key) && g.rows.slice(0, PREVIEW).map((r) => {
                 const t = raced ? r.result : r.predicted ?? r.season_best ?? r.year_best;
-                return <span key={r.id}>{r.name}{t !== null && <> <b className={`mono ${raced ? windClass(r.result_wind) ?? "" : ""}`}>{fmtTime(t)}</b></>}</span>;
+                return <span key={r.id}>{r.name}{t !== null && <> <b className={raced ? windClass(r.result_wind) : undefined}>{fmtTime(t)}</b></>}</span>;
               })}
             </span>
             <span className="chevron" aria-hidden>▾</span>
           </button>
+          {raced && <ResultStrip rows={g.rows} />}
           {/* Hidden, not removed, so a time being typed survives closing the event. */}
           <div className="table-scroll" hidden={!open.has(g.key)} style={{ marginTop: 6 }}><table>
             <thead><tr>
               <th className={raced ? "hide-mobile" : undefined}>#</th><th>Athlete</th>
-              {raced && <><th className="num">Result</th><th className={`num${plan.upcoming ? " hide-mobile" : ""}`}>Vs Expected</th></>}
-              <th className={`num${raced ? " hide-mobile" : ""}`}>Expected</th><th className={`num${raced && !plan.upcoming ? " hide-mobile" : ""}`}>Your Prediction</th>
-              {!raced && <th className="num hide-mobile">Season Best</th>}<th className="num hide-mobile">Best (Past Year)</th>
+              {raced && <><th className="num">Result</th><th className={`num${plan.upcoming ? " hide-mobile" : ""}`}>Vs Predicted</th></>}
+              <th className={`num${raced ? " hide-mobile" : ""}`}>Predicted</th><th className={`num${raced && !plan.upcoming ? " hide-mobile" : ""}`}>Your Prediction</th>
+              {!raced && <><th className="num hide-mobile">Season Best</th><th className="num hide-mobile">Best (Past Year)</th></>}
               <th></th>
             </tr></thead>
             <tbody>
@@ -388,7 +388,7 @@ function Entries({ plan, reload, open, setOpen }: {
                     <Link href={`/athletes/${r.athlete_id}`}>{r.name}</Link>{!raced && <EventsBadge n={r.events_at_meet} limit={plan.event_limit} />}
                     {raced && (
                       <div className="show-mobile small muted">
-                        {r.predicted !== null && <>Expected {fmtTime(r.predicted)}{plan.upcoming && r.error !== null && ` (${diff(r.error)})`}</>}
+                        {r.predicted !== null && <>Predicted {fmtTime(r.predicted)}{plan.upcoming && r.error !== null && ` · ${timeDiff(r.error)}`}</>}
                         {!plan.upcoming && r.pick && <div>Yours {fmtTime(r.pick.mark)}</div>}
                       </div>
                     )}
@@ -396,14 +396,13 @@ function Entries({ plan, reload, open, setOpen }: {
                   {raced && <>
                     <td className="num result-cell"><ResultCell plan={plan} r={r} onSaved={reload} /></td>
                     <td className={`num${plan.upcoming ? " hide-mobile" : ""}`} style={{ color: r.error !== null && r.error < 0 ? "var(--good)" : undefined }}>
-                      {r.error !== null ? diff(r.error) : ""}
-                      {r.in_range !== null && <div className="small muted">{r.in_range ? "In Range" : "Outside Range"}</div>}
+                      {r.error !== null ? timeDiff(r.error) : ""}
+                      {r.in_range === false && <div className="small muted">Outside {fmtTime(r.range_low)}–{fmtTime(r.range_high)}</div>}
                     </td>
                   </>}
-                  <td className={`num${raced ? " hide-mobile" : ""}`}><Expected r={r} /></td>
+                  <td className={`num${raced ? " hide-mobile" : ""}`}><Predicted r={r} range={!raced} /></td>
                   <td className={`num${raced && !plan.upcoming ? " hide-mobile" : ""}`}><PickCell key={`${r.id}-${r.pick?.mark}`} plan={plan} r={r} onSaved={reload} /></td>
-                  {!raced && <td className="num hide-mobile">{fmtTime(r.season_best)}</td>}
-                  <td className="num hide-mobile">{fmtTime(r.year_best)}</td>
+                  {!raced && <><td className="num hide-mobile">{fmtTime(r.season_best)}</td><td className="num hide-mobile">{fmtTime(r.year_best)}</td></>}
                   <td><button className="link small" onClick={() => remove(r)} aria-label={`Remove ${r.name}`}>
                     <span className="hide-mobile">Remove</span><span className="show-mobile-inline remove-x" aria-hidden>✕</span>
                   </button></td>
@@ -467,7 +466,7 @@ function RelayCard({ plan, team, options, reload, open, onToggle }: {
       <button className="collapse-head" aria-expanded={open} onClick={onToggle}>
         <h2 style={{ margin: 0 }}>{sexLabel(team.sex)} {team.relay} {team.squad}</h2>
         <span className="muted small event-preview relay-names">{team.legs.map((l) => l?.name ?? "Open Leg").join(", ")}</span>
-        <b className="relay-time mono">{team.estimate !== null ? fmtTime(team.estimate) : "–"}</b>
+        <b className="relay-time">{team.estimate !== null ? fmtTime(team.estimate) : "–"}</b>
         <span className="chevron" aria-hidden>▾</span>
       </button>
       {open && <>
@@ -616,6 +615,7 @@ function MeetPage() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [tab, setTab] = useState<"entries" | "relays">("entries");
   const [editing, setEditing] = useState<MeetForm | null>(null);
+  const [limit, setLimit] = useState(""); // the team's event limit, saved with Edit Meet; "" is no limit
   const [openEvents, setOpenEvents] = useState<Set<string>>(new Set());
   const [openRelays, setOpenRelays] = useState<Set<number>>(new Set());
   const [error, setError] = useState("");
@@ -627,6 +627,8 @@ function MeetPage() {
     e.preventDefault(); if (!editing) return; setError("");
     try {
       await api(`/meets/${id}`, { method: "PUT", json: { ...editing, notes: editing.notes || null } });
+      if (plan?.upcoming && limit !== (plan.event_limit ? String(plan.event_limit) : ""))
+        await api("/event-limit", { method: "PUT", json: { event_limit: limit ? Number(limit) : null } });
       setEditing(null); load();
     } catch (err) { setError((err as Error).message); }
   }
@@ -642,27 +644,24 @@ function MeetPage() {
   const addEntries = <AddEntries plan={plan} meta={meta} onAdded={(key) => { setOpenEvents((s) => new Set(s).add(key)); load(); }} />;
   return (
     <div className="stack">
-      <div className="row between">
-        <div>
-          <div className="small"><Link href="/meets">← Meets</Link></div>
-          <h1 style={{ marginBottom: 2 }}>{plan.name}{plan.championship && <span className="badge" style={{ marginLeft: 10, verticalAlign: 4 }}>Championship</span>}</h1>
-          <div className="muted small">
+      <PageTop back={<Link href="/meets">← Meets</Link>} title={<>{plan.name}{plan.championship && <span className="badge">Championship</span>}</>}
+        sub={
+          <>
             {usDate(plan.date)} · {plan.venue === "indoor" ? "Indoor" : "Outdoor"} ·{" "}
             {plan.upcoming
               ? `Predictions as of today${plan.championship ? " (Championship/Tapered where available)" : ""}`
               : `Predicted from races logged before ${usDate(plan.date)}`}
-          </div>
-          {plan.notes && <div className="small" style={{ marginTop: 4 }}>{plan.notes}</div>}
-        </div>
-        <div className="row">
-          <button className="secondary" onClick={() => setEditing({ name: plan.name, date: plan.date, venue: plan.venue, championship: plan.championship, notes: plan.notes ?? "" })}>Edit Meet</button>
+            {plan.notes && <div className="small" style={{ marginTop: 4 }}>{plan.notes}</div>}
+          </>
+        }>
+          <button className="secondary" onClick={() => { setLimit(plan.event_limit ? String(plan.event_limit) : ""); setEditing({ name: plan.name, date: plan.date, venue: plan.venue, championship: plan.championship, notes: plan.notes ?? "" }); }}>Edit Meet</button>
           <button className="secondary" onClick={remove}>Delete</button>
-        </div>
-      </div>
+      </PageTop>
       {editing && (
         <form className="panel" onSubmit={save}>
           <h2>Edit Meet</h2>
           <MeetFields f={editing} setF={setEditing} />
+          {plan.upcoming && <EventLimit value={limit} onChange={setLimit} />}
           <div className="row" style={{ marginTop: 12 }}>
             <button>Save Changes</button>
             <button type="button" className="secondary" onClick={() => setEditing(null)}>Cancel</button>
@@ -670,12 +669,9 @@ function MeetPage() {
         </form>
       )}
       {error && <p className="err">{error}</p>}
-      <div className="row between">
-        <div className="tabs" style={{ marginBottom: 0 }}>
+      <div className="tabs" style={{ margin: 0 }}>
           <button className={tab === "entries" ? "active" : undefined} onClick={() => setTab("entries")}>{raced ? "Results" : "Entries"} ({plan.entries.length})</button>
           <button className={tab === "relays" ? "active" : undefined} onClick={() => setTab("relays")}>Relays ({relayCount})</button>
-        </div>
-        {plan.upcoming && <EventLimit plan={plan} reload={load} />}
       </div>
       <OverLimit plan={plan} />
       {tab === "entries" ? (

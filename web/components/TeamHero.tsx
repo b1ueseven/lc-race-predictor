@@ -17,8 +17,12 @@ export function bannerStyle(v: BannerView): React.CSSProperties {
   return { objectPosition: `${v.x}% ${v.y}%`, transform: `scale(${v.zoom})`, transformOrigin: `${v.x}% ${v.y}%` };
 }
 
-export function TeamHero({ team, stats, seasonLabel, onChange }: {
-  team: TeamProfile; stats: Stats; seasonLabel: string; onChange: (t: TeamProfile) => void;
+/**
+ * Top of Home: the team on its color, then the team graph (children) and the season's numbers. The next meet sits
+ * beside the team's name, or in a strip under the numbers when there's a banner photo there.
+ */
+export function TeamHero({ team, stats, seasonLabel, meet, onChange, children }: {
+  team: TeamProfile; stats: Stats; seasonLabel: string; meet: React.ReactNode; onChange: (t: TeamProfile) => void; children: React.ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   const [view, setView] = useState<BannerView>(viewOf(team));
@@ -78,32 +82,35 @@ export function TeamHero({ team, stats, seasonLabel, onChange }: {
   }
 
   return (
-    <section className="hero">
-      <div ref={banner} className={`hero-banner${team.has_banner ? " has-photo" : ""}${canDrag ? " adjusting" : ""}`}
-        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+    <>
+      <header className={`page-top team${team.has_banner ? " photo" : ""}${canDrag ? " adjusting" : ""}`}>
         {team.has_banner && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img ref={img} src={imageUrl("banner", team.version)} alt="" draggable={false} style={bannerStyle(shown)} />
+          <div ref={banner} className="hero-photo" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img ref={img} src={imageUrl("banner", team.version)} alt="" draggable={false} style={bannerStyle(shown)} />
+            {canDrag && <span className="hero-hint">Drag to Move the Photo</span>}
+          </div>
         )}
-        {canDrag && <span className="hero-hint">Drag to Move the Photo</span>}
-        <button className="hero-edit secondary" onClick={toggle}>
-          {editing ? "Done" : "Edit Team Page"}
-        </button>
-      </div>
-      <div className="hero-body">
-        <div className="hero-logo">
-          {team.has_logo
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={imageUrl("logo", team.version)} alt={`${team.name} logo`} />
-            : <span aria-hidden>{initials(team.name)}</span>}
-        </div>
-        <div className="hero-title">
-          <h1>{team.name}</h1>
-          <div className="muted">
-            {[team.tagline, team.location].filter(Boolean).join(" · ") || "Add a tagline and your banner photo with Edit Team Page."}
+        <div className="top-name">
+          <div className="hero-logo">
+            {team.has_logo
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={imageUrl("logo", team.version)} alt={`${team.name} logo`} />
+              : <span aria-hidden>{initials(team.name)}</span>}
+          </div>
+          <div>
+            <h1 className={team.name.length > 20 ? "long" : undefined}>{team.name}</h1>
+            <div className="top-sub">
+              {[team.tagline, team.location].filter(Boolean).join(" · ") || "Add a tagline and your banner photo with Edit Team Page."}
+            </div>
           </div>
         </div>
-      </div>
+        {!team.has_banner && <div className="top-meet">{meet}</div>}
+        <button className="hero-edit secondary" onClick={toggle}>{editing ? "Done" : "Edit Team Page"}</button>
+      </header>
+      {editing && <Editor team={team} view={view} viewSaved={viewSaved} changeView={changeView}
+        onChange={(t) => { onChange(t); setView(viewOf(t)); }} />}
+      {children}
       <div className="hero-stats">
         <Stat label="Athletes" value={stats.athletes} />
         <Stat label="Racing" value={stats.racing} hint={seasonLabel} />
@@ -113,9 +120,8 @@ export function TeamHero({ team, stats, seasonLabel, onChange }: {
         <Stat label="Flat" value={stats.flat} tone="warn" />
         <Stat label="Declining" value={stats.declining} tone="bad" />
       </div>
-      {editing && <Editor team={team} view={view} viewSaved={viewSaved} changeView={changeView}
-        onChange={(t) => { onChange(t); setView(viewOf(t)); }} />}
-    </section>
+      {team.has_banner && meet && <div className="next-meet meet-strip">{meet}</div>}
+    </>
   );
 }
 
@@ -192,11 +198,11 @@ function Editor({ team, view, viewSaved, changeView, onChange }: {
   }
 
   return (
-    <form className="hero-editor" onSubmit={save}>
+    <form className="panel hero-editor" onSubmit={save}>
       <div className="editor-images">
         <div>
           <div className="editor-label">Banner Photo</div>
-          <div className="muted small">A wide photo works best (at least 1600 × 500). Shown to your coaches only.</div>
+          <div className="muted small">A wide photo works best (at least 1600 × 500). It shows to the right of your team&apos;s name. Shown to your coaches only.</div>
           <div className="row" style={{ marginTop: 8 }}>
             <button type="button" className="secondary" disabled={!!busy} onClick={() => bannerInput.current?.click()}>
               {busy === "banner" ? "Uploading…" : team.has_banner ? "Replace Banner" : "Upload Banner"}
