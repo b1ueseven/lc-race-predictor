@@ -19,7 +19,7 @@ export function PredictionsPanel({ data, seasonBests, type, setType, types, fati
   return (
     <div className="panel">
       <div className="row between">
-        <h2 style={{ margin: 0 }}>Predictions</h2>
+        <h2 style={{ margin: 0 }}>Predicted Times</h2>
         <div className="row pred-picks">
           <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Prediction type">
             {types.map((t) => <option key={t}>{t}</option>)}

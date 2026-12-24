@@ -71,7 +71,7 @@ export function ProgressPanel({ athleteId, version }: { athleteId: number; versi
     <div className="panel progress">
       <div className="progress-head">
         <div>
-          <h2>Progress</h2>
+          <h2>{ev ? `${eventName(ev.event)} Progress` : "Progress"}</h2>
           <p className="muted small">Each race next to its predicted time going in.</p>
         </div>
         {data.events.length > 0 && (
@@ -116,7 +116,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
       </div>
 
       <div className="chart-title">
-        <h3>{eventName(ev.event)} Race Times</h3>
+        <h3>Race Times</h3>
         <span className="muted small">Faster is higher</span>
       </div>
       <RaceChart ev={ev} idle={idle} />
@@ -124,7 +124,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
       {(anyHand || (ev.now && idle > 60)) && (
         <div className="progress-notes muted small">
           {ev.now && idle > 60 && (
-            <p>Current Fitness is the app&apos;s guess for racing the {eventName(ev.event)} today, {Math.round(idle / 30.4)} months after the last one, so it allows for time off. For next season, use Next Season Potential at the top of the page.</p>
+            <p>Current Fitness is the app&apos;s guess for racing the {eventName(ev.event)} today, {Math.round(idle / 30.4)} months after the last one, so it allows for time off. For next season, pick Next Season Potential on the Predictions tab.</p>
           )}
           {anyHand && <p>Hand times are plotted with the usual FAT adjustment added, so they line up with the app.</p>}
         </div>

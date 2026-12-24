@@ -16,6 +16,8 @@ import { eventName, fmtTime, sexLabel, shortDate, usDate, windClass } from "@/li
 
 type ProfileResp = { athlete: Athlete; seasons: Season[]; current_season_id: number; new_prs: StandingPr[] };
 type SeasonRaces = Season & { marks: Mark[]; season_bests: Record<string, number> };
+const TABS = [["predictions", "Predictions"], ["progress", "Progress"], ["history", "History"]] as const;
+type Tab = (typeof TABS)[number][0];
 type RaceYear = { year: number; races: number };
 type RacesResp = { year: number | null; years: RaceYear[]; seasons: SeasonRaces[] };
 
@@ -37,8 +39,9 @@ function AthletePage() {
   const [fatigue, setFatigue] = useState(3);
   const [seasonId, setSeasonId] = useState<number | null>(null);
   const [hist, setHist] = useState<History | null>(null);
-  // History loads races one calendar year at a time, newest first, and only once the box is opened.
-  const [histOpen, setHistOpen] = useState(false);
+  const [tab, setTab] = useState<Tab>("predictions");
+  const [logging, setLogging] = useState(false); // the Log or Import box, opened from the top of the page
+  // History loads races one calendar year at a time, newest first, and only once its tab is opened.
   const [raceYears, setRaceYears] = useState<RaceYear[] | null>(null);
   const [yearRaces, setYearRaces] = useState<Record<number, SeasonRaces[]>>({});
   const [loadingYear, setLoadingYear] = useState<number | null>(null);
@@ -74,22 +77,23 @@ function AthletePage() {
   const loadedYears = Object.keys(yearRaces).map(Number)
     .filter((y) => !raceYears || raceYears.some((r) => r.year === y)).sort((x, y) => y - x);
   const loadRaces = useCallback(() => {
-    if (!histOpen) { setRaceYears(null); setYearRaces({}); return; }
+    if (tab !== "history") { setRaceYears(null); setYearRaces({}); return; }
     Object.keys(yearRaces).map(Number).forEach((y) => loadYear(y));
     loadYear("latest"); // picks up a race logged in a newer year
-  }, [histOpen, yearRaces, loadYear]);
+  }, [tab, yearRaces, loadYear]);
 
-  function toggleHistory() {
-    const open = !histOpen;
-    setHistOpen(open);
-    if (open && raceYears === null) loadYear("latest");
+  // The tab is kept in the address, so Back and Reload return to it.
+  useEffect(() => {
+    const asked = new URLSearchParams(window.location.search).get("tab");
+    const known = TABS.find(([key]) => key === asked);
+    if (known) setTab(known[0]);
+  }, []);
+  function pickTab(next: Tab) {
+    setTab(next);
+    window.history.replaceState(null, "", next === "predictions" ? window.location.pathname : `?tab=${next}`);
   }
-
-  // Phones: the form is a long scroll down, so a button by the name jumps to it.
-  function goLog() {
-    setLogTab("race");
-    document.getElementById("log")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
+  const needRaces = tab === "history" && raceYears === null;
+  useEffect(() => { if (needRaces) loadYear("latest"); }, [needRaces, loadYear]);
 
   const loadCoach = useCallback(() => api<CoachView>(`/athletes/${id}/coach`).then(setCoachView)
     .catch((e) => setError(e.message)), [id]);
@@ -107,6 +111,11 @@ function AthletePage() {
     setChanges((n) => n + 1);
   }
 
+  function saved(p: Predictions) {
+    setLogging(true); // stays open for the next one, also after a new athlete's first race
+    afterChange(p);
+  }
+
   async function del(path: string) {
     if (!window.confirm("Delete this entry? Predictions will update.")) return;
     const r = await api<{ predictions: Predictions }>(path, { method: "DELETE" });
@@ -119,6 +128,7 @@ function AthletePage() {
   const isCurrent = seasonId === info.current_season_id;
   const totalRaces = raceYears ? raceYears.reduce((n, y) => n + y.races, 0) : info.seasons.reduce((n, s) => n + (s.races ?? 0), 0);
   const isNew = totalRaces === 0; // nothing to predict from yet: lead with logging or importing a race
+  const shownHist = isNew ? "workouts" : histTab;
   // Your Prediction goes under the shorter column, so neither ends in a long gap.
   const longList = (preds?.predictions.length ?? 0) > 3;
   const yours = coachView && <CoachPanel athleteId={a.id} view={coachView} meta={meta} onChange={() => { loadCoach(); loadHist(); }} />;
@@ -128,7 +138,7 @@ function AthletePage() {
     <div className="stack">
       <PageTop className="athlete-actions" title={<>{a.name}{!a.active && <span className="badge">Inactive</span>}</>}
         sub={<>{sexLabel(a.sex)}{a.grad_year ? ` · Class of ${a.grad_year}` : ""}{groupLabel(a) ? ` · ${groupLabel(a)}` : ""}{a.code ? ` · ID ${a.code}` : ""}</>}>
-          {!isNew && <button className="show-mobile" onClick={goLog}>Log a Race</button>}
+          {!isNew && <button aria-expanded={logging} onClick={() => { setLogTab("race"); setLogging(!logging); }}>Log a Race</button>}
           {!isNew && <label className="season-pick">Season
             <select value={seasonId ?? ""} onChange={(e) => setSeasonId(Number(e.target.value))}>
               {info.seasons.map((s) => <option key={s.id} value={s.id}>{s.label}{s.races ? ` (${s.races})` : ""}</option>)}
@@ -140,25 +150,13 @@ function AthletePage() {
 
       {editing && <EditAthlete athlete={a} onDone={(deleted) => { if (deleted) router.push("/roster"); else { setEditing(false); loadInfo(); loadPreds(); } }} />}
 
-      {info.new_prs.length > 0 && <NewPrs prs={info.new_prs} />}
-
-      {/* The app's times and the coach's own, beside Furthest Behind (phones: one column, in that order). */}
-      {!isNew && <div className="grid2">
-        <div className="stack">
-          {preds && <PredictionsPanel data={preds} seasonBests={hist?.season_bests ?? {}} type={type} setType={setType} types={meta.prediction_types}
-            fatigue={fatigue} setFatigue={setFatigue} />}
-          {!longList && yours}
-        </div>
-        <div className="stack">
-          {preds && <OpportunityPanel profile={preds.profile} />}
-          {longList && yours}
-        </div>
-      </div>}
-
-      {!isNew && <ProgressPanel athleteId={a.id} version={changes} />}
-
-      <div className="panel" id="log">
-        {!isNew && <h2 style={{ marginBottom: 10 }}>Log or Import</h2>}
+      {(isNew || logging) && <div className="panel">
+        {!isNew && (
+          <div className="row between" style={{ marginBottom: 10 }}>
+            <h2 style={{ margin: 0 }}>Log or Import</h2>
+            <button type="button" className="secondary" onClick={() => setLogging(false)}>Close</button>
+          </div>
+        )}
         {isNew && (
           <>
             <h2 style={{ marginBottom: 2 }}>Add {a.first_name}&apos;s First Race</h2>
@@ -170,31 +168,52 @@ function AthletePage() {
           <button className={logTab === "import" ? "active" : ""} onClick={() => setLogTab("import")}><span className="hide-mobile">Import Races</span><span className="show-mobile-inline">Import</span></button>
           <button className={logTab === "workout" ? "active" : ""} onClick={() => setLogTab("workout")}><span className="hide-mobile">Log a Workout (Optional)</span><span className="show-mobile-inline">Workout</span></button>
         </div>
-        {logTab === "race" && <RaceForm athleteId={a.id} meta={meta} onSaved={afterChange} />}
-        {logTab === "import" && <ImportRaces athleteId={a.id} name={a.first_name} onSaved={afterChange} />}
-        {logTab === "workout" && <WorkoutForm athleteId={a.id} meta={meta} onSaved={afterChange} />}
-      </div>
+        {logTab === "race" && <RaceForm athleteId={a.id} meta={meta} onSaved={saved} />}
+        {logTab === "import" && <ImportRaces athleteId={a.id} name={a.first_name} onSaved={saved} />}
+        {logTab === "workout" && <WorkoutForm athleteId={a.id} meta={meta} onSaved={saved} />}
+      </div>}
+
+      {!isNew && (
+        <div className="tabs page-tabs" role="tablist" aria-label="Athlete page">
+          {TABS.map(([key, label]) => (
+            <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "active" : ""} onClick={() => pickTab(key)}>{label}</button>
+          ))}
+        </div>
+      )}
+
+      {(isNew || tab === "predictions") && info.new_prs.length > 0 && <NewPrs prs={info.new_prs} />}
+
+      {/* The app's times and the coach's own, beside Furthest Behind (phones: one column, in that order). */}
+      {!isNew && tab === "predictions" && <div className="grid2">
+        <div className="stack">
+          {preds && <PredictionsPanel data={preds} seasonBests={hist?.season_bests ?? {}} type={type} setType={setType} types={meta.prediction_types}
+            fatigue={fatigue} setFatigue={setFatigue} />}
+          {!longList && yours}
+        </div>
+        <div className="stack">
+          {preds && <OpportunityPanel profile={preds.profile} />}
+          {longList && yours}
+        </div>
+      </div>}
+
+      {!isNew && tab === "progress" && <ProgressPanel athleteId={a.id} version={changes} />}
 
       {isNew && coachView && coachView.picks.length > 0 && yours}
 
-      {(!isNew || (hist?.workouts.length ?? 0) > 0) && <div className="panel">
-        <button className="collapse-head" aria-expanded={histOpen} onClick={toggleHistory}>
-          <h2 style={{ margin: 0 }}>History</h2>
-          <span className="muted small">{totalRaces} {totalRaces === 1 ? "Race" : "Races"}</span>
-          <span className="chevron" aria-hidden>▾</span>
-        </button>
-        {histOpen && <>
-        <div className="tabs" style={{ marginTop: 12 }}>
+      {(isNew ? (hist?.workouts.length ?? 0) > 0 : tab === "history") && <div className="panel">
+        {isNew ? <h2>Workouts</h2> : (
+        <div className="tabs">
           <button className={histTab === "races" ? "active" : ""} onClick={() => setHistTab("races")}>All Races ({totalRaces})</button>
           <button className={histTab === "workouts" ? "active" : ""} onClick={() => setHistTab("workouts")}>Workouts ({hist?.workouts.length ?? 0})</button>
           <button className={histTab === "accuracy" ? "active" : ""} onClick={() => setHistTab("accuracy")}><span className="hide-mobile">Prediction vs Result</span><span className="show-mobile-inline">Accuracy</span></button>
         </div>
-        {histTab !== "races" && hist && (
+        )}
+        {shownHist !== "races" && hist && (
           <p className="muted small" style={{ margin: "0 0 6px" }}>
             {hist.season.label}{isCurrent ? "" : " (not the current season)"}. Change it with the Season box at the top.
           </p>
         )}
-        {histTab === "races" && (raceYears === null ? <p className="muted">Loading…</p> : raceYears.length === 0 ? <p className="muted">No races yet.</p> : <>
+        {shownHist === "races" && (raceYears === null ? <p className="muted">Loading…</p> : raceYears.length === 0 ? <p className="muted">No races yet.</p> : <>
           {loadedYears.map((year) => (
             <div key={year} className="year-races">
               <h3 className="part year-head">{year}<span className="muted small"> · {raceYears.find((y) => y.year === year)?.races ?? 0} {raceYears.find((y) => y.year === year)?.races === 1 ? "race" : "races"}</span></h3>
@@ -232,7 +251,7 @@ function AthletePage() {
             </button>
           )}
         </>)}
-        {hist && histTab === "workouts" && (
+        {hist && shownHist === "workouts" && (
           hist.workouts.length === 0 ? <p className="muted">No workouts logged this season. Logging workouts is optional.</p> : (
             <div className="table-scroll"><table>
               <thead><tr><th>Date</th><th>Type</th><th>Reps</th><th className="num">Rest</th><th className="num">Effort</th><th className="num">Fatigue</th><th>Notes</th><th></th></tr></thead>
@@ -253,8 +272,7 @@ function AthletePage() {
             </table></div>
           )
         )}
-        {hist && histTab === "accuracy" && <AccuracyTab rows={hist.timeline} accuracy={hist.accuracy} />}
-        </>}
+        {hist && shownHist === "accuracy" && <AccuracyTab rows={hist.timeline} accuracy={hist.accuracy} />}
       </div>}
     </div>
   );

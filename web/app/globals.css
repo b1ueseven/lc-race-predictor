@@ -168,7 +168,7 @@ td.range { white-space: nowrap; }
 .top-side button:not(.secondary) { background: var(--accent); color: var(--accent-ink); font-weight: 720; }
 .top-side label { color: #b9c1bf; }
 .top-side select { background-color: transparent; border-color: #7b8684; color: #fff; width: 232px; --muted: #fff; }
-@media (max-width: 1000px) { .top-name h1 { font-size: 36px; } .top-side.athlete-actions { flex-wrap: wrap; } }
+@media (max-width: 1000px) { .top-name h1 { font-size: 36px; } }
 
 /* ---------- Tables ---------- */
 table { width: 100%; border-collapse: collapse; }
@@ -695,8 +695,19 @@ table.import-preview td.meet-cell { min-width: 180px; width: 100%; }
 .pick-main { display: flex; flex-direction: column; min-width: 0; }
 .pick-main .small { overflow-wrap: anywhere; }
 .pick-side { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
-#log { scroll-margin-top: 70px; }
-@media (max-width: 700px) { #log { scroll-margin-top: 124px; } }
+/* The page's own tabs: headings that switch, on the same heavy rule an area opens with. */
+.page-tabs { display: flex; gap: 34px; margin: 0; border-bottom: 2px solid var(--text); }
+.stack > .page-tabs { margin-bottom: -10px; }
+.page-tabs button { font-size: var(--h-part); font-stretch: 112%; letter-spacing: -.012em; font-weight: 650; line-height: 1.25; padding: 8px 0 12px; }
+.page-tabs button.active { box-shadow: inset 0 -5px var(--accent); font-weight: 720; }
+.page-tabs + .panel, .page-tabs + .grid2 > .stack:first-child > .panel:first-child { border-top: 0; padding-top: 0; }
+@media (min-width: 901px) { .page-tabs + .grid2 > .stack > .panel:first-child { border-top: 0; padding-top: 0; } }
+@media (max-width: 700px) { .page-tabs { gap: 18px; } }
+/* Two rows on computers too: what you do, then the season it's for. */
+.athlete-actions { flex-wrap: wrap; align-content: flex-end; }
+.athlete-actions .season-pick { flex: 0 0 100%; order: 2; flex-direction: row; align-items: center; justify-content: flex-end; gap: 10px; }
+.athlete-actions .season-pick select { width: 300px; }
+@media (max-width: 1000px) { .athlete-actions .hide-mobile { display: none; } .athlete-actions .season-pick select { width: 232px; } }
 
 /* ---------- Roster ---------- */
 .filters { display: grid; grid-template-columns: repeat(4, 190px) auto; gap: 10px 12px; margin-bottom: 14px; }
@@ -833,8 +844,8 @@ button.import-kind[aria-pressed="true"] { border: 2px solid var(--text); padding
   /* Page tops: the title, then one row of buttons. */
   .athlete-actions { width: 100%; align-items: center; }
   .athlete-actions > button { flex: 1; }
-  .athlete-actions .season-pick { flex: 1 0 100%; order: 2; flex-direction: row; align-items: center; gap: 8px; }
-  .athlete-actions .season-pick select { flex: 1; }
+  .athlete-actions .season-pick { gap: 8px; }
+  .athlete-actions .season-pick select { flex: 1; width: 0; }
   .filters { grid-template-columns: 1fr 1fr; }
   .filters > input { grid-column: auto; width: 100%; }
   .filters:not(.open) { grid-template-columns: 1fr auto; }
@@ -900,6 +911,15 @@ button.group-tile[aria-pressed="true"] { background: var(--panel-2); box-shadow:
   .group-grid { grid-template-columns: minmax(0, 1fr); }
   button.group-tile, button.group-tile:first-child:not([aria-pressed="true"]) { padding: 14px 0; }
   button.group-tile[aria-pressed="true"] { padding: 14px 10px; }
+  /* One line each until it's picked. */
+  .group-tile:not([aria-pressed="true"]) > :is(.group-stats, .group-gap) { display: none; }
+  .group-tile > .row { gap: 12px; }
+  .group-tile > .row > b { flex: 1; }
+  .group-line { color: var(--muted); }
+  .group-line b { font-size: 17px; }
+  .group-tile .chevron { font-size: 24px; line-height: 1; transform: rotate(-90deg); transition: transform .15s ease; }
+  .group-tile[aria-pressed="true"] .chevron { transform: none; }
+  .group-picked { display: flex; margin-top: 14px; }
   button.group-tile + button.group-tile { border-left: 0; border-top: 1px solid var(--line-strong); }
 }
 
