@@ -108,7 +108,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <h1>Choose Your Password</h1>
           <p className="muted small">Your head coach gave you a temporary password. Choose your own to start using the app.</p>
           <PasswordForm email={me.email} currentLabel="Temporary Password" button="Save and Continue" onDone={setMe} />
-          <p className="small" style={{ marginTop: 16 }}><button className="link" onClick={logout}>Log Out</button></p>
+          <p className="small" style={{ marginTop: 16 }}><button className="link" onClick={logout}>Logout</button></p>
         </div>
       </div>
     );
@@ -129,7 +129,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <span className="spacer" />
           {!me.demo_today && <Link href="/account" className="muted small hide-mobile coach-name" title="Your account">{me.name}</Link>}
           <ThemePicker account={!me.demo_today} />
-          <button className="secondary nowrap" style={{ padding: "6px 12px" }} onClick={logout}>{me.demo_today ? "Exit Demo" : "Log Out"}</button>
+          <button className="secondary nowrap" style={{ padding: "6px 12px" }} onClick={logout}>{me.demo_today ? "Exit Demo" : "Logout"}</button>
         </div>
         <div className="nav-links">
           {LINKS.map((l) => {

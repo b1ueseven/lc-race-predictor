@@ -72,7 +72,7 @@ export default function FrontPage() {
           <Wordmark className="front-brand" />
           <span className="front-top-actions">
             <ThemePicker compact />
-            <Link href="/login" className="front-login">Log In</Link>
+            <Link href="/login" className="front-login">Login</Link>
           </span>
         </header>
       </div>
