@@ -203,7 +203,7 @@ function ImportMeets() {
           <textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} style={{ width: "100%" }}
             placeholder={"webcal://…\n\nor\n\nMar 14\tLeague Meet\tMead HS"} />
         </label>
-        <div className="row">
+        <div className="row level">
           <button disabled={busy || !text.trim()}>{busy ? "Checking…" : "Check Meets"}</button>
           <label className="small" style={{ minWidth: 0, maxWidth: "100%" }}>Or choose a calendar file{" "}
             <input key={fileKey} type="file" style={{ maxWidth: "100%" }} accept=".ics,.txt,text/calendar,text/plain" onChange={(e) => pickFile(e.target.files?.[0])} />

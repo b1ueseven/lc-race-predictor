@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { EVENT_GROUPS, GroupFields, groupLabel } from "@/components/EventGroups";
 import { HowItWorks } from "@/components/HowItWorks";
 import { PageTop } from "@/components/PageTop";
@@ -12,6 +12,10 @@ import { api, Athlete, Summary, TeamSeasons } from "@/lib/api";
 import { eventName, fmtTime, sexLabel } from "@/lib/format";
 
 type Row = Athlete & { summary: Summary; season_bests: Record<string, number> };
+
+/** Shortest event first, cross country last. */
+const metres = (e: string) => (e.startsWith("xc:") ? 1e6 : 0) + (e === "mile" ? 1609 : e === "2mile" ? 3219 : parseInt(e.replace("xc:", ""), 10));
+const byDistance = (a: string, b: string) => metres(a) - metres(b) || a.localeCompare(b);
 
 function topBests(b: Record<string, number>) {
   return Object.entries(b ?? {}).slice(0, 3).map(([k, v]) => ({
@@ -26,15 +30,30 @@ function keyPredictions(s: Summary) {
   return events.slice(0, 3).map((e) => ({ event: e, value: s.predictions[e][0] }));
 }
 
-type SortKey = "name" | "sex" | "grad" | "group" | "behind" | "predicted" | "best";
+/** Which times the table shows, one column per event. */
+type View = "predicted" | "best";
+/** "predicted:800m" and "best:800m" sort by one event's column while every event is showing. */
+/** How the list is split up. */
+type Split = "group" | "sex" | "none";
+const SPLIT_KEY = "gressen-roster-sections";
+type SortKey = "name" | "sex" | "grad" | "group" | "behind" | View | `${View}:${string}`;
 type Sort = { key: SortKey; desc: boolean };
 
 const lastName = (r: Row) => `${r.last_name || r.first_name} ${r.first_name}`.toLowerCase();
 /** The app's time for one event, only where the athlete has raced it in the past year. */
 const predictedIn = (r: Row, event: string) => (r.summary?.own.includes(event) ? r.summary.predictions[event]?.[0] ?? null : null);
+/** The times in a row: events raced in the past year, or every prediction for someone with none of those. */
+function timesIn(r: Row, view: View): Record<string, number> {
+  if (view === "best") return r.season_bests ?? {};
+  if (!r.summary) return {};
+  const own = r.summary.own.filter((e) => e in r.summary!.predictions);
+  return Object.fromEntries((own.length ? own : Object.keys(r.summary.predictions)).map((e) => [e, r.summary!.predictions[e][0]]));
+}
 const flagged = (r: Row) => (r.summary?.limiter && r.summary.limiter !== "Balanced" ? r.summary.limiter : null);
 
 function sortValue(r: Row, key: SortKey, event: string): string | number | null {
+  const at = key.indexOf(":");
+  if (at > 0) return timesIn(r, key.slice(0, at) as View)[key.slice(at + 1)] ?? null;
   switch (key) {
     case "name": return lastName(r);
     case "sex": return sexLabel(r.sex);
@@ -43,6 +62,7 @@ function sortValue(r: Row, key: SortKey, event: string): string | number | null 
     case "behind": return flagged(r);
     case "predicted": return predictedIn(r, event);
     case "best": return r.season_bests[event] ?? null;
+    default: return null;
   }
 }
 
@@ -56,6 +76,19 @@ function sortRows(rows: Row[], { key, desc }: Sort, event: string) {
   });
 }
 
+const SPLITS = [["group", "Event Group"], ["sex", "Boys and Girls"], ["none", "None"]] as const;
+const VIEWS = [["predicted", "Predicted"], ["best", "Season Bests"]] as const;
+
+function Tabs<T extends string>({ options, value, onPick }: { options: readonly (readonly [T, string])[]; value: T; onPick: (v: T) => void }) {
+  return (
+    <div className="tabs">
+      {options.map(([v, label]) => (
+        <button type="button" key={v} className={value === v ? "active" : undefined} aria-pressed={value === v} onClick={() => onPick(v)}>{label}</button>
+      ))}
+    </div>
+  );
+}
+
 function Roster() {
   const router = useRouter();
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -67,6 +100,10 @@ function Roster() {
   const [event, setEvent] = useState("");
   const [sort, setSort] = useState<Sort>({ key: "name", desc: false });
   const [filtering, setFiltering] = useState(false); // phones only: the filters are always out on a computer
+  const [view, setView] = useState<View>("predicted");
+  const [split, setSplit] = useState<Split>("group");
+  const [closed, setClosed] = useState<Set<string>>(new Set()); // sections folded away
+  const [seasonOpen, setSeasonOpen] = useState(false); // computers only: phones have it behind Filter
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState({ first_name: "", last_name: "", sex: "M", grad_year: "", event_group: "", event_group_2: "" });
@@ -74,6 +111,15 @@ function Roster() {
   useEffect(() => { api<TeamSeasons>("/seasons").then(setSeasons).catch((e) => setError(e.message)); }, []);
   // The home page's group summary opens the roster on one group.
   useEffect(() => { setGroup(new URLSearchParams(window.location.search).get("group") ?? ""); }, []);
+  // How this coach last split the list, on this browser.
+  useEffect(() => {
+    try { const s = localStorage.getItem(SPLIT_KEY); if (s === "sex" || s === "none") setSplit(s); } catch {}
+  }, []);
+  function pickSplit(s: Split) {
+    setSplit(s);
+    setClosed(new Set());
+    if (!event) try { localStorage.setItem(SPLIT_KEY, s); } catch {}
+  }
   const seasonId = seasons?.current_season_id;
   useEffect(() => {
     if (!seasonId) return;
@@ -91,8 +137,7 @@ function Roster() {
   // Events someone on the roster has raced (this season, or in the past year), in the order of the event list.
   const events = useMemo(() => {
     const raced = new Set((rows ?? []).flatMap((r) => [...(r.summary?.own ?? []), ...Object.keys(r.season_bests ?? {})]));
-    const metres = (e: string) => (e.startsWith("xc:") ? 1e6 : 0) + (e === "mile" ? 1609 : e === "2mile" ? 3219 : parseInt(e.replace("xc:", ""), 10));
-    return Array.from(raced).sort((a, b) => metres(a) - metres(b) || a.localeCompare(b));
+    return Array.from(raced).sort(byDistance);
   }, [rows]);
   const shown = sortRows((rows ?? []).filter(
     (r) =>
@@ -101,12 +146,32 @@ function Roster() {
       (!sex || r.sex === sex) &&
       (!group || r.event_group === group || r.event_group_2 === group),
   ), sort, event);
+  // Someone with two groups is in both sections, the same as in Home's counts.
+  const sections: { name: string; rows: Row[] }[] = (split === "none" ? [{ name: "", rows: shown }]
+    : split === "sex" ? ["M", "F"].map((s) => ({ name: sexLabel(s), rows: shown.filter((r) => r.sex === s) }))
+    : [...(group ? [group] : groups).map((g) => ({ name: g, rows: shown.filter((r) => r.event_group === g || r.event_group_2 === g) })),
+      { name: "No Event Group", rows: shown.filter((r) => !r.event_group && !r.event_group_2) }]
+  ).filter((s) => s.rows.length > 0);
+  const isOpen = (name: string) => !!q || !closed.has(name); // a search looks in every section
+  const fold = (name: string) => setClosed((prev) => { const next = new Set(prev); if (!next.delete(name)) next.add(name); return next; });
+
+  function pickView(v: View) {
+    setView(v);
+    // Keep ranking by the same event, unless nobody has a time for it here.
+    const at = sort.key.indexOf(":");
+    if (at < 0) return;
+    const e = sort.key.slice(at + 1);
+    setSort((rows ?? []).some((r) => e in timesIn(r, v)) ? { ...sort, key: `${v}:${e}` } : { key: "name", desc: false });
+  }
 
   // Picking an event ranks the roster by it; going back to all events returns to names.
   function pickEvent(e: string) {
     setEvent(e);
+    // Event groups would cut one ranking into pieces, so boys and girls are ranked instead until all events are back.
+    if (e && !event && split === "group") setSplit("sex");
+    if (!e) try { const s = localStorage.getItem(SPLIT_KEY); setSplit(s === "sex" || s === "none" ? s : "group"); } catch { setSplit("group"); }
     if (e) setSort({ key: (rows ?? []).some((r) => predictedIn(r, e) !== null) ? "predicted" : "best", desc: false });
-    else if (sort.key === "predicted" || sort.key === "best") setSort({ key: "name", desc: false });
+    else if (sort.key.startsWith("predicted") || sort.key.startsWith("best")) setSort({ key: "name", desc: false });
   }
   const th = (key: SortKey, label: string, className?: string) => (
     <th className={className} aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}>
@@ -131,7 +196,7 @@ function Roster() {
     }
   }
 
-  // Above the list on a computer; behind the Filter button on phones.
+  // Behind Change Season on a computer; behind the Filter button on phones.
   const seasonBox = seasons && (
     <>
       <SeasonBar data={seasons} onChange={setSeasons} />
@@ -142,21 +207,96 @@ function Roster() {
       </HowItWorks>
     </>
   );
+  /** Phones: a card per athlete. */
+  const cards = (list: Row[]) => (
+    <ul className="cards show-mobile">
+      {list.map((r) => (
+        <li key={r.id}>
+          <Link href={`/athletes/${r.id}`} className="card">
+            <div className="row between" style={{ flexWrap: "nowrap" }}>
+              <b>{r.name}</b>
+              <span className="muted small nowrap">{[sexLabel(r.sex), r.grad_year, !r.active && "Inactive"].filter(Boolean).join(" · ")}</span>
+            </div>
+            <div className={`card-line${event || !keyPredictions(r.summary).length ? " few" : ""}`}>
+              {event ? (
+                <>
+                  <span>Predicted <b>{fmtTime(predictedIn(r, event)) || "–"}</b></span>
+                  <span>SB <b>{fmtTime(r.season_bests[event]) || "–"}</b></span>
+                </>
+              ) : keyPredictions(r.summary).map((p) => <span key={p.event}>{eventName(p.event)} <b>{fmtTime(p.value)}</b></span>)}
+              {!event && !keyPredictions(r.summary).length && (topBests(r.season_bests).length
+                ? topBests(r.season_bests).map((b) => <span key={b.key}>SB {b.label} <b>{fmtTime(b.value)}</b></span>)
+                : <span className="muted">No marks yet</span>)}
+            </div>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+  /** Computers: a column per event this section has times in, so a time sits under its event and reads straight down. */
+  const table = (list: Row[]) => {
+    const columns = Array.from(new Set(list.flatMap((r) => Object.keys(timesIn(r, view))))).sort(byDistance);
+    return (
+    <div className="table-scroll hide-mobile"><table className="roster-table">
+      <colgroup>
+        <col className="col-name" />{split !== "sex" && <col className="col-team" />}<col className="col-grad" />{split !== "group" && <col className="col-group" />}
+        {(event || view === "predicted") && <col className="col-behind" />}
+        {event ? <><col className="col-pick" /><col className="col-pick" /></> : columns.map((e) => <col key={e} className="col-time" />)}
+        <col />
+      </colgroup>
+      <thead>
+        <tr>
+          {th("name", "Name")}{split !== "sex" && th("sex", "Team")}{th("grad", "Grad", "col-grad")}{split !== "group" && th("group", "Group", "col-group")}
+          {(event || view === "predicted") && th("behind", "Furthest Behind", "col-behind")}
+          {event ? <>{th("predicted", `${eventName(event)} Predicted`, "num")}{th("best", "Season Best", "num")}</>
+            : columns.map((e) => <Fragment key={e}>{th(`${view}:${e}`, eventName(e), "num")}</Fragment>)}
+          <th aria-hidden />
+        </tr>
+      </thead>
+      <tbody>
+        {list.map((r) => (
+          <tr key={r.id} className="clickable" onClick={() => router.push(`/athletes/${r.id}`)}>
+            <td><Link href={`/athletes/${r.id}`}>{r.name}</Link>{!r.active && <span className="badge grey" style={{ marginLeft: 6 }}>Inactive</span>}</td>
+            {split !== "sex" && <td>{sexLabel(r.sex)}</td>}
+            <td className="col-grad">{r.grad_year ?? ""}</td>
+            {split !== "group" && <td className="col-group">{groupLabel(r)}</td>}
+            {(event || view === "predicted") && <td className={`col-behind${flagged(r) ? " on" : ""}`}>{r.summary?.limiter ?? ""}</td>}
+            {event ? (
+              <>
+                <td className="num time">{fmtTime(predictedIn(r, event)) || "—"}</td>
+                <td className="num time">{fmtTime(r.season_bests[event]) || "—"}</td>
+              </>
+            ) : (
+              !Object.keys(timesIn(r, view)).length
+                ? <td className="muted small" colSpan={Math.max(1, columns.length)}>{view === "best" ? "No races this season" : r.summary ? "No races in the past year" : "No marks yet"}</td>
+                : columns.map((e) => <td key={e} className="num time">{fmtTime(timesIn(r, view)[e])}</td>)
+            )}
+            <td aria-hidden />
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+    );
+  };
+
   const filtersOn = [sex, group, event, showInactive].filter(Boolean).length;
 
   return (
     <div className="stack roster">
       <PageTop title="Roster" sub={rows ? `${rows.length} athletes${seasonLabel ? ` · ${seasonLabel}` : ""}` : "Loading…"}>
+        {seasons && <button type="button" className="secondary hide-mobile" aria-expanded={seasonOpen} onClick={() => setSeasonOpen(!seasonOpen)}>Change Season</button>}
         <Link href="/import"><button className="secondary">Import</button></Link>
         <button onClick={() => setAdding(!adding)}>Add Athlete</button>
       </PageTop>
 
-      {seasons && (
+      {seasons && seasonOpen && (
         <div className="hide-mobile">{seasonBox}</div>
       )}
 
       {adding && (
-        <form className="panel form" onSubmit={add}>
+        <form className="panel" onSubmit={add}>
+          <h2>Add Athlete</h2>
+          <div className="form">
           <label>First Name<input value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} required /></label>
           <label>Last Name<input value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} /></label>
           <label>Boys / Girls
@@ -168,11 +308,12 @@ function Roster() {
           <GroupFields group={form.event_group} second={form.event_group_2}
             onChange={(event_group, event_group_2) => setForm({ ...form, event_group, event_group_2 })} />
           <button>Save</button>
+          </div>
         </form>
       )}
       {error && <div className="err">{error}</div>}
 
-      <div className="panel">
+      <div>
         <div className={`row filters${filtering ? " open" : ""}`}>
           <input placeholder="Search Name" aria-label="Search name" value={q} onChange={(e) => setQ(e.target.value)} />
           <button type="button" className="secondary show-mobile" aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>
@@ -200,74 +341,41 @@ function Roster() {
             <option value="group">Sort: Event Group</option>
             <option value="behind">Sort: Furthest Behind</option>
           </select>
+          <select className="show-mobile" value={split} onChange={(e) => pickSplit(e.target.value as Split)} aria-label="Sections">
+            <option value="group">By Event Group</option>
+            <option value="sex">By Boys and Girls</option>
+            <option value="none">No Sections</option>
+          </select>
           <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Show Inactive</label>
           <div className="show-mobile filter-season">{seasonBox}</div>
+        </div>
+        <div className="row between roster-views hide-mobile">
+          <div className="row"><span className="muted small">Sections</span><Tabs options={SPLITS} value={split} onPick={pickSplit} /></div>
+          {!event && <div className="row"><span className="muted small">Times</span><Tabs options={VIEWS} value={view} onPick={pickView} /></div>}
         </div>
         {rows && rows.length === 0 ? (
           <p className="muted">No athletes yet. Add one, or import your roster.</p>
         ) : (
           <>
-          <ul className="cards show-mobile">
-            {shown.map((r) => (
-              <li key={r.id}>
-                <Link href={`/athletes/${r.id}`} className="card">
-                  <div className="row between" style={{ flexWrap: "nowrap" }}>
-                    <b>{r.name}</b>
-                    <span className="muted small nowrap">{[sexLabel(r.sex), r.grad_year, !r.active && "Inactive"].filter(Boolean).join(" · ")}</span>
-                  </div>
-                  <div className="card-line small">
-                    {event ? (
-                      <>
-                        <span>Predicted <b>{fmtTime(predictedIn(r, event)) || "–"}</b></span>
-                        <span>SB <b>{fmtTime(r.season_bests[event]) || "–"}</b></span>
-                      </>
-                    ) : keyPredictions(r.summary).map((p) => <span key={p.event}>{eventName(p.event)} <b>{fmtTime(p.value)}</b></span>)}
-                    {!event && !keyPredictions(r.summary).length && (topBests(r.season_bests).length
-                      ? topBests(r.season_bests).map((b) => <span key={b.key}>SB {b.label} <b>{fmtTime(b.value)}</b></span>)
-                      : <span className="muted">No marks yet</span>)}
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <div className="table-scroll hide-mobile"><table className="roster-table">
-            <thead>
-              <tr>
-                {th("name", "Name")}{th("sex", "Team")}{th("grad", "Grad", "col-grad")}{th("group", "Group", "col-group")}
-                {th("behind", "Furthest Behind")}
-                {event ? <>{th("predicted", `${eventName(event)} Predicted`, "num")}{th("best", "Season Best", "num")}</>
-                  : <><th>Predicted</th><th className="col-best" title={seasonLabel}>Season Bests</th></>}
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((r) => (
-                <tr key={r.id} className="clickable" onClick={() => router.push(`/athletes/${r.id}`)}>
-                  <td><Link href={`/athletes/${r.id}`}>{r.name}</Link>{!r.active && <span className="badge grey" style={{ marginLeft: 6 }}>Inactive</span>}</td>
-                  <td className="muted">{sexLabel(r.sex)}</td>
-                  <td className="col-grad">{r.grad_year ?? ""}</td>
-                  <td className="col-group">{groupLabel(r)}</td>
-                  <td>{flagged(r) ? <span className="badge">{flagged(r)}</span> : <span className="muted small">{r.summary?.limiter ?? "—"}</span>}</td>
-                  {event ? (
-                    <>
-                      <td className="num"><b>{fmtTime(predictedIn(r, event)) || "—"}</b></td>
-                      <td className="num">{fmtTime(r.season_bests[event]) || "—"}</td>
-                    </>
-                  ) : (
-                    <>
-                      <td className="small marks">
-                        {keyPredictions(r.summary).map((p) => <span key={p.event}>{eventName(p.event)} <b>{fmtTime(p.value)}</b></span>)}
-                        {!keyPredictions(r.summary).length && <span className="muted">{r.summary ? "No races in the past year" : "No marks yet"}</span>}
-                      </td>
-                      <td className="small marks col-best" title={topBests(r.season_bests).map((b) => `${b.label} ${fmtTime(b.value)}`).join(", ")}>
-                        {topBests(r.season_bests).slice(0, 2).map((b) => <span key={b.key}>{b.label} <b>{fmtTime(b.value)}</b></span>)}
-                        {topBests(r.season_bests).length === 0 && <span className="muted">—</span>}
-                      </td>
-                    </>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table></div>
+          {sections.map((s) => (
+            <section key={s.name} className={`roster-section by-${split}`}>
+              {s.name && (
+                <h2>
+                  <button type="button" className="section-head" aria-expanded={isOpen(s.name)} onClick={(e) => {
+                    // Folded partway down its list: go back to its heading, not somewhere further down the page.
+                    const box = e.currentTarget.closest("section");
+                    fold(s.name);
+                    if (box && box.getBoundingClientRect().top < 0) requestAnimationFrame(() => box.scrollIntoView());
+                  }}>
+                    <span className="section-name">{s.name}</span>
+                    <span className="section-count">{s.rows.length}<span className="word"> {s.rows.length === 1 ? "athlete" : "athletes"}</span></span>
+                    <span className="chevron" aria-hidden>▾</span>
+                  </button>
+                </h2>
+              )}
+              {isOpen(s.name) && <>{cards(s.rows)}{table(s.rows)}</>}
+            </section>
+          ))}
           {rows && shown.length === 0 && <p className="muted">No athletes match.</p>}
           </>
         )}

@@ -57,7 +57,7 @@ if(s)r.style.setProperty("--accent-picked",a);
 function L(h){var c=parseInt(h.slice(1),16),v=[c>>16&255,c>>8&255,c&255].map(function(x){x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)});return .2126*v[0]+.7152*v[1]+.0722*v[2]}
 while(d&&L(a)<${MIN_DARK_LUMINANCE})a=${LIGHTER}(a);
 r.style.setProperty("--accent",a);
-var l=L(a);r.style.setProperty("--accent-ink",(1.05/(l+.05))>=4.5?"#ffffff":"#0b0b0c");
+var l=L(a);r.style.setProperty("--accent-ink",(1.05/(l+.05))>=4.5?"#ffffff":"#000000");
 }catch(e){}})();`;
 
 function luminance(hex: string) {
@@ -85,5 +85,5 @@ export function shownAccent(hex: string, dark: boolean) {
 export function inkFor(hex: string) {
   const l = luminance(hex);
   // White where it reads clearly at any size, since page names and buttons sit on the color. Black on the brighter picks.
-  return 1.05 / (l + 0.05) >= 4.5 ? "#ffffff" : "#0b0b0c";
+  return 1.05 / (l + 0.05) >= 4.5 ? "#ffffff" : "#000000";
 }

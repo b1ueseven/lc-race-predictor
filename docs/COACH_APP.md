@@ -84,7 +84,7 @@ country, Dec 10-Feb indoor, Mar-Jul outdoor. Log a Race uses the same dates
 to choose Where, and follows the race date until the coach picks it. Predictions still look back a
 full year across seasons.
 
-The team has a current season (Roster > Season). Automatic follows the
+The team has a current season (Roster > Change Season; behind Filter on phones). Automatic follows the
 calendar; a coach can pick any season instead (say, stay on cross country
 into December), and that choice is what the roster's season bests,
 athlete pages and coach formulas use. Seasons can be added ahead of time
@@ -111,9 +111,15 @@ athletes, and types the times or pastes a list of names and times.
 
 ## Roster
 
-One line per athlete. Column headers sort (blanks always last). Choosing an
+One line per athlete, with one column per event so times line up. **Predicted**
+and **Season Bests** switch which times show. Column headers sort (blanks always
+last), including each event's. Choosing an
 event keeps only athletes who have raced it and ranks them by the app's time.
-On phones the filters, sort and season sit behind **Filter**.
+The list is split into sections by event group (someone with two groups is in
+both), by boys and girls, or not at all; the choice is kept in that browser.
+Choosing an event switches event group sections to boys and girls, so one
+ranking isn't cut into pieces.
+On phones the filters, sort, sections and season sit behind **Filter**.
 
 The predictions are worked out when the page loads (`services.live_summaries`), so the roster and the home page
 always match the athlete page. The saved snapshots are history only.
@@ -519,6 +525,8 @@ refreshes the made-up athletes pictured on the front page.
   angle of the E's in the lettering (`--slant`, 17.7 degrees). Keep the angle to those two places.
 * **Words**: the app's time is always "Predicted". "Expected" is only for Furthest Behind, where it means what the
   athlete's other events suggest. Differences read "1.26 faster" or "slower" (`timeDiff`), never plus or minus.
+* **Heading sizes** (`--h-area`, `--h-part`, `--h-label` in `globals.css`): three under the page title, the same on every
+  page. An area is a plain `h2`, a part of an area gets `className="part"`, and a label over a table or chart is an `h3`.
 * **Fonts** (`web/app/layout.tsx`): Mona Sans for everything, wider for headings, names and big numbers, because the
   Gressen lettering is drawn from it. Don't use tabular-nums with it: that swaps in slashed zeros. Athlete reports keep Geist.
 * **Color**: each coach picks theirs in Theme and it is saved to their account. Until then every visit gets a random

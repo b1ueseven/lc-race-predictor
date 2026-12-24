@@ -113,7 +113,8 @@ export default function ImportSeason({ handed = "" }: { handed?: string }) {
         </details>
       </div>
       <div className="panel stack" style={{ gap: 12 }}>
-        <div className="row">
+        <h2 style={{ margin: 0 }}>Paste the Season</h2>
+        <div className="row level">
           <label>Season
             <select value={season} onChange={(e) => { setSeason(e.target.value); setAutoSeason(false); reset(); }}>
               {seasons.map((s) => <option key={`${s.kind}:${s.year}`} value={`${s.kind}:${s.year}`}>{s.label}</option>)}
