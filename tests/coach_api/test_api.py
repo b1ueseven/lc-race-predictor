@@ -354,7 +354,7 @@ def test_training_export_is_deidentified_and_pooled(engine, client):
     from sqlalchemy.orm import Session
 
     from coach_api.training import mark_rows
-    signup(client)
+    assert signup(client)["share_for_models"] is True  # new teams are in unless they opt out
     a = add_athlete(client, first_name="Unique", last_name="Surname", code="LC-77")
     client.post(f"/athletes/{a['id']}/marks", json={"date": d(3), "event": "400m", "mark": 52, "meet": "Secret Meet"})
     other = TestClient(app)
@@ -372,7 +372,14 @@ def test_training_export_is_deidentified_and_pooled(engine, client):
     assert other.patch("/auth/team", json={"share_for_models": False}).json()["share_for_models"] is False
     with Session(engine) as s:
         assert len(list(mark_rows(s, "k" * 32))) == 1
-
+    # It stays off at the next login, and only a head coach can change it.
+    assert other.get("/auth/me").json()["share_for_models"] is False
+    other.post("/auth/coaches", json={"name": "Asst", "email": "asst@example.com", "password": "temporary-pass",
+                                      "role": "assistant"})
+    asst = TestClient(app)
+    asst.post("/auth/login", json={"email": "asst@example.com", "password": "temporary-pass"})
+    asst.put("/auth/password", json={"current_password": "temporary-pass", "new_password": "their-own-pass"})
+    assert asst.patch("/auth/team", json={"share_for_models": True}).status_code == 403
 
 def test_health_reports_setup_problem_without_secrets(monkeypatch):
     from coach_api import main

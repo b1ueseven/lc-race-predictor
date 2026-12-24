@@ -296,10 +296,10 @@ Code: `server/coach_api/calendar_import.py`, `routers/calendar.py` (tables `team
 
 * Coaches only; athletes have no logins. Every query is filtered by team,
   so a coach sees only the rosters of teams they belong to.
-* Model training pools every team's data, de-identified
+* Model training pools every team's data by default, de-identified
   (`server/coach_api/training.py`): no names, athlete IDs, notes, meet
   names or team; each athlete is a keyed hash. A head coach can switch
-  their team out on Team Settings (on by default).
+  their team out on Team Settings, and the sign-up form says so.
 * Stored per athlete: name, Boys/Girls, grad year, event group, optional
   team athlete ID and notes, and what coaches log. No birthdates, contact
   details or school IDs.
