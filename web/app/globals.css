@@ -712,7 +712,8 @@ button.section-head { display: flex; align-items: center; justify-content: space
 button.section-head:hover:not(:disabled) { background: none; }
 .section-name { position: relative; z-index: 0; align-self: stretch; display: flex; align-items: center; gap: 12px; min-width: 236px; padding: 0 34px 0 14px; color: var(--accent-ink); }
 .section-name::before { content: ""; position: absolute; z-index: -1; inset: 0 8px 0 -20px; background: var(--accent); transform: skewX(var(--slant)); }
-.section-count { font-size: 17px; font-weight: 620; }
+.section-count { margin-left: auto; padding-right: 8px; font-size: 16px; font-weight: 620; letter-spacing: normal; white-space: nowrap; }
+@media (max-width: 370px) { .section-name { min-width: 200px; } .section-count .word { display: none; } }
 .section-head .chevron { font-size: 18px; color: var(--muted); transition: transform .15s ease; transform: rotate(-90deg); padding: 0 4px; }
 .section-head[aria-expanded="true"] .chevron { transform: none; }
 .roster-table th, .roster-table td { white-space: nowrap; padding: 10px 9px; vertical-align: middle; }

@@ -359,7 +359,8 @@ function Roster() {
               {s.name && (
                 <h2>
                   <button type="button" className="section-head" aria-expanded={isOpen(s.name)} onClick={() => fold(s.name)}>
-                    <span className="section-name">{s.name}<span className="section-count">{s.rows.length}</span></span>
+                    <span className="section-name">{s.name}</span>
+                    <span className="section-count">{s.rows.length}<span className="word"> {s.rows.length === 1 ? "athlete" : "athletes"}</span></span>
                     <span className="chevron" aria-hidden>▾</span>
                   </button>
                 </h2>
