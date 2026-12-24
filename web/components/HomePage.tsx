@@ -144,10 +144,10 @@ function Groups({ groups, ungrouped, fewRaces, picked, onPick }: {
       <div className="row between">
         <div>
           <h2 style={{ margin: 0 }}>Event Groups</h2>
-          <div className="muted small">Pick a group to see only its athletes in the lists below.</div>
+          <div className="muted small"><span className="hide-mobile">Pick a group to see only its athletes in the lists below.</span><span className="show-mobile-inline">Tap a group for its details and its athletes below.</span></div>
         </div>
         {picked && (
-          <div className="row">
+          <div className="row hide-mobile">
             <Link href={`/roster?group=${encodeURIComponent(picked)}`}><button className="secondary">{picked} Roster</button></Link>
             <button type="button" className="secondary" onClick={() => onPick("")}>Show All</button>
           </div>
@@ -159,7 +159,9 @@ function Groups({ groups, ungrouped, fewRaces, picked, onPick }: {
             onClick={() => onPick(picked === g.name ? "" : g.name)}>
             <span className="row between" style={{ flexWrap: "nowrap" }}>
               <b className="part">{g.name}</b>
-              <span className="muted small nowrap">{g.athletes} {g.athletes === 1 ? "Athlete" : "Athletes"}</span>
+              {picked !== g.name && <span className="show-mobile-inline small nowrap group-line"><b className="good-text">{g.improving}</b> of {g.athletes} Improving</span>}
+              <span className={`muted small nowrap${picked === g.name ? "" : " hide-mobile"}`}>{g.athletes} {g.athletes === 1 ? "Athlete" : "Athletes"}</span>
+              <span className="chevron show-mobile-inline" aria-hidden>▾</span>
             </span>
             <span className="group-stats">
               <span><b className="good-text">{g.improving}</b> Improving</span>
@@ -177,6 +179,12 @@ function Groups({ groups, ungrouped, fewRaces, picked, onPick }: {
           </button>
         ))}
       </div>
+      {picked && (
+        <div className="row show-mobile group-picked">
+          <Link href={`/roster?group=${encodeURIComponent(picked)}`}><button className="secondary">{picked} Roster</button></Link>
+          <button type="button" className="secondary" onClick={() => onPick("")}>Show All</button>
+        </div>
+      )}
       {fewRaces > 0 && (
         <p className="muted small" style={{ margin: "10px 0 0" }}>
           {fewRaces} {fewRaces === 1 ? "athlete" : "athletes"} with fewer than two races in their last year of racing {fewRaces === 1 ? "isn't" : "aren't"} counted here.

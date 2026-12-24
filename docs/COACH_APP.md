@@ -201,7 +201,8 @@ from the Coaches menu in the top bar.
 
 ## Progress charts
 
-The athlete page has a Progress panel (`components/ProgressChart.tsx`, data
+The athlete page has three tabs, Predictions, Progress and History, kept in the address as `?tab=`. Log a Race opens
+above them, from the top of the page. Progress is one panel (`components/ProgressChart.tsx`, data
 from `GET /athletes/{id}/progress`, built in `server/coach_api/progress.py`).
 Pick an event and the chart goes race by race: each race gets its own evenly
 spaced slot (a summer with no races takes no room), grouped by season. In
