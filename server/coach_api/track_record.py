@@ -134,7 +134,7 @@ def _comparisons(rows: list[dict], names: dict[int, str]) -> list[dict]:
                 found[f"formula:{f['formula_id']}"].append((r["error"], f["error"]))
             if r["_pick"]:
                 found["pick"].append((r["error"], r["_pick"]["error"]))
-        labels = {"best": "Repeating Their Best", "pick": "Your Predictions",
+        labels = {"best": "Past Year's Best", "pick": "Your Predictions",
                   **{f"formula:{i}": n for i, n in names.items()}}
         order = ["best", *(f"formula:{i}" for i in names), "pick"]
         out += [_compare(event, k, labels[k], found[k]) for k in order if found[k]]

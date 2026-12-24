@@ -8,18 +8,15 @@ import { api, TrackCompare, TrackRace, TrackRecord } from "@/lib/api";
 import { eventName, fmtTime, shortDate, windClass } from "@/lib/format";
 
 const EVENTS = ["100m", "200m", "400m", "800m", "1600m"];
-const MOMENTS = {
-  later: ["Later in the Season", "Raced the event earlier this season"],
-  opener: ["First Race of the Season", "Last raced it in an earlier season"],
-  new: ["New to the Event", "Predicted from other events"],
+const LAST_RACED = {
+  later: "Earlier This Season",
+  opener: "In a Previous Season",
+  new: "Never, or Over a Year Ago",
 } as const;
 
 const count = (n: number, word: string) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
 const secs = (n: number | null) => (n === null ? "–" : `${n.toFixed(2)} s`);
 const pct = (n: number | null, places = 0) => (n === null ? "–" : `${n.toFixed(places)}%`);
-/** Which way results fell, on average: "0.12 s slower" than predicted. */
-const lean = (n: number | null) => (n === null ? "–" : Math.abs(n) < 0.005 ? "Even" : `${Math.abs(n).toFixed(2)} s ${n < 0 ? "faster" : "slower"}`);
-
 function TrackRecordPage() {
   const demo = !!useMe()?.demo_today;
   const [data, setData] = useState<TrackRecord | null>(null);
@@ -44,27 +41,30 @@ function TrackRecordPage() {
     <div className="stack">
       <div>
         <h1>Track Record</h1>
-        <p className="muted small" style={{ margin: 0 }}>How close the app&apos;s predictions have come to your athletes&apos; real results.</p>
+        <p className="muted small" style={{ margin: 0 }}>How close the app&apos;s predictions come to what your athletes actually run.</p>
         {demo && (
           <p className="warnbox" style={{ margin: "10px 0 0" }}>
-            These are the app&apos;s real predictions checked against made-up races, to show how the page works. For how close it has
-            come to real high school results, see <Link href="/welcome#accuracy">the front page</Link>.
+            The demo team&apos;s races are made up. See how the app does on <Link href="/welcome#accuracy">real high school races</Link>.
           </p>
         )}
         <HowItWorks>
           <p style={{ margin: "0 0 8px" }}>
-            Every logged race in the 100m, 200m, 400m, 800m and 1600m is checked against the app&apos;s Current Fitness prediction going
-            into that day, using only what was logged for earlier days. Graduated athletes count too. Races with nothing earlier to
-            predict them from aren&apos;t checked{data && data.not_predicted > 0 ? ` (${data.not_predicted.toLocaleString("en-US")} here)` : ""}. Hand times get the usual sprint conversion.
+            <b>What&apos;s checked:</b> every logged 100m, 200m, 400m, 800m and 1600m, against the app&apos;s Current Fitness prediction
+            using only what was logged for earlier days. Graduated athletes count too. Races with nothing earlier to predict from are
+            left out{data && data.not_predicted > 0 ? ` (${data.not_predicted.toLocaleString("en-US")} here)` : ""}. Hand times get the usual sprint conversion.
           </p>
           <p style={{ margin: "0 0 8px" }}>
-            Past races are checked by today&apos;s version of the app looking back. Its 800m and 1600m predictions were tuned on ten high
-            school teams&apos; results from 2023 to 2026. If your team was one of them, those seasons can look slightly better than new
-            ones will. Predictions saved before the race, counted on their own, don&apos;t have that advantage.
+            <b>Average miss:</b> how far off predictions are, whether the athlete ran faster or slower. With events mixed it&apos;s a
+            percentage of the race time, since two seconds means much more in a 200m than in a 1600m.
+          </p>
+          <p style={{ margin: "0 0 8px" }}>
+            <b>In range:</b> the athlete&apos;s time landed inside the predicted range, which is set so about {data?.range_pct ?? 80}% of races should.
           </p>
           <p style={{ margin: 0 }}>
-            Average miss is how far the result was from the prediction, either way. With events mixed it&apos;s shown as a
-            percentage of the race time, since two seconds means much more in a 200m than in a 1600m.
+            <b>Looking back:</b> past races are checked with today&apos;s version of the app. Its 800m and 1600m predictions were tuned on
+            ten high school teams&apos; results from 2023 to 2026, so if your team was one of them, those seasons can look slightly better
+            than new ones will. Predictions saved before race day don&apos;t have that advantage, so they&apos;re also counted on their own
+            once there are some.
           </p>
         </HowItWorks>
       </div>
@@ -100,7 +100,7 @@ function TrackRecordPage() {
           <Overall data={data} event={f.event} />
           <div className="grid2 even">
             <ByEvent data={data} />
-            <Moments data={data} event={f.event} />
+            <ByLastRaced data={data} event={f.event} />
           </div>
           {data.compare.length > 0 && <Compare rows={data.compare} />}
           <Races races={data.races} />
@@ -115,38 +115,36 @@ function Overall({ data, event }: { data: TrackRecord; event: string }) {
   const miss = (x: { avg_miss: number | null; avg_miss_pct: number | null }) => (event ? secs(x.avg_miss) : pct(x.avg_miss_pct, 1));
   return (
     <div className="panel">
-      <div className="progress-stats meet-stats">
-        <div className="stat-block">
-          <div className="stat-label">Races Checked</div>
-          <div className="stat-value">{o.races.toLocaleString("en-US")}</div>
-          <div className="stat-sub">{count(o.athletes, "athlete")}</div>
-        </div>
+      <p style={{ margin: "0 0 12px" }}>
+        Based on <b>{count(o.races, "race")}</b> by <b>{count(o.athletes, "athlete")}</b>.
+      </p>
+      <div className="progress-stats">
         <div className="stat-block">
           <div className="stat-label">Average Miss</div>
           <div className="stat-value">{miss(o)}</div>
-          <div className="stat-sub">{event ? `${pct(o.avg_miss_pct, 1)} of the race time` : "Of the race time"}</div>
+          <div className="stat-sub">{event ? `${pct(o.avg_miss_pct, 1)} of the race time` : "Of the race time, faster or slower"}</div>
         </div>
         <div className="stat-block">
           <div className="stat-label">In Range</div>
           <div className="stat-value">{pct(o.in_range_pct)}</div>
-          <div className="stat-sub">Built to hold {data.range_pct}%</div>
+          <div className="stat-sub">Ran inside the predicted range. About {data.range_pct}% is expected</div>
         </div>
         <div className="stat-block">
-          <div className="stat-label">Beat the Prediction</div>
+          <div className="stat-label">Faster Than Predicted</div>
           <div className="stat-value">{pct(o.faster_pct)}</div>
-          <div className="stat-sub">Near 50% means no lean</div>
+          <div className="stat-sub">About half is ideal</div>
         </div>
       </div>
-      <p className="small" style={{ margin: "12px 0 0" }}>
-        <b>Saved Before the Race:</b>{" "}
-        {s.races > 0
-          ? <>{count(s.races, "race")}, with an average miss of {miss(s)} and {pct(s.in_range_pct)} in range.</>
-          : <span className="muted">None yet. Races you log from here on are also scored against what the app had saved before race day.</span>}
-      </p>
+      {s.races > 0 && (
+        <p className="small" style={{ margin: "12px 0 0" }}>
+          {s.races === o.races ? "All of these races" : `${s.races.toLocaleString("en-US")} of these races`} had a prediction saved before
+          race day. On those, the average miss was {miss(s)} and {pct(s.in_range_pct)} were in range.
+        </p>
+      )}
       {data.estimated_dates > 0 && (
         <p className="muted small" style={{ margin: "4px 0 0" }}>
           {data.estimated_dates === o.races ? "These races all have" : `${count(data.estimated_dates, "race")} ${data.estimated_dates === 1 ? "has" : "have"}`} estimated
-          dates from a season import. The order within an event is right, but the order across events is a best guess.
+          dates from a season import, so the order across events is a best guess.
         </p>
       )}
     </div>
@@ -158,15 +156,14 @@ function ByEvent({ data }: { data: TrackRecord }) {
     <div className="panel">
       <h2>By Event</h2>
       <div className="table-scroll"><table className="accuracy">
-        <thead><tr><th>Event</th><th className="num">Races</th><th className="num">Average Miss</th><th className="num">In Range</th><th className="num hide-mobile">Athletes Ran</th></tr></thead>
+        <thead><tr><th>Event</th><th className="num">Races</th><th className="num">Average Miss</th><th className="num">In Range</th></tr></thead>
         <tbody>
           {data.events.map((e) => (
             <tr key={e.event}>
               <td><b>{eventName(e.event)}</b></td>
               <td className="num">{e.races.toLocaleString("en-US")}</td>
-              <td className="num nowrap"><b>{secs(e.avg_miss)}</b> <span className="muted small">{pct(e.avg_miss_pct, 1)}</span></td>
+              <td className="num nowrap"><b>{secs(e.avg_miss)}</b></td>
               <td className="num">{pct(e.in_range_pct)}</td>
-              <td className="num nowrap hide-mobile">{lean(e.lean)}</td>
             </tr>
           ))}
         </tbody>
@@ -175,16 +172,16 @@ function ByEvent({ data }: { data: TrackRecord }) {
   );
 }
 
-function Moments({ data, event }: { data: TrackRecord; event: string }) {
+function ByLastRaced({ data, event }: { data: TrackRecord; event: string }) {
   return (
     <div className="panel">
-      <h2>What the App Had to Go On</h2>
+      <h2>By When They Last Ran the Event</h2>
       <div className="table-scroll"><table className="accuracy">
-        <thead><tr><th>Race</th><th className="num">Races</th><th className="num">Average Miss</th><th className="num">In Range</th></tr></thead>
+        <thead><tr><th>Last Ran It</th><th className="num">Races</th><th className="num">Average Miss</th><th className="num">In Range</th></tr></thead>
         <tbody>
           {data.moments.map((m) => (
             <tr key={m.moment}>
-              <td><b>{MOMENTS[m.moment][0]}</b><div className="muted small">{MOMENTS[m.moment][1]}</div></td>
+              <td><b>{LAST_RACED[m.moment]}</b></td>
               <td className="num">{m.races.toLocaleString("en-US")}</td>
               <td className="num nowrap"><b>{event ? secs(m.avg_miss) : pct(m.avg_miss_pct, 1)}</b></td>
               <td className="num">{pct(m.in_range_pct)}</td>
@@ -200,31 +197,29 @@ function Compare({ rows }: { rows: TrackCompare[] }) {
   const better = (mine: number, other: number, text: string) => (mine < other ? <b>{text}</b> : text);
   return (
     <div className="panel">
-      <h2 style={{ marginBottom: 2 }}>The App Next to Other Ways of Predicting</h2>
-      <p className="muted small" style={{ margin: "0 0 8px" }}>Same races on both sides. The smaller average miss is in bold.</p>
+      <h2 style={{ marginBottom: 2 }}>The App vs. Other Predictions</h2>
+      <p className="muted small" style={{ margin: "0 0 8px" }}>Average miss for each, on the same races. The closer one is in bold.</p>
       <div className="table-scroll"><table className="accuracy">
         <thead><tr>
-          <th>Event</th><th>Compared With</th><th className="num hide-mobile">Races</th><th className="num">App Miss</th>
-          <th className="num">Other Miss</th><th className="num hide-mobile">App Closer</th><th className="num hide-mobile">Other Closer</th>
+          <th>Event</th><th>Compared With</th><th className="num">Their Miss</th><th className="num">App&apos;s Miss</th>
+          <th className="num hide-mobile">App Was Closer</th>
         </tr></thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={`${r.event}-${r.source}`}>
               <td>{i === 0 || rows[i - 1].event !== r.event ? <b>{eventName(r.event)}</b> : ""}</td>
-              <td>{r.label}<div className="muted small show-mobile">{count(r.races, "race")}</div></td>
-              <td className="num hide-mobile">{r.races}</td>
-              <td className="num nowrap">{better(r.app_miss, r.other_miss, secs(r.app_miss))}</td>
+              <td>{r.label}<div className="muted small show-mobile">App closer: {r.app_closer} of {r.races}</div></td>
               <td className="num nowrap">{better(r.other_miss, r.app_miss, secs(r.other_miss))}</td>
-              <td className="num hide-mobile">{r.app_closer}</td>
-              <td className="num hide-mobile">{r.other_closer}</td>
+              <td className="num nowrap">{better(r.app_miss, r.other_miss, secs(r.app_miss))}</td>
+              <td className="num nowrap hide-mobile">{r.app_closer} of {count(r.races, "race")}</td>
             </tr>
           ))}
         </tbody>
       </table></div>
       <HowItWorks>
-        Repeating Their Best guesses that the athlete will match their best time in the event from the past year. Your{" "}
+        Past Year&apos;s Best guesses that the athlete will match their fastest time in the event from the past year. Your{" "}
         <Link href="/formulas">formulas</Link> and the times you lock in on an athlete&apos;s page or a meet are added here once
-        they have races to score. Closer counts leave out ties.
+        they have races to score. A race where both were equally close isn&apos;t counted as closer for the app.
       </HowItWorks>
     </div>
   );
@@ -236,10 +231,10 @@ function Races({ races }: { races: TrackRecord["races"] }) {
   const [tab, setTab] = useState<"latest" | "biggest">("latest");
   const [all, setAll] = useState(false);
   const list = all ? races[tab] : races[tab].slice(0, SHOWN);
-  const diff = (r: TrackRace) => `${r.error > 0 ? "+" : r.error < 0 ? "−" : ""}${fmtTime(Math.abs(r.error))}`;
+  const diff = (r: TrackRace) => (r.error === 0 ? "Exact" : `${fmtTime(Math.abs(r.error))} ${r.error < 0 ? "faster" : "slower"}`);
   return (
     <div className="panel">
-      <h2>Race by Race</h2>
+      <h2>Individual Races</h2>
       <div className="tabs">
         <button className={tab === "latest" ? "active" : ""} aria-pressed={tab === "latest"} onClick={() => setTab("latest")}>Latest</button>
         <button className={tab === "biggest" ? "active" : ""} aria-pressed={tab === "biggest"} onClick={() => setTab("biggest")}>Biggest Misses</button>
@@ -247,7 +242,7 @@ function Races({ races }: { races: TrackRecord["races"] }) {
       <div className="table-scroll"><table className="accuracy">
         <thead><tr>
           <th>Athlete</th><th className="hide-mobile">Event</th><th className="hide-mobile">Date</th><th className="num">Predicted</th>
-          <th className="num hide-mobile">Range</th><th className="num">Ran</th><th className="num">Miss</th><th className="num wide-only">In Range</th>
+          <th className="num hide-mobile">Predicted Range</th><th className="num">Ran</th><th className="num">Difference</th>
         </tr></thead>
         <tbody>
           {list.map((r) => {
@@ -261,7 +256,6 @@ function Races({ races }: { races: TrackRecord["races"] }) {
                 <td className="num nowrap muted hide-mobile">{fmtTime(r.range_low)} – {fmtTime(r.range_high)}</td>
                 <td className="num"><b className={windClass(r.wind)}>{fmtTime(r.actual)}</b></td>
                 <td className="num nowrap"><span className={r.error < 0 ? "good-text" : "muted"}>{diff(r)}</span></td>
-                <td className="num wide-only">{r.in_range ? "Yes" : <span className="muted">No</span>}</td>
               </tr>
             );
           })}
@@ -272,7 +266,6 @@ function Races({ races }: { races: TrackRecord["races"] }) {
           {all ? "Show Fewer" : `Show ${races[tab].length}`}
         </button>
       )}
-      <p className="muted small" style={{ margin: "8px 0 0" }}>Miss is the result minus the prediction, so a minus means faster than predicted.</p>
     </div>
   );
 }
