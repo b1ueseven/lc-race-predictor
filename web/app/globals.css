@@ -274,13 +274,14 @@ hr { border: none; border-top: 1px solid var(--line); margin: 16px 0; }
   .page { padding: 0 12px 52px; }
   .page.muted { padding-top: 20px; }
   .stack { gap: 34px; }
-  .nav { flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 12px 0; }
+  /* Black shows on every side of the highlighted item, so it never runs into the team's color below. */
+  .nav { flex-direction: column; align-items: stretch; gap: 10px; padding: 10px 12px 12px; }
   .nav-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .nav .brand { font-size: 15px; font-stretch: 100%; }
-  .nav-links { order: 1; gap: 4px; margin: 0 -4px; }
-  .nav-pop { left: auto; right: 4px; top: 100%; }
+  .nav-links { order: 1; gap: 4px; margin: 0 4px; }
+  .nav-pop { left: auto; right: -4px; top: calc(100% + 12px); }
   /* The links share the width, so none hides off the right edge. */
-  .nav-links > a, .nav-menu > button { padding: 9px 8px; flex: 1 0 auto; text-align: center; }
+  .nav-links > a, .nav-menu > button { padding: 8px 6px; flex: 1 0 auto; text-align: center; }
   .nav-menu { flex: 1 0 auto; }
   .hide-mobile { display: none !important; }
   .show-mobile { display: block; }
@@ -663,7 +664,7 @@ table.import-preview td.meet-cell { min-width: 180px; width: 100%; }
 .pick-main .small { overflow-wrap: anywhere; }
 .pick-side { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
 #log { scroll-margin-top: 70px; }
-@media (max-width: 700px) { #log { scroll-margin-top: 106px; } }
+@media (max-width: 700px) { #log { scroll-margin-top: 124px; } }
 
 /* ---------- Roster ---------- */
 .filters { margin-bottom: 12px; }
@@ -917,7 +918,7 @@ a.auth-brand:hover { text-decoration: none; }
 
 /* ---------- Log a Workout: sized for a thumb at the track ---------- */
 .page:has(.practice) { --page: 908px; }
-.times-panel { scroll-margin-top: 104px; }
+.times-panel { scroll-margin-top: 124px; }
 .practice-plan { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: end; }
 .practice-plan input, .practice-plan select { width: 100%; }
 .practice-more { margin-top: 14px; }
@@ -960,4 +961,5 @@ button.chip { background: none; font-weight: 500; }
   .time-cell { width: 78px; padding: 8px 4px; }
   .paste-line { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
-@media (max-width: 360px) { .nav-links { gap: 0; } .nav-links > a, .nav-menu > button { padding: 9px 4px; } }
+@media (max-width: 360px) { .nav-links { gap: 0; } .nav-links > a, .nav-menu > button { padding: 8px 4px; } }
+@media (max-width: 340px) { .nav-links { margin: 0 -2px; } .nav-links > a, .nav-menu > button { padding: 8px 3px; } }
