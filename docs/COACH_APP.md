@@ -189,8 +189,8 @@ from the same replay as "Prediction vs result". Filters: season, event, boys or 
   result was logged). Races with estimated dates are left out of it. All other numbers are today's model looking back,
   and the 800/1600 correction was fitted on 2023-2026 seasons of ten teams, so those seasons can flatter it slightly.
 
-Replays are kept in memory per athlete until that athlete's marks or workouts change. Below 900px the page is opened
-from a card at the bottom of Home, since the menu has no room for a seventh link.
+Replays are kept in memory per athlete until that athlete's marks or workouts change. The page is opened
+from the Coaches menu in the top bar.
 
 ## Progress charts
 
@@ -508,6 +508,8 @@ refreshes the made-up athletes pictured on the front page.
 
 * **Name**: Gressen, drawn as shapes in `web/components/Brand.tsx` (`APP_NAME` for text). The top bar shows it left of the
   team's name, and only the G on narrower screens. The tab icon is `web/app/icon.svg`.
+* **Top bar** (`web/components/Shell.tsx`): Home, Roster, Meets and Workouts, then a Coaches menu with the pages opened
+  less often (Formulas, Track Record, Import and Coaches). A new page goes in that menu unless it is used every week.
 * **Fonts** (`web/app/layout.tsx`): Mona Sans, set slightly wide, for headings, team names and big numbers (`--display`),
   because the Gressen lettering is drawn from it. Geist for everything else.
 * **Color**: each coach picks theirs in Theme and it is saved to their account. Until then every visit gets a random

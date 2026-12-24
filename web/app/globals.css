@@ -103,15 +103,25 @@ code, kbd { font-family: var(--mono); font-size: .9em; background: var(--panel-2
 .app-name { flex: none; display: flex; align-items: center; padding-right: 13px; margin-right: 3px; border-right: 1px solid var(--line-strong); height: 24px; }
 .app-name .wordmark { height: 16px; }
 .app-name .lettermark { height: 19px; display: none; }
-@media (max-width: 1399px) { .app-name .wordmark { display: none; } .app-name .lettermark { display: block; } }
+@media (max-width: 1160px) { .app-name .wordmark { display: none; } .app-name .lettermark { display: block; } }
 @media (max-width: 760px) { .app-name { padding-right: 9px; margin-right: 0; } .app-name .lettermark { height: 17px; } .nav .brand { gap: 8px; } }
-.nav-links { display: flex; gap: 6px; order: 1; }
-@media (min-width: 1400px) { .nav-links { gap: 8px; } }
-@media (min-width: 1600px) { .nav { gap: 24px; } .nav-links { gap: 10px; } }
-.nav-links a { color: var(--muted); padding: 6px 11px; border-radius: 999px; font-size: 14.5px; font-weight: 500;
+.nav-links { display: flex; gap: 8px; order: 1; }
+@media (min-width: 1300px) { .nav { gap: 24px; } }
+.nav-links > a, .nav-menu > button { color: var(--muted); padding: 6px 12px; border-radius: 999px; font-size: 14.5px; font-weight: 500;
   transition: background .15s, color .15s; }
-.nav-links a:hover { color: var(--text); background: var(--hover); text-decoration: none; }
-.nav-links a.active { color: var(--text); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); }
+.nav-links > a:hover, .nav-menu > button:hover:not(:disabled), .nav-menu > button[aria-expanded="true"] { color: var(--text); background: var(--hover); text-decoration: none; filter: none; }
+.nav-links > a.active, .nav-menu > button.active { color: var(--text); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); }
+/* Coaches: the button that opens the less-used pages. */
+.nav-menu { position: relative; display: flex; }
+.nav-menu > button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; line-height: inherit; border: none; background: none; box-shadow: none; white-space: nowrap; }
+.nav-menu > button:active:not(:disabled) { transform: none; }
+.nav-caret { width: 6px; height: 6px; margin-top: -3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.nav-menu > button[aria-expanded="true"] .nav-caret { margin-top: 3px; transform: rotate(225deg); }
+.nav-pop { position: absolute; left: 0; top: calc(100% + 8px); min-width: 184px; z-index: 30; padding: 6px; display: grid; gap: 2px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-lg); animation: pop .14s ease-out; }
+.nav-pop a { color: var(--text); padding: 9px 12px; border-radius: var(--radius-sm); font-size: 14.5px; font-weight: 500; white-space: nowrap; }
+.nav-pop a:hover { background: var(--hover); text-decoration: none; }
+.nav-pop a.active { background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); }
 .nav .spacer { flex: 1; order: 2; }
 .nav-top > :not(.brand):not(.spacer) { order: 3; }
 .nowrap { white-space: nowrap; }
@@ -137,7 +147,7 @@ td.range { white-space: nowrap; }
 .between { justify-content: space-between; }
 .row > .spacer { flex: 1; }
 /* Tablets: the one-row top bar only has room for the logo, not the team's and coach's names. */
-@media (min-width: 701px) and (max-width: 1180px) { .nav .coach-name, .nav .brand-name { display: none; } .nav .brand { flex: none; } }
+@media (min-width: 701px) and (max-width: 1000px) { .nav .coach-name, .nav .brand-name { display: none; } .nav .brand { flex: none; } }
 @media (max-width: 900px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- Tables ---------- */
@@ -211,6 +221,11 @@ button:disabled { opacity: .5; cursor: default; }
 .opportunity .label { font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: 0; margin: 2px 0 6px; }
 .tabs { display: inline-flex; gap: 2px; padding: 3px; background: var(--panel-2); border: 1px solid var(--line);
   border-radius: 11px; margin-bottom: 16px; max-width: 100%; }
+/* In a row of controls: line up with them, at the same height as the menus. */
+.row > .tabs { margin-bottom: 0; }
+.control-row { gap: 12px; }
+.control-row > :is(select, input, button, .tabs), .control-row > label select { height: 42px; }
+.control-row > .tabs button { height: 100%; padding-top: 0; padding-bottom: 0; }
 .tabs button { background: none; color: var(--muted); border: none; box-shadow: none; border-radius: 8px; padding: 6px 12px; font-weight: 500; }
 .tabs button:hover:not(:disabled) { filter: none; color: var(--text); }
 .tabs button.active { color: var(--text); background: var(--panel); box-shadow: 0 1px 3px rgb(0 0 0 / .1), 0 0 0 1px var(--line); font-weight: 600; }
@@ -261,9 +276,11 @@ hr { border: none; border-top: 1px solid var(--line); margin: 16px 0; }
   .nav { flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 12px 8px; }
   .nav-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .nav .brand { font-size: 15px; font-stretch: 100%; }
-  .nav-links { order: 1; gap: 3px; overflow-x: auto; margin: 0 -4px; }
-  /* The links share the width, so none hides off the right edge; very narrow phones can still scroll. */
-  .nav-links a { padding: 6px 2px; white-space: nowrap; flex: 1 0 auto; text-align: center; }
+  .nav-links { order: 1; gap: 4px; margin: 0 -4px; }
+  .nav-pop { left: auto; right: 0; }
+  /* The links share the width, so none hides off the right edge. */
+  .nav-links > a, .nav-menu > button { padding: 6px 4px; flex: 1 0 auto; text-align: center; }
+  .nav-menu { flex: 1 0 auto; }
   .hide-mobile { display: none !important; }
   .show-mobile { display: block; }
   .show-mobile-inline { display: inline; }
@@ -674,9 +691,7 @@ th[aria-sort] button.sort { color: var(--text); }
 .relay-time { font-size: 19px; letter-spacing: -.02em; flex: none; margin-left: auto; }
 .relay-time + .chevron { margin-left: 0; }
 @media (min-width: 701px) { .collapse-head.show-mobile { display: none; } }
-@media (min-width: 1081px) and (max-width: 1300px) { .nav-links a { padding: 6px 9px; } }
-@media (min-width: 701px) and (max-width: 1080px) { .nav { gap: 12px; } .nav-links a { padding: 6px 8px; } }
-@media (min-width: 701px) and (max-width: 820px) { .nav { gap: 6px; padding: 10px 12px; } .nav-links a { padding: 6px 5px; } }
+@media (min-width: 701px) and (max-width: 820px) { .nav { gap: 12px; padding: 10px 12px; } .nav-links { gap: 6px; } .nav-links > a, .nav-menu > button { padding: 6px 9px; } }
 .movers { display: flex; gap: 6px; justify-content: flex-end; }
 .movers button { width: 36px; height: 34px; padding: 0; }
 .leg-name { min-width: 170px; }
@@ -740,15 +755,13 @@ th[aria-sort] button.sort { color: var(--text); }
 
 /* ---------- Track Record ---------- */
 .track-filters { display: flex; gap: 10px; flex-wrap: wrap; }
-.nav-links a { white-space: nowrap; }
+.nav-links > a { white-space: nowrap; }
 .nav .coach-name { white-space: nowrap; }
-@media (max-width: 1559px) { .nav .coach-name { display: none; } }
+@media (max-width: 1360px) { .nav .coach-name { display: none; } }
 .grid2.even { align-items: stretch; }
 .grid2.even { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1000px) { .grid2.even { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1001px) { .next-meet.show-track { display: none; } }
 @media (max-width: 900px) { .wide-only { display: none !important; } }
-@media (max-width: 1000px) { .nav .wide-only { display: none !important; } }
 @media (max-width: 700px) {
   .track-filters { display: grid; grid-template-columns: 1fr 1fr; }
   .track-filters > select:first-child { grid-column: 1 / -1; }
@@ -911,3 +924,4 @@ button.chip:hover:not(:disabled) { filter: none; }
   .time-cell { width: 78px; padding: 8px 4px; }
   .paste-line { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
+@media (max-width: 340px) { .nav-links { gap: 0; } .nav-links > a, .nav-menu > button { padding: 6px 3px; } }

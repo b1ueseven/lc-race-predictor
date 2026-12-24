@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { LetterMark, Wordmark } from "@/components/Brand";
 import { DemoBar } from "@/components/Demo";
 import { api, Me } from "@/lib/api";
@@ -14,16 +14,66 @@ import { PasswordForm } from "@/components/PasswordForm";
 const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext);
 
-const LINKS: { href: string; label: string; match?: string[]; exact?: boolean; wide?: boolean }[] = [
-  { href: "/", label: "Home", exact: true, wide: true }  /* phones and small tablets: the team name or logo goes home */,
+type NavLink = { href: string; label: string; match?: string[]; exact?: boolean };
+
+const LINKS: NavLink[] = [
+  { href: "/", label: "Home", exact: true },
   { href: "/roster", label: "Roster", match: ["/roster", "/athletes"] },
   { href: "/meets", label: "Meets" },
   { href: "/workouts", label: "Workouts" },
+];
+
+/** Pages a coach opens now and then, kept in the Coaches menu so the bar holds only the everyday ones. */
+const COACH_LINKS: NavLink[] = [
   { href: "/formulas", label: "Formulas" },
-  { href: "/track-record", label: "Track Record", wide: true }  /* phones and small tablets: linked from Home */,
+  { href: "/track-record", label: "Track Record" },
   { href: "/import", label: "Import" },
   { href: "/team", label: "Coaches" },
 ];
+
+const isOn = (l: NavLink, path: string) =>
+  l.exact ? path === l.href : (l.match ?? [l.href]).some((m) => path === m || path.startsWith(m + "/"));
+
+function CoachesMenu({ path }: { path: string }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: Event) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); button.current?.focus(); } };
+    document.addEventListener("mousedown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("mousedown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+
+  return (
+    <div className="nav-menu" ref={wrap}>
+      <button type="button" ref={button} className={COACH_LINKS.some((l) => isOn(l, path)) ? "active" : undefined}
+        aria-expanded={open} aria-controls="coaches-menu" onClick={() => setOpen(!open)}>
+        Coaches<span className="nav-caret" aria-hidden />
+      </button>
+      {open && (
+        <div className="nav-pop" id="coaches-menu">
+          {COACH_LINKS.map((l) => {
+            const on = isOn(l, path);
+            return (
+              <Link key={l.href} href={l.href} className={on ? "active" : undefined} aria-current={on ? "page" : undefined}
+                onClick={() => setOpen(false)}>{l.label}</Link>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function initials(name: string) {
   const words = name.trim().split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w[0]));
@@ -83,13 +133,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="nav-links">
           {LINKS.map((l) => {
-            const on = l.exact ? path === l.href : (l.match ?? [l.href]).some((m) => path === m || path.startsWith(m + "/"));
+            const on = isOn(l, path);
             return (
-              <Link key={l.href} href={l.href} className={`${on ? "active" : ""}${l.wide ? " wide-only" : ""}`.trim() || undefined} aria-current={on ? "page" : undefined}>
+              <Link key={l.href} href={l.href} className={on ? "active" : undefined} aria-current={on ? "page" : undefined}>
                 {l.label}
               </Link>
             );
           })}
+          <CoachesMenu path={path} />
         </div>
       </nav>
       <main className="page">{children}</main>
