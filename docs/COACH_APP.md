@@ -181,13 +181,14 @@ from the same replay as "Prediction vs result". Filters: season, event, boys or 
 
 * **Average miss** is in seconds within one event and a share of the race time when events are mixed.
 * **In range** should be near 80%, which is what the range is built to hold.
-* **What the App Had to Go On** splits races into later in the season, first of the season in the event, and new to the
-  event (none in the past year, so predicted from other events).
-* **Other ways of predicting**, always on the same races as the app: repeating the athlete's best of the past year, each
-  active coach formula, and the coach's locked predictions.
-* **Saved Before the Race** counts only races where a prediction snapshot was stored before race day (and before the
-  result was logged). Races with estimated dates are left out of it. All other numbers are today's model looking back,
-  and the 800/1600 correction was fitted on 2023-2026 seasons of ten teams, so those seasons can flatter it slightly.
+* **By When They Last Ran the Event** splits races into earlier this season, a previous season (within the past year), and
+  never or over a year ago (so predicted from other events).
+* **The App vs. Other Predictions** compares, always on the same races as the app: the athlete's best time of the
+  past year, each active coach formula, and the coach's locked predictions.
+* **Predictions saved before race day** get their own sentence under the top numbers once there are any. It counts only
+  races where a prediction snapshot was stored before race day (and before the result was logged). Races with estimated
+  dates are left out of it. All other numbers are today's model looking back, and the 800/1600 correction was fitted on
+  2023-2026 seasons of ten teams, so those seasons can flatter it slightly. How This Works on the page says so.
 
 Replays are kept in memory per athlete until that athlete's marks or workouts change. The page is opened
 from the Coaches menu in the top bar.
