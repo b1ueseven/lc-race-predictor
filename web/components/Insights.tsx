@@ -37,7 +37,7 @@ export function PredictionsPanel({ data, seasonBests, type, setType, types, fati
       )}
       {(data.notes ?? []).map((n) => <p key={n} className="muted small">{n}</p>)}
       {preds.length === 0 ? (
-        <p className="muted">Log a race to see predictions. Each new mark updates them.</p>
+        <p className="muted">Log a race to see predictions. Each new race updates them.</p>
       ) : (
         <div className="table-scroll"><table style={{ marginTop: 10 }}>
           <thead>
@@ -55,7 +55,7 @@ export function PredictionsPanel({ data, seasonBests, type, setType, types, fati
       {preds.length > 0 && (
         <p className="muted small" style={{ margin: "10px 0 0" }}>
           The bar is the likely range, the colored line is the predicted time and the dark line is the season best. Faster is to the
-          right. About 80% of real races landed inside the likely range when these models were tested. Estimates, not guarantees.
+          right. About 80% of real races landed inside the likely range when Gressen was tested. Estimates, not guarantees.
         </p>
       )}
       {data.errors.map((e) => <div key={e.event} className="warnbox" style={{ marginTop: 8 }}>{eventName(e.event)}: {e.message}</div>)}
@@ -132,7 +132,7 @@ export function OpportunityPanel({ profile, name }: { profile: Profile; name?: s
     return (
       <div className="panel opportunity">
         <h2>Furthest Behind<span className="hide-mobile"> Other Events</span></h2>
-        <p className="muted" style={{ margin: 0 }}>{profile?.notes?.[0] ?? "Log marks in at least two events to compare them."}</p>
+        <p className="muted" style={{ margin: 0 }}>{profile?.notes?.[0] ?? "Log races in at least two events to compare them."}</p>
       </div>
     );
   }

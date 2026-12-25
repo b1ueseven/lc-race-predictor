@@ -25,7 +25,7 @@ function Predicted({ r, range = true }: { r: Candidate; range?: boolean }) {
       </>
     );
   }
-  return <span className="small muted">No Model Yet</span>;
+  return <span className="small muted">No Prediction Yet</span>;
 }
 
 function EventsBadge({ n, limit }: { n: number; limit: number | null }) {
@@ -140,7 +140,7 @@ function EntryPicker({ plan, meta, onAdded }: { plan: MeetPlan; meta: Meta; onAd
         </div>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Athletes" style={{ width: 180 }} />
       </div>
-      <p className="muted small">Fastest predicted first. Events without a model are ranked by season best.</p>
+      <p className="muted small">Fastest predicted first. Events Gressen doesn&apos;t predict yet are ranked by season best.</p>
       {!rows ? <p className="muted">Loading…</p> : (
         <div className="table-scroll" style={{ maxHeight: 380, overflowY: "auto" }}><table>
           <thead><tr><th></th><th>Athlete</th><th className="num">Predicted</th><th className="num">Season Best</th><th className="num hide-mobile">Best (Past Year)</th></tr></thead>
@@ -279,7 +279,7 @@ function MeetSummaryBar({ plan, onEnter }: { plan: MeetPlan; onEnter: () => void
         <div className="stat-block">
           <div className="stat-label">Faster Than Predicted</div>
           <div className="stat-value">{judged.length ? `${judged.filter((r) => (r.error ?? 0) < 0).length} of ${judged.length}` : "–"}</div>
-          <div className="stat-sub">Beat the app&apos;s time</div>
+          <div className="stat-sub">Beat the predicted time</div>
         </div>
         <div className="stat-block">
           <div className="stat-label">In Range</div>
@@ -378,7 +378,7 @@ function Entries({ plan, reload, open, setOpen }: {
           <div className="table-scroll" hidden={!open.has(g.key)} style={{ marginTop: 6 }}><table>
             <thead><tr>
               <th className={raced ? "hide-mobile" : undefined}>#</th><th>Athlete</th>
-              {raced && <><th className="num">Result</th><th className={`num${plan.upcoming ? " hide-mobile" : ""}`}>Vs Predicted</th></>}
+              {raced && <><th className="num">Result</th><th className={`num${plan.upcoming ? " hide-mobile" : ""}`}>Vs. Predicted</th></>}
               <th className={`num${raced ? " hide-mobile" : ""}`}>Predicted</th><th className={`num${raced && !plan.upcoming ? " hide-mobile" : ""}`}>Your Prediction</th>
               {!raced && <><th className="num hide-mobile">Season Best</th><th className="num hide-mobile">Best (Past Year)</th></>}
               <th></th>

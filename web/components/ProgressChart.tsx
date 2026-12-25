@@ -125,9 +125,9 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
       {(anyHand || (ev.now && idle > 60)) && (
         <div className="progress-notes muted small">
           {ev.now && idle > 60 && (
-            <p>Current Fitness is the app&apos;s guess for racing the {eventName(ev.event)} today, {Math.round(idle / 30.4)} months after the last one, so it allows for time off. For next season, pick Next Season Potential on the Predictions tab.</p>
+            <p>Current Fitness is Gressen&apos;s prediction for racing the {eventName(ev.event)} today, {Math.round(idle / 30.4)} months after the last one, so it allows for time off. For next season, pick Next Season Potential on the Predictions tab.</p>
           )}
-          {anyHand && <p>Hand times are plotted with the usual FAT adjustment added, so they line up with the app.</p>}
+          {anyHand && <p>Hand times are plotted with the usual FAT adjustment added, so they line up with the predictions.</p>}
         </div>
       )}
 
@@ -139,7 +139,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
             <tr key={s.season_id}>
               <td><span className="hide-mobile">{s.label}</span><span className="show-mobile-inline">{shortSeason(s.label)}</span></td>
               <td className={`num ${windClass(ev.points.find((p) => p.id === s.best_id)?.wind) ?? ""}`}>{fmtTime(s.best)}</td>
-              <td className="nowrap" title={s.trend_from ? `Season best vs ${s.trend_from}` : undefined}>
+              <td className="nowrap" title={s.trend_from ? `Season best vs. ${s.trend_from}` : undefined}>
                 {s.trend ? <b className={`trend-text ${s.trend}`}>{TREND_WORD[s.trend]} {pctChange(s.trend_pct ?? 0).join(" ")}</b>
                   : <span className="muted">Too Early</span>}
               </td>

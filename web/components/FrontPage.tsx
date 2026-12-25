@@ -123,8 +123,8 @@ export default function FrontPage() {
           <div className="front-words">
             <h2>Find where an athlete can improve</h2>
             <p>
-              Each event is measured against what the athlete&apos;s other events point to. When one is well behind, the app flags
-              it, so you know where to look first. What to do about it stays your call.
+              Each event is measured against what the athlete&apos;s other events point to. When one is well behind, Gressen
+              flags it, so you know where to look first. What to do about it stays your call.
             </p>
           </div>
           <div>
@@ -137,7 +137,7 @@ export default function FrontPage() {
             <h2>Plan a meet around predicted times</h2>
             <p>
               Rank the team in every event, fill relays with the fastest four, and lock in your own predictions to see how they
-              compare with the app&apos;s.
+              compare with Gressen&apos;s.
             </p>
           </div>
           <div className="panel">
@@ -161,7 +161,7 @@ export default function FrontPage() {
         <section className="front-data" id="accuracy">
           <h2>Built on about {about(DATA.results)} race results</h2>
           <p className="front-lede">
-            The models learned from and were tested on {n(DATA.highSchoolResults)} results from {DATA.highSchoolTeams} high school
+            Gressen learned from and was tested on {n(DATA.highSchoolResults)} results from {DATA.highSchoolTeams} high school
             teams and {n(DATA.collegeResults)} from college club runners, about {about(DATA.athletes)} athletes in all, with no
             names attached.
           </p>
@@ -172,9 +172,9 @@ export default function FrontPage() {
               <Figure value={`${DATA.inRangePct}%`} label="Inside the Likely Range">The range is set so about 80% of races should land inside it.</Figure>
             </div>
             <div>
-              <h3 className="part" style={{ marginTop: 0 }}>Average Miss: App vs. Season Best</h3>
+              <h3 className="part" style={{ marginTop: 0 }}>Average Miss: Gressen vs. Season Best</h3>
               <table>
-                <thead><tr><th>Event</th><th className="num">Races</th><th className="num">App</th><th className="num">Season Best</th></tr></thead>
+                <thead><tr><th>Event</th><th className="num">Races</th><th className="num">Gressen</th><th className="num">Season Best</th></tr></thead>
                 <tbody>
                   {VERSUS.map((v) => (
                     <tr key={v.event}>
@@ -196,8 +196,8 @@ export default function FrontPage() {
           </div>
           <h3 className="part">The work isn&apos;t finished</h3>
           <p className="front-lede">
-            The races and workouts teams log are included by default, without names, when the models are updated and
-            tested again. A head coach can turn this off for their team in Team Settings.
+            The races and workouts teams log are included by default, without names, when Gressen&apos;s predictions are
+            updated and tested again. A head coach can turn this off for their team in Team Settings.
           </p>
         </section>
 
@@ -210,7 +210,7 @@ export default function FrontPage() {
           </div>
           <div>
             <h3 className="part">Your numbers count too</h3>
-            <p>Add your own conversion formulas and predictions, and see how they do against the app over a season.</p>
+            <p>Add your own conversion formulas and predictions, and see how they do against Gressen over a season.</p>
           </div>
           <div>
             <h3 className="part">Rosters stay private</h3>

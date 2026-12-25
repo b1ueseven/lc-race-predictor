@@ -71,9 +71,9 @@ export function AthleteReport({ r }: { r: Report }) {
 
       {r.projections && r.projections.length > 0 && (
         <section>
-          <h2>Projected Times</h2>
+          <h2>Predicted Times</h2>
           <table className="report-table">
-            <thead><tr><th>Event</th><th className="num">Today</th><th className="num">Likely Range</th><th className="num">Championship (Tapered)</th></tr></thead>
+            <thead><tr><th>Event</th><th className="num">Today</th><th className="num">Likely Range</th><th className="num">Championship/Tapered</th></tr></thead>
             <tbody>
               {r.projections.map((p) => (
                 <tr key={p.event}>
@@ -86,8 +86,8 @@ export function AthleteReport({ r }: { r: Report }) {
             </tbody>
           </table>
           <p className="report-fine">
-            Estimates from this athlete&apos;s races in the past year. About 80% of real races landed inside the likely range when the
-            models were tested. Championship assumes a rested, peaked race.
+            Estimates from this athlete&apos;s races in the past year. About 80% of real races landed inside the likely range when these
+            predictions were tested. Championship assumes a rested, peaked race.
           </p>
         </section>
       )}

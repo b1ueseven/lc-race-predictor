@@ -93,7 +93,7 @@ function Home() {
             </section>
             <Card title="Closest to a PR" only={only} count={closest.length}
               hint={`Predicted time within ${d.pr_window_pct}% of their all-time best.`}
-              how="PR Likely means the predicted time beats the PR by more than the app's usual miss. PR Possible means it beats the PR by less than that. Otherwise the gap to the PR is shown."
+              how="PR Likely means the predicted time beats the PR by more than Gressen's usual miss. PR Possible means it beats the PR by less than that. Otherwise the gap to the PR is shown."
               empty={`${who} has a predicted time near their PR yet.`}>
               {closest.map((r) => (
                 <li key={r.athlete_id}>

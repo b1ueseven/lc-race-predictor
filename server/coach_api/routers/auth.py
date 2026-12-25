@@ -71,7 +71,7 @@ def _local_only():
 def signup(body: Signup, request: Request, response: Response, db: Session = Depends(get_app_db)):
     _local_only()
     if settings.signup_code and not hmac.compare_digest(body.invite_code.strip(), settings.signup_code):
-        raise HTTPException(403, "That invite code isn't right. Ask the app owner for one.")
+        raise HTTPException(403, "That invite code isn't right. Ask whoever invited you for a new one.")
     if db.scalar(select(Coach).where(Coach.email == body.email)):
         raise HTTPException(409, "An account with that email already exists.")
     team = Team(name=body.team_name.strip())

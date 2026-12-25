@@ -83,7 +83,7 @@ function MeetsPage() {
           <div className="row" style={{ marginTop: 12 }}><button>Add Meet</button></div>
           {error && <p className="err">{error}</p>}
           <p className="muted small" style={{ marginBottom: 0 }}>
-            A championship meet uses Championship/Tapered predictions where the app has them (100m, 200m, 400m).
+            A championship meet uses Championship/Tapered predictions where Gressen has them (100m, 200m, 400m).
           </p>
         </form>
       </div>

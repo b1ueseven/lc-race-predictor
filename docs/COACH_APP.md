@@ -72,7 +72,7 @@ unless logged as FAT, and running starts are left out.
 
 After every change (new race, edit, delete, workout, import) the app
 saves a prediction snapshot in the current season. Each athlete page also
-shows "Prediction vs result": what the app would have predicted before
+shows "Prediction vs. Result": what the app would have predicted before
 each race this season, replaying today's models on the marks logged
 before that race.
 
@@ -189,7 +189,7 @@ from the same replay as "Prediction vs result". Filters: season, event, boys or 
 * **In range** should be near 80%, which is what the range is built to hold.
 * **By When They Last Ran the Event** splits races into earlier this season, a previous season (within the past year), and
   never or over a year ago (so predicted from other events).
-* **The App vs. Other Predictions** compares, always on the same races as the app: the athlete's best time of the
+* **Gressen vs. Other Predictions** compares, always on the same races as the app: the athlete's best time of the
   past year, each active coach formula, and the coach's locked predictions.
 * **Predictions saved before race day** get their own sentence under the top numbers once there are any. It counts only
   races where a prediction snapshot was stored before race day (and before the result was logged). Races with estimated
@@ -544,8 +544,10 @@ refreshes the made-up athletes pictured on the front page.
   heavy rule and times are the biggest thing on the page. Every page opens with the coach's color as one solid block beside
   black (`components/PageTop.tsx`, `TeamHero.tsx` on Home). The block's right edge and the selected menu item are cut at the
   angle of the E's in the lettering (`--slant`, 17.7 degrees). Keep the angle to those two places.
-* **Words**: the app's time is always "Predicted". "Expected" is only for Furthest Behind, where it means what the
+* **Words**: Gressen's time is always "Predicted". "Expected" is only for Furthest Behind, where it means what the
   athlete's other events suggest. Differences read "1.26 faster" or "slower" (`timeDiff`), never plus or minus.
+  Say "Gressen", not "the app", "the model" or "our guess", when it's what predicts, stores or checks something. A coach's
+  locked-in time is "Your Prediction", never a "pick". On shared athlete reports leave the name out: families may not know it.
 * **Gaps on phones** (the last block of `globals.css`): 28px before a section's rule and 18px after it on every page, 6px from a
   heading to the line under it, and nothing past the 12px side margins. The last row of a list adds no space of its own.
 * **Capitals**: headings that name something, labels and buttons are in Title Case ("Event Groups"). Front page

@@ -98,8 +98,8 @@ function PickForm({ athleteId, meta, onSaved, picks }: { athleteId: number; meta
       )}
       <HowItWorks>
         Your time is saved with the date you enter it, and you can change it until the race. It locks for good once the race day
-        has passed or the result is logged, so the record stays honest. It&apos;s then scored next to the app&apos;s time under
-        History &gt; Prediction vs Result.
+        has passed or the result is logged, so the record stays honest. It&apos;s then scored next to Gressen&apos;s time under
+        History &gt; Prediction vs. Result.
       </HowItWorks>
     </>
   );
@@ -167,7 +167,7 @@ export function AccuracyTab({ rows, accuracy }: { rows: TimelineRow[]; accuracy:
         </tbody>
       </table></div>
       <p className="muted small">
-        Beside each time is how much faster or slower the athlete ran. The app&apos;s predicted times and your formulas are worked out from the
+        Beside each time is how much faster or slower the athlete ran. Gressen&apos;s predicted times and your formulas are worked out from the
         marks logged before each race. Your predictions are exactly what you locked in.
       </p>
     </>
