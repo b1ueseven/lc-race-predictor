@@ -18,13 +18,9 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from . import mailer
 from .config import settings
 from .models import FoundingRequest, FoundingSettings, FoundingTeam, utcnow
-
-try:
-    from . import mailer
-except ImportError:  # no email service yet: the owner copies the set-up link instead
-    mailer = None
 
 MAX_WAITING = 500  # requests kept at once, so a flood of fake ones can't fill the database
 NOTICES_A_DAY = 20  # emails to the owner about new requests, so that flood can't use up the email plan either
@@ -65,10 +61,6 @@ def length(months: int) -> str:
 
 # ---- emails ------------------------------------------------------------------
 
-def _ready() -> bool:
-    return mailer is not None and mailer.ready()
-
-
 def _line(text: str) -> str:
     """What a stranger typed, on one line."""
     return " ".join(text.split())
@@ -78,7 +70,7 @@ def tell_owner(db: Session, r: FoundingRequest, waitlist: bool) -> None:
     """Email the owner about a new request. Quiet after NOTICES_A_DAY; the page lists them all."""
     since = utcnow() - timedelta(days=1)
     today = db.scalar(select(func.count()).select_from(FoundingRequest).where(FoundingRequest.created_at > since))
-    if not settings.owner_email or not _ready() or today > NOTICES_A_DAY:
+    if not settings.owner_email or not mailer.ready() or today > NOTICES_A_DAY:
         return
     team, did = _line(r.team_name), "joined the waitlist" if waitlist else "requested a spot"
     mailer.send(settings.owner_email, mailer.message(
@@ -88,7 +80,7 @@ def tell_owner(db: Session, r: FoundingRequest, waitlist: bool) -> None:
 
 def send_link(r: FoundingRequest) -> bool:
     """Email an approved coach their set-up link. False: the owner has to send it."""
-    return _ready() and mailer.send(r.email, mailer.message(
+    return mailer.ready() and mailer.send(r.email, mailer.message(
         "Your Gressen spot is ready", "Your founding team spot is ready",
         [f"Hi {_line(r.name)},",
          f"Set up your team to get started. Founding teams use Gressen free for {length(r.free_months)}."],

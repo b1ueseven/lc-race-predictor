@@ -2,7 +2,6 @@
 
 from dataclasses import replace
 from datetime import date
-from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -128,21 +127,20 @@ def test_an_email_with_an_account_cant_be_approved(owner, visitor):
 
 def test_emails(owner, visitor, monkeypatch):
     sent = []
-    monkeypatch.setattr(founding, "mailer", SimpleNamespace(
-        ready=lambda: True, app_link=lambda path: "https://gressen.example" + path,
-        message=lambda subject, heading, paragraphs, button=None, after=(): (subject, " ".join(paragraphs), button[1]),
-        send=lambda to, message: sent.append((to, *message)) or True))
+    monkeypatch.setattr(founding.mailer, "ready", lambda: True)
+    monkeypatch.setattr(founding.mailer, "app_link", lambda path: "https://gressen.example" + path)
+    monkeypatch.setattr(founding.mailer, "send", lambda to, msg: sent.append((to, msg)) or True)
     monkeypatch.setattr(founding, "NOTICES_A_DAY", 3)
     open_up(owner)
     ask(visitor, name="Coach\n\nhttps://bad.example")
-    to, subject, text, link = sent[0]
-    assert (to, subject, link) == (OWNER, "Team 1 requested a spot", "https://gressen.example/founding")
-    assert "Coach https://bad.example (" in text
+    to, msg = sent[0]
+    assert (to, msg.subject) == (OWNER, "Team 1 requested a spot")
+    assert "Coach https://bad.example (" in msg.text and "https://gressen.example/founding" in msg.text
     spot = approve_next(owner).json()["approved"][0]
     assert spot["emailed"] is True
-    to, _, text, link = sent[1]
-    assert (to, link) == ("c1@example.com", f"https://gressen.example/join#{spot['token']}")
-    assert "free for 2 years" in text
+    to, msg = sent[1]
+    assert to == "c1@example.com" and f"https://gressen.example/join#{spot['token']}" in msg.text
+    assert "free for 2 years" in msg.text
     for n in range(2, 8):
         ask(visitor, n)
     assert len(sent) == 2 + 2  # three notices to the owner in all, then quiet

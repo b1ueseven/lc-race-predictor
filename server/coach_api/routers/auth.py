@@ -4,21 +4,24 @@ from __future__ import annotations
 
 import hmac
 import json
+import time
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import founding, login_limit
+from .. import founding, login_limit, mailer
 from ..config import settings
 from ..db import get_app_db, get_db
 from ..demo import DEMO_COOKIE, demo_today
 from ..models import Coach, CoachSecurity, CoachSettings, Membership, Team, TeamProfile
-from ..schemas import CoachIn, Login, Me, PasswordChange, PasswordReset, Signup, TeamPatch, ThemeIn
+from ..schemas import (
+    CoachIn, ForgotPassword, Login, Me, PasswordChange, PasswordReset, ResetByEmail, Signup, TeamPatch, ThemeIn,
+)
 from ..security import (
-    COOKIE, DEVICE_COOKIE, DEVICE_DAYS, NO_ACCOUNT_HASH, Ctx, current, hash_password, head_coach, known_device,
-    make_device_token, make_token, set_password, signed_in, verify_password,
+    COOKIE, DEVICE_COOKIE, DEVICE_DAYS, NO_ACCOUNT_HASH, RESET_MINUTES, Ctx, coach_from_reset_token, current,
+    hash_password, head_coach, known_device, make_device_token, make_reset_token, make_token, set_password, signed_in, verify_password,
 )
 from ..training import is_model_owner
 
@@ -142,12 +145,62 @@ def change_password(body: PasswordChange, response: Response, ctx: Ctx = Depends
     return _me(ctx, db)
 
 
+def _reset_ready() -> bool:
+    return settings.auth_mode == "local" and mailer.ready()
+
+
 @router.get("/signup-info")
 def signup_info(db: Session = Depends(get_app_db)):
     """How a new team gets in right now. founding is set while coaches can request a spot."""
     o = founding.offer(db)
     offer = {"spots": o.spots, "free_months": o.free_months, "full": founding.taken(db) >= o.spots} if o.open else None
-    return {"invite_required": bool(settings.signup_code), "founding": offer}
+    return {"invite_required": bool(settings.signup_code), "founding": offer,
+            "email_reset": _reset_ready()}
+
+
+FORGOT_SECONDS = 2.0
+
+
+@router.post("/forgot-password")
+def forgot_password(body: ForgotPassword, db: Session = Depends(get_app_db)):
+    """Email a reset link. The answer, and how long it takes, is the same whether or not the email has an account."""
+    if not _reset_ready():
+        raise HTTPException(503, "Reset by email isn't available yet. A head coach on your team can give you a new password.")
+    started = time.monotonic()
+    login_limit.start_reset_email(db, body.email)
+    row = db.execute(select(Coach, CoachSecurity).outerjoin(CoachSecurity, CoachSecurity.coach_id == Coach.id)
+                     .where(Coach.email == body.email,
+                            select(Membership.id).where(Membership.coach_id == Coach.id).exists())).first()
+    db.commit()  # give the connection back before the slow part
+    if row:
+        coach, sec = row
+        token = make_reset_token(coach.id, sec.session_version if sec else 0)
+        mailer.send(coach.email, mailer.message(
+            "Reset your Gressen password", "Reset your password",
+            [f"Hi {coach.name},", "Use this link to choose a new password for Gressen. "
+             f"It works once, for the next {RESET_MINUTES} minutes."],
+            # After the #, so the token never reaches a server log or another site.
+            ("Choose a New Password", mailer.app_link(f"/reset-password#{token}")),
+            ["If you didn't ask for this, you can ignore this email. Your password hasn't changed."]))
+    time.sleep(max(0.0, FORGOT_SECONDS - (time.monotonic() - started)))
+    return {"ok": True}
+
+
+@router.post("/reset-password", response_model=Me)
+def reset_by_email(body: ResetByEmail, request: Request, response: Response, db: Session = Depends(get_app_db)):
+    """Choose a new password from an emailed link. Logs in here and ends every other login."""
+    _local_only()
+    coach = coach_from_reset_token(db, body.token)
+    m = db.scalars(select(Membership).where(Membership.coach_id == coach.id)
+                   .order_by(Membership.id)).first() if coach else None
+    if m is None:
+        raise HTTPException(400, "This link has expired or was already used. Ask for a new one.")
+    version = set_password(db, coach, body.password, temporary=False)
+    login_limit.clear(db, login_limit.key("email", coach.email), login_limit.key("change", str(coach.id)))
+    db.commit()
+    _set_cookie(response, coach.id, version)
+    _remember_device(request, response, coach.id)
+    return _me(Ctx(coach, m), db)
 
 
 @router.post("/logout")

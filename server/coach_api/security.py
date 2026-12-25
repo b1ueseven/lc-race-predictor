@@ -26,6 +26,7 @@ from .models import Coach, CoachSecurity, Membership, utcnow
 COOKIE = SESSION_COOKIE
 DEVICE_COOKIE = "coach_device"
 DEVICE_DAYS = 180
+RESET_MINUTES = 60
 _N, _R, _P = 2**14, 8, 1
 
 
@@ -75,6 +76,29 @@ def known_device(request: Request, coach_id: int) -> str | None:
         return claims["jti"] if claims["sub"] == str(coach_id) else None
     except (jwt.PyJWTError, KeyError):
         return None
+
+
+def make_reset_token(coach_id: int, version: int) -> str:
+    """For the link in a password reset email. It carries the session version, so any new password
+    (this link's own included) stops it working."""
+    payload = {"sub": str(coach_id), "v": version, "iss": "coach-reset",
+               "exp": datetime.now(timezone.utc) + timedelta(minutes=RESET_MINUTES)}
+    return jwt.encode(payload, settings.secret_key, algorithm="HS256")
+
+
+def coach_from_reset_token(db: Session, token: str) -> Coach | None:
+    """The coach a reset link is for, locked so one link can't be used twice at once. None if it's no longer good."""
+    try:
+        claims = jwt.decode(token, settings.secret_key, algorithms=["HS256"], issuer="coach-reset",
+                            options={"require": ["exp", "iss", "sub"]})
+        coach = db.scalar(select(Coach).where(Coach.id == int(claims["sub"])).with_for_update())
+        version = claims["v"]
+    except (jwt.PyJWTError, KeyError, ValueError):
+        return None
+    if coach is None:
+        return None
+    sec = db.get(CoachSecurity, coach.id)
+    return coach if version == (sec.session_version if sec else 0) else None
 
 
 def make_token(coach_id: int, version: int = 0) -> str:

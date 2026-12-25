@@ -13,11 +13,13 @@ export default function LoginPage() {
   const [form, setForm] = useState({ email: "", password: "", name: "", team_name: "", invite_code: "" });
   const [inviteRequired, setInviteRequired] = useState(false);
   const [bySpot, setBySpot] = useState(false);  // new teams request a spot on /join instead
+  const [emailReset, setEmailReset] = useState(false);
   useEffect(() => {
     const signup = new URLSearchParams(window.location.search).has("signup");  // from the front page
     if (signup) setMode("signup");
     api<SignupInfo>("/auth/signup-info").then((r) => {
       setInviteRequired(r.invite_required);
+      setEmailReset(r.email_reset);
       setBySpot(!!r.founding);
       if (r.founding && signup) window.location.replace("/join");
     }).catch(() => {});
@@ -90,7 +92,8 @@ export default function LoginPage() {
       </form>
       {mode === "login" && (
         <p className="muted small" style={{ marginTop: 16, marginBottom: 0 }}>
-          Forgot your password? A head coach on your team can give you a new one from Team Settings.
+          {emailReset ? <Link href="/forgot-password">Forgot Password?</Link>
+            : "Forgot your password? A head coach on your team can give you a new one from Team Settings."}
         </p>
       )}
       <p className="small" style={{ marginTop: 16 }}>
