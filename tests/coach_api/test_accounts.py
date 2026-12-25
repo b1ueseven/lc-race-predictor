@@ -166,7 +166,7 @@ def test_old_counts_are_cleaned_up_and_hold_no_emails(coach, engine, clock):
     login(TestClient(app), "wrong-password", "nobody@example.com")
     with Session() as s:
         assert all("@" not in t.key for t in s.query(LoginTry))
-    clock.now += login_limit.WINDOW
+    clock.now += login_limit.EMAIL_WINDOW
     login(coach, PW)
     with Session() as s:
         assert s.query(LoginTry).count() == 0

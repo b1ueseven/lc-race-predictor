@@ -16,7 +16,9 @@ from coach_api.training import mark_rows
 from .conftest import signup
 
 # Reached without a login, so the demo has no say in them.
-PUBLIC_WRITES = {"/auth/signup", "/auth/login", "/auth/logout", "/demo/start", "/demo/exit"}
+PUBLIC_WRITES = {"/auth/signup", "/auth/login", "/auth/logout", "/auth/forgot-password", "/auth/reset-password",
+                 "/demo/start", "/demo/exit",
+                 "/founding/requests", "/founding/link", "/founding/setup"}
 
 
 @pytest.fixture()
@@ -39,7 +41,8 @@ def fill(path, c):
 
 def test_every_page_of_the_app_opens(visitor):
     skip = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc", "/health", "/share/{token}",
-            "/calendar/weekly", "/models/nightly", "/auth/signup-info", "/team/images/{kind}"}  # no photo in the demo
+            "/calendar/weekly", "/models/nightly", "/auth/signup-info", "/team/images/{kind}",  # no photo in the demo
+            "/founding"}  # the owner's page
     pages = [path for _, path in routes(want_writes=False) if path not in skip]
     assert len(pages) > 20
     for path in pages:

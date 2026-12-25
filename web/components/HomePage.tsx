@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { HowItWorks } from "@/components/HowItWorks";
 import CalendarNotice from "@/components/CalendarNotice";
+import FoundingNotice from "@/components/FoundingNotice";
 import Shell from "@/components/Shell";
 import { TeamGraph } from "@/components/TeamGraph";
 import { TeamHero } from "@/components/TeamHero";
@@ -50,6 +51,7 @@ function Home() {
         <TeamGraph improving={data.improving} flat={data.flat} declining={data.declining ?? []} />
       </TeamHero>
 
+      <FoundingNotice />
       <CalendarNotice />
 
       {empty ? (

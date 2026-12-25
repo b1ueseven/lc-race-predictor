@@ -8,6 +8,7 @@ import { RaceChart } from "@/components/ProgressChart";
 import { ThemePicker } from "@/components/Theme";
 import { TrendPct } from "@/components/Trend";
 import { Profile, ProgressEvent, TrendName, TrendRow } from "@/lib/api";
+import { freeLength, useSignupInfo } from "@/lib/founding";
 import { eventName, fmtTime } from "@/lib/format";
 import { DATA, VERSUS } from "@/lib/front-numbers";
 import sample from "@/lib/front-sample.json";
@@ -65,6 +66,8 @@ function Figure({ value, label, children }: { value: string; label: string; chil
 }
 
 export default function FrontPage() {
+  const info = useSignupInfo();
+  const offer = info?.founding;
   return (
     <div className="front">
       <div className="front-topbar">
@@ -86,7 +89,8 @@ export default function FrontPage() {
           </p>
           <div className="front-cta">
             <DemoButton className="front-go">Try the Demo Team</DemoButton>
-            <span className="small">No account needed. The whole app, with made-up athletes.</span>
+            {offer && <Link href="/join" className="front-second">{offer.full ? "Join the Waitlist" : "Request a Spot"}</Link>}
+            <span className="small">The demo needs no account. It&apos;s the whole app, with made-up athletes.</span>
           </div>
         </div>
       </div>
@@ -222,11 +226,14 @@ export default function FrontPage() {
         <section className="front-end">
           <div>
             <h2>Look around before you sign up</h2>
-            <p>The demo is the full app. To use it with your own athletes, set up a team. Sign-up is by invite code for now.</p>
+            <p>The demo is the full app. To use it with your own athletes, set up a team.{" "}
+              {offer ? (offer.full ? "Every founding spot is taken, but you can join the waitlist."
+                : `The first ${offer.spots} teams are free for ${freeLength(offer.free_months)}.`)
+                : info?.invite_required && "Sign-up is by invite code for now."}</p>
           </div>
           <div className="front-end-actions">
             <DemoButton>Try the Demo Team</DemoButton>
-            <Link href="/login?signup" className="front-second">Set Up Your Team</Link>
+            <Link href={offer ? "/join" : "/login?signup"} className="front-second">{!offer ? "Set Up Your Team" : offer.full ? "Join the Waitlist" : "Request a Spot"}</Link>
           </div>
         </section>
       </main>

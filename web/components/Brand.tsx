@@ -26,6 +26,16 @@ export function Wordmark({ className = "", decorative = false }: { className?: s
   );
 }
 
+/** The small mark a founding team carries on its own pages. */
+export function FoundingToken({ until }: { until: string }) {
+  return (
+    <span className="founding-token" title={`Free until ${until}`}>
+      <span className="founding-mark" aria-hidden><svg viewBox="16 -740 818 752" fill="currentColor"><path transform="scale(1 -1)" d={G} /></svg></span>
+      Founding Team
+    </span>
+  );
+}
+
 /** Just the G, where the whole name doesn't fit. */
 export function LetterMark({ className = "" }: { className?: string }) {
   return (

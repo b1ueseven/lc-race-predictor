@@ -127,6 +127,42 @@ class TeamStandard(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class FoundingSettings(Base):
+    """The founding team offer: one row (id 1), edited on the Founding Teams page."""
+    __tablename__ = "founding_settings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # Off: new teams need the invite code. On: coaches request a spot instead, and the code stops working.
+    open: Mapped[bool] = mapped_column(Boolean, default=False)
+    spots: Mapped[int] = mapped_column(Integer, default=10)
+    free_months: Mapped[int] = mapped_column(Integer, default=24)
+
+
+class FoundingRequest(Base):
+    """A coach asking for a founding team spot. Deleted when declined, or when their team is set up.
+
+    Approving sets the token, which makes their set-up link and holds a spot. free_months is
+    what they were promised then, whatever the offer changes to later.
+    """
+    __tablename__ = "founding_requests"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    team_name: Mapped[str] = mapped_column(String(200))
+    name: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str] = mapped_column(String(320), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    token: Mapped[str | None] = mapped_column(String(64), unique=True)
+    free_months: Mapped[int | None] = mapped_column(Integer)
+    emailed: Mapped[bool] = mapped_column(Boolean, default=False)  # the set-up link went out by email
+
+
+class FoundingTeam(Base):
+    """A team that took a founding spot, and how long it's free. Nothing charges yet: a payment system reads this later."""
+    __tablename__ = "founding_teams"
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True)
+    started_on: Mapped[date] = mapped_column(Date)
+    free_until: Mapped[date] = mapped_column(Date)
+
+
 class Membership(Base):
     """A coach's access to a team. role: "head" (can manage coaches) or "assistant"."""
     __tablename__ = "memberships"

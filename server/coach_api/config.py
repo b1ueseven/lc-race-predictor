@@ -10,8 +10,13 @@ TEAM_TIMEZONE  Time zone that decides when a race day has passed (coach picks
                lock then). Default America/Los_Angeles.
 CRON_SECRET    When set, the weekly calendar check only answers a scheduler that
                sends it (Vercel does so by itself).
+OWNER_EMAIL    The login email of whoever runs Gressen. That coach alone gets the
+               Founding Teams page (unset: nobody).
 COOKIE_SECURE  "1" in production so the login cookie is only sent over HTTPS
                (the default on Vercel).
+RESEND_API_KEY, EMAIL_FROM, APP_URL  Email to coaches (mailer.py): the Resend
+               key, the sender ("Gressen <hello@example.com>") and the web
+               app's address for links. Unset: no email, no reset by email.
 """
 
 from __future__ import annotations
@@ -34,7 +39,11 @@ class Settings:
     signup_code: str = field(default_factory=lambda: os.environ.get("SIGNUP_CODE", "").strip())
     team_timezone: str = field(default_factory=lambda: os.environ.get("TEAM_TIMEZONE", "America/Los_Angeles"))
     cron_secret: str = field(default_factory=lambda: os.environ.get("CRON_SECRET", "").strip())
+    owner_email: str = field(default_factory=lambda: os.environ.get("OWNER_EMAIL", "").strip().lower())
     token_hours: int = field(default_factory=lambda: int(os.environ.get("TOKEN_HOURS", "12")))
+    resend_api_key: str = field(default_factory=lambda: os.environ.get("RESEND_API_KEY", "").strip())
+    email_from: str = field(default_factory=lambda: os.environ.get("EMAIL_FROM", "").strip())
+    app_url: str = field(default_factory=lambda: os.environ.get("APP_URL", "").strip().rstrip("/"))
 
 
 settings = Settings()

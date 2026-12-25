@@ -150,12 +150,40 @@ Groups are for sorting and summaries only; they never change a prediction.
   their row on Team Settings. It needs the current password and logs the coach out everywhere else.
 * A password typed by a head coach (Add a Coach, or **Reset Password** on Team Settings) is temporary.
   The API refuses everything else until the coach has chosen their own.
-* A head coach can reset any other coach on the team. There is no reset by email yet, so a team whose only
-  head coach forgets their password is locked out. Add a second head coach to avoid that.
+* A head coach can reset any other coach on the team.
+* **Reset by email** (`/forgot-password`, `/reset-password`): the link works once, for 60 minutes, and any newer
+  password stops it. Using it logs the coach in there and out everywhere else. The answer is the same, and takes
+  as long, whether or not the email has an account, so a failed send only shows in the API's logs. At most 3 emails
+  an hour per address. Until email is set up (docs/DEPLOY.md), the login page points to a head coach instead.
+* **Sending email**: `mailer.py`, through Resend. Build every email with `mailer.message` and send it with
+  `mailer.send`; check `mailer.ready()` first. Links use `mailer.app_link`, never the request's host.
 * Wrong passwords: 5 tries, then a wait of up to 15 minutes (`login_limit.py`). Tries are counted in the
   database, per email. A browser that has logged in to the account before has its own count, so someone else's
   guesses don't lock the coach out there. A reset clears the wait. The current-password box has the same limit.
 * Each login carries the account's `session_version`; a new password raises it, which ends older logins.
+
+## Founding teams and sign-up
+
+A new team gets in one of two ways, and the owner switches between them on the **Founding Teams** page
+(`/founding`, in the Coaches menu). Only the coach whose login email is `OWNER_EMAIL` sees it.
+
+* **Requests off** (the start): `/login?signup` sets up a team with the invite code (`SIGNUP_CODE`).
+* **Requests on**: the invite code stops working. A coach asks for a spot at `/join`, the owner presses Approve,
+  and the coach sets up the team from a one-time link (`/join#<token>`). Turning requests off again brings the
+  invite code back, so leave `SIGNUP_CODE` set: with requests off and no code, anyone can set up a team.
+
+Rules (`server/coach_api/founding.py`):
+
+* Spots taken = founding teams + approved coaches who haven't set up yet. When every spot is taken, Approve is
+  refused and the waiting requests are the waitlist. Taking back an unused spot or adding spots lets the next one in.
+* The owner's own team, and teams that used an invite code, aren't founding teams and take no spot.
+* `founding_teams` keeps the day each team started and `free_until`. Nothing charges or shuts off on that day yet;
+  a payment system should read it. The length comes from the offer when the coach was approved, so changing the
+  offer (spots and free months, on the same page) never shortens what someone was promised.
+* A founding team sees a small Founding Team mark on its home page and its free date in Team Settings.
+* Declining a request, or setting up the team, deletes the request.
+* When the email service (`mailer.py`) is set up, the owner is emailed about new requests (up to 20 a day) and an
+  approved coach is emailed their link. Without it, the page has Email Link and Copy Link buttons.
 
 ## Coach formulas and coach picks
 
@@ -507,7 +535,7 @@ After the season pages change, or the fits' inputs do, rerun the fits with `--we
 
 Someone who isn't logged in sees the front page at `/`; a logged-in coach gets
 their team page there. The front page is always reachable at `/welcome`.
-Setting up a team still needs the invite code (`SIGNUP_CODE`).
+How a new team gets in is under "Founding teams and sign-up".
 
 "Try the Demo Team" opens the whole app on Demo High School: 40 made-up
 athletes with three seasons of made-up results, plus this spring's workouts for

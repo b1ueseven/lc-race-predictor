@@ -437,7 +437,7 @@ def test_invite_code_gates_new_teams(client, monkeypatch):
 
     from coach_api.routers import auth as auth_router
     monkeypatch.setattr(auth_router, "settings", replace(auth_router.settings, signup_code="track-2027"))
-    assert client.get("/auth/signup-info").json() == {"invite_required": True}
+    assert client.get("/auth/signup-info").json()["invite_required"] is True
     body = {"team_name": "X HS", "name": "Coach", "email": "x@example.com", "password": "correct-horse-1"}
     assert client.post("/auth/signup", json=body).status_code == 403
     assert client.post("/auth/signup", json=body | {"invite_code": "wrong"}).status_code == 403
