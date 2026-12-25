@@ -228,7 +228,7 @@ def test_xc_season_bests_paste_keeps_real_dates(coach, monkeypatch):
     assert pv["mark_count"] == 3
     assert {p["name"]: p["sex"] for p in pv["athletes"]} == {"Alex Brook": "M", "Casey Dunn": "M", "Gale Hart": "F"}
     assert {p["name"]: p["status"] for p in pv["athletes"]}["Gale Hart"] == "matched"
-    assert [s["reason"] for s in pv["skipped"]] == ["cross country distance the app doesn't use yet"]
+    assert [s["reason"] for s in pv["skipped"]] == ["cross country distance Gressen doesn't use yet"]
     res = coach.post("/imports/athletic/commit", json={"text": XC_BESTS, **season}).json()
     assert res["created"] == 3 and res["athletes_added"] == 2
     roster = {a["name"]: a for a in coach.get("/athletes").json()}

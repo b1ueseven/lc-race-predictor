@@ -142,7 +142,7 @@ export default function ImportSpreadsheet({ onSeason }: { onSeason: (text: strin
               <tbody>{result.errors.map((e) => <tr key={e.row}><td>{e.row}</td><td>{e.message}</td></tr>)}</tbody>
             </table></div>
           )}
-          {!result.dry_run && <p><Link href="/roster">Go to roster</Link></p>}
+          {!result.dry_run && <p><Link href="/roster">Go to Roster</Link></p>}
         </div>
       )}
     </div>

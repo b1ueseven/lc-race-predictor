@@ -106,7 +106,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       <div className="auth">
         <div className="center-card panel">
           <h1>Choose Your Password</h1>
-          <p className="muted small">Your head coach gave you a temporary password. Choose your own to start using the app.</p>
+          <p className="muted small">Your head coach gave you a temporary password. Choose your own to start using Gressen.</p>
           <PasswordForm email={me.email} currentLabel="Temporary Password" button="Save and Continue" onDone={setMe} />
           <p className="small" style={{ marginTop: 16 }}><button className="link" onClick={logout}>Logout</button></p>
         </div>

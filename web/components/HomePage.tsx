@@ -93,7 +93,7 @@ function Home() {
             </section>
             <Card title="Closest to a PR" only={only} count={closest.length}
               hint={`Predicted time within ${d.pr_window_pct}% of their all-time best.`}
-              how="PR Likely means the predicted time beats the PR by more than the app's usual miss. PR Possible means it beats the PR by less than that. Otherwise the gap to the PR is shown."
+              how="PR Likely means the predicted time beats the PR by more than Gressen's usual miss. PR Possible means it beats the PR by less than that. Otherwise the gap to the PR is shown."
               empty={`${who} has a predicted time near their PR yet.`}>
               {closest.map((r) => (
                 <li key={r.athlete_id}>
@@ -161,7 +161,7 @@ function Groups({ groups, ungrouped, fewRaces, picked, onPick }: {
               <b className="part">{g.name}</b>
               {picked !== g.name && <span className="show-mobile-inline small nowrap group-line"><b className="good-text">{g.improving}</b> of {g.athletes} Improving</span>}
               <span className={`muted small nowrap${picked === g.name ? "" : " hide-mobile"}`}>{g.athletes} {g.athletes === 1 ? "Athlete" : "Athletes"}</span>
-              <span className="chevron show-mobile-inline" aria-hidden>▾</span>
+              <span className="chevron show-mobile-inline" aria-hidden />
             </span>
             <span className="group-stats">
               <span><b className="good-text">{g.improving}</b> Improving</span>
@@ -358,7 +358,7 @@ function Standards({ views, windowPct, onChange }: { views: StandardView[]; wind
                 <span className="muted small">{s.sex ? `${sexLabel(s.sex)} ` : ""}{s.event_name} · {fmtTime(s.mark)}</span>
               </span>
               <span className="small nowrap"><b className={s.met.length ? "good-text" : undefined}>{s.met.length} Hit</b> · {s.close.length} Close</span>
-              <span className="chevron" aria-hidden>▾</span>
+              <span className="chevron" aria-hidden />
             </button>
             <div className="row between hide-mobile" style={{ flexWrap: "nowrap" }}>
               <div>

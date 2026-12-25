@@ -79,7 +79,7 @@ export default function FrontPage() {
       <div className="front-field">
         <Lanes />
         <div className="front-hero">
-          <h1>What Are Your Athletes Capable of Becoming?</h1>
+          <h1>What are your athletes capable of becoming?</h1>
           <p>
             {APP_NAME} turns your team&apos;s race results and sprint workout data into predicted times from the 100m to the
             1600m, and shows where each athlete and the whole team can improve.
@@ -94,18 +94,19 @@ export default function FrontPage() {
       <main className="front-main">
         <section className="panel front-chart">
           <div className="front-chart-head">
-            <h2>Every Race Next to Its Prediction</h2>
+            <h2>Predicted. <span className="nowrap">Then raced.</span></h2>
             <span className="muted small">{sample.chart.name}, {eventName(chart.event)}. Faster is higher.</span>
           </div>
           <RaceChart ev={chart} idle={0} />
           <p className="muted small" style={{ margin: "8px 0 0" }}>
             The gray bar is the likely range going into the race, and the dot is what the athlete ran. Some races land outside it.
+            The word under each season says how its best time compares with earlier races.
           </p>
         </section>
 
         <section className="front-split wide">
           <div className="front-words">
-            <h2>See Who&apos;s Improving and Who Isn&apos;t</h2>
+            <h2>See who&apos;s improving and who isn&apos;t</h2>
             <p>
               Log a meet and the team page sorts itself: who is ahead of last season, who has stalled or slipped, who is close to a PR and
               how each event group is doing.
@@ -120,10 +121,10 @@ export default function FrontPage() {
 
         <section className="front-split">
           <div className="front-words">
-            <h2>Find Where an Athlete Can Improve</h2>
+            <h2>Find where an athlete can improve</h2>
             <p>
-              Each event is measured against what the athlete&apos;s other events point to. When one is well behind, the app flags
-              it, so you know where to look first. What to do about it stays your call.
+              Each event is measured against what the athlete&apos;s other events point to. When one is well behind, Gressen
+              flags it, so you know where to look first. What to do about it stays your call.
             </p>
           </div>
           <div>
@@ -133,10 +134,10 @@ export default function FrontPage() {
 
         <section className="front-split">
           <div className="front-words">
-            <h2>Plan a Meet Around Predicted Times</h2>
+            <h2>Plan a meet around predicted times</h2>
             <p>
               Rank the team in every event, fill relays with the fastest four, and lock in your own predictions to see how they
-              compare with the app&apos;s.
+              compare with Gressen&apos;s.
             </p>
           </div>
           <div className="panel">
@@ -158,9 +159,9 @@ export default function FrontPage() {
         </section>
 
         <section className="front-data" id="accuracy">
-          <h2>Built on About {about(DATA.results)} Race Results</h2>
+          <h2>Built on about {about(DATA.results)} race results</h2>
           <p className="front-lede">
-            The models learned from and were tested on {n(DATA.highSchoolResults)} results from {DATA.highSchoolTeams} high school
+            Gressen learned from and was tested on {n(DATA.highSchoolResults)} results from {DATA.highSchoolTeams} high school
             teams and {n(DATA.collegeResults)} from college club runners, about {about(DATA.athletes)} athletes in all, with no
             names attached.
           </p>
@@ -171,9 +172,9 @@ export default function FrontPage() {
               <Figure value={`${DATA.inRangePct}%`} label="Inside the Likely Range">The range is set so about 80% of races should land inside it.</Figure>
             </div>
             <div>
-              <h3 className="part" style={{ marginTop: 0 }}>Average Miss: App vs. Season Best</h3>
+              <h3 className="part" style={{ marginTop: 0 }}>Average Miss: Gressen vs. Season Best</h3>
               <table>
-                <thead><tr><th>Event</th><th className="num">Races</th><th className="num">App</th><th className="num">Season Best</th></tr></thead>
+                <thead><tr><th>Event</th><th className="num">Races</th><th className="num">Gressen</th><th className="num">Season Best</th></tr></thead>
                 <tbody>
                   {VERSUS.map((v) => (
                     <tr key={v.event}>
@@ -193,26 +194,26 @@ export default function FrontPage() {
               </p>
             </div>
           </div>
-          <h3 className="part">The Work Isn&apos;t Finished</h3>
+          <h3 className="part">The work isn&apos;t finished</h3>
           <p className="front-lede">
-            The races and workouts teams log are included by default, without names, when the models are updated and
-            tested again. A head coach can turn this off for their team in Team Settings.
+            The races and workouts teams log are included by default, without names, when Gressen&apos;s predictions are
+            updated and tested again. A head coach can turn this off for their team in Team Settings.
           </p>
         </section>
 
         <section>
-          <h2>Made to Fit Your Team</h2>
+          <h2>Made to fit your team</h2>
           <div className="front-facts">
           <div>
-            <h3 className="part">Works Next to Athletic.net</h3>
+            <h3 className="part">Works next to Athletic.net</h3>
             <p>Paste in results you already have, or use a spreadsheet. Bring in your meet calendar with its link.</p>
           </div>
           <div>
-            <h3 className="part">Your Numbers Count Too</h3>
-            <p>Add your own conversion formulas and predictions, and see how they do against the app over a season.</p>
+            <h3 className="part">Your numbers count too</h3>
+            <p>Add your own conversion formulas and predictions, and see how they do against Gressen over a season.</p>
           </div>
           <div>
-            <h3 className="part">Rosters Stay Private</h3>
+            <h3 className="part">Rosters stay private</h3>
             <p>Only your team&apos;s coaches can log in to see your athletes. You choose if you share an athlete&apos;s report.</p>
           </div>
           </div>
@@ -220,7 +221,7 @@ export default function FrontPage() {
 
         <section className="front-end">
           <div>
-            <h2>Look Around Before You Sign Up</h2>
+            <h2>Look around before you sign up</h2>
             <p>The demo is the full app. To use it with your own athletes, set up a team. Sign-up is by invite code for now.</p>
           </div>
           <div className="front-end-actions">

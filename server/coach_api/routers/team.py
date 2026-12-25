@@ -202,7 +202,7 @@ def add_standard(body: StandardIn, ctx: Ctx = Depends(current), db: Session = De
 def delete_standard(standard_id: int, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
     s = db.get(TeamStandard, standard_id)
     if s is None or s.team_id != ctx.team_id:
-        raise HTTPException(404, "Standard not found.")
+        raise HTTPException(404, "Qualifying mark not found.")
     db.delete(s)
     db.commit()
     return {"ok": True}

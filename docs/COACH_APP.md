@@ -72,7 +72,7 @@ unless logged as FAT, and running starts are left out.
 
 After every change (new race, edit, delete, workout, import) the app
 saves a prediction snapshot in the current season. Each athlete page also
-shows "Prediction vs result": what the app would have predicted before
+shows "Prediction vs. Result": what the app would have predicted before
 each race this season, replaying today's models on the marks logged
 before that race.
 
@@ -189,7 +189,7 @@ from the same replay as "Prediction vs result". Filters: season, event, boys or 
 * **In range** should be near 80%, which is what the range is built to hold.
 * **By When They Last Ran the Event** splits races into earlier this season, a previous season (within the past year), and
   never or over a year ago (so predicted from other events).
-* **The App vs. Other Predictions** compares, always on the same races as the app: the athlete's best time of the
+* **Gressen vs. Other Predictions** compares, always on the same races as the app: the athlete's best time of the
   past year, each active coach formula, and the coach's locked predictions.
 * **Predictions saved before race day** get their own sentence under the top numbers once there are any. It counts only
   races where a prediction snapshot was stored before race day (and before the result was logged). Races with estimated
@@ -434,9 +434,9 @@ latest season with races, when the current one has none yet):
   same measure. When the latest race was the season best, the row says so.
 * **Flat**: 3+ races and in between. The percentage shown decides all three
   lists, by one rule (`trends.py`).
-* **Line colors**: green improving, yellow flat, red declining, grey when it is
-  too early to call. They follow the label, never the theme color. The Progress chart uses the same rule for
-  each event and season.
+* **Trend colors**: green improving, yellow flat, red declining, always on or beside the word, never the theme color.
+  The Progress chart uses the same rule for each event and season, as a colored word under the season's name. Its line
+  between races is always grey, since it can drop inside an improving season, and green in the plot is only the PR.
 * **Team graph** (`components/TeamGraph.tsx`), first on the page: every athlete in those three lists as one mark, by the
   same percentage, faster to the right. Clicking or tapping a mark (or the arrow keys) names the athlete. Names show beside
   the marks on a computer; Hide Names turns them off for showing the page to the team, and the browser remembers it. With
@@ -544,10 +544,17 @@ refreshes the made-up athletes pictured on the front page.
   heavy rule and times are the biggest thing on the page. Every page opens with the coach's color as one solid block beside
   black (`components/PageTop.tsx`, `TeamHero.tsx` on Home). The block's right edge and the selected menu item are cut at the
   angle of the E's in the lettering (`--slant`, 17.7 degrees). Keep the angle to those two places.
-* **Words**: the app's time is always "Predicted". "Expected" is only for Furthest Behind, where it means what the
+* **Words**: Gressen's time is always "Predicted". "Expected" is only for Furthest Behind, where it means what the
   athlete's other events suggest. Differences read "1.26 faster" or "slower" (`timeDiff`), never plus or minus.
+  Say "Gressen", not "the app", "the model" or "our guess", when it's what predicts, stores or checks something. A coach's
+  locked-in time is "Your Prediction", never a "pick". A shared athlete report names Gressen only in "Made with Gressen" at the bottom, since families may not know it.
+* **Gaps on phones** (the last block of `globals.css`): 28px before a section's rule and 18px after it on every page, 6px from a
+  heading to the line under it, and nothing past the 12px side margins. The last row of a list adds no space of its own.
+* **Capitals**: headings that name something, labels and buttons are in Title Case ("Event Groups"). Front page
+  headlines read as sentences, so they're written like one ("Find where an athlete can improve").
 * **Heading sizes** (`--h-area`, `--h-part`, `--h-label` in `globals.css`): three under the page title, the same on every
   page. An area is a plain `h2`, a part of an area gets `className="part"`, and a label over a table or chart is an `h3`.
+  Letters in headings are set slightly open (`--h-letters`), never tighter than normal. Big numbers stay a little tight.
 * **Fonts** (`web/app/layout.tsx`): Mona Sans for everything, wider for headings, names and big numbers, because the
   Gressen lettering is drawn from it. Don't use tabular-nums with it: that swaps in slashed zeros. Athlete reports keep Geist.
 * **Color**: each coach picks theirs in Theme and it is saved to their account. Until then every visit gets a random

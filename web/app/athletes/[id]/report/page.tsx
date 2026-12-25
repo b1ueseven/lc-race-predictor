@@ -9,7 +9,7 @@ import { AthleteReport } from "@/components/AthleteReport";
 import { api, Report, ReportOptions, ShareLink, SHARE_STATUS, shareUrl } from "@/lib/api";
 import { longDate } from "@/lib/format";
 
-const EXPIRY = [{ days: 7, label: "1 week" }, { days: 30, label: "30 days" }, { days: 90, label: "90 days" }, { days: 365, label: "1 year" }];
+const EXPIRY = [{ days: 7, label: "1 Week" }, { days: 30, label: "30 Days" }, { days: 90, label: "90 Days" }, { days: 365, label: "1 Year" }];
 
 function ReportPage() {
   const { id } = useParams<{ id: string }>();
@@ -70,7 +70,7 @@ function ReportPage() {
           <button type="button" className="collapse-head show-mobile" aria-expanded={settings} onClick={() => setSettings(!settings)}>
             <h2 style={{ margin: 0 }}>Options and Sharing</h2>
             <span className="muted small">{active.length > 0 && `${active.length} ${active.length === 1 ? "Link" : "Links"} On`}</span>
-            <span className="chevron" aria-hidden>▾</span>
+            <span className="chevron" aria-hidden />
           </button>
           <div className={`stack${settings ? " settings-open" : " hide-mobile"}`}>
             <div>
@@ -78,12 +78,12 @@ function ReportPage() {
               <div className="stack" style={{ gap: 8 }}>
                 <label>Name
                   <select value={opts.name} onChange={(e) => set({ name: e.target.value as ReportOptions["name"] })}>
-                    <option value="full">Full name</option>
-                    <option value="initial">First name and last initial</option>
+                    <option value="full">Full Name</option>
+                    <option value="initial">First Name and Last Initial</option>
                   </select>
                 </label>
-                <label className="check"><input type="checkbox" checked={opts.meets} onChange={(e) => set({ meets: e.target.checked })} />Meet names</label>
-                <label className="check"><input type="checkbox" checked={opts.projections} onChange={(e) => set({ projections: e.target.checked })} />Projected times</label>
+                <label className="check"><input type="checkbox" checked={opts.meets} onChange={(e) => set({ meets: e.target.checked })} />Meet Names</label>
+                <label className="check"><input type="checkbox" checked={opts.projections} onChange={(e) => set({ projections: e.target.checked })} />Predicted Times</label>
                 {opts.projections && <p className="muted small" style={{ margin: 0 }}>These are today&apos;s fitness, so they can be slower than a PR. Check them before sending to recruiters.</p>}
                 <label className="check"><input type="checkbox" checked={opts.opportunity} onChange={(e) => set({ opportunity: e.target.checked })} />Furthest Behind Other Events</label>
                 <label>Note from the Coach (Optional)

@@ -49,7 +49,7 @@ export default function LoginPage() {
       <h1>{mode === "login" ? "Coach Login" : "Set Up Your Team"}</h1>
       <p className="muted small">
         {mode === "login"
-          ? "Predictions and improvement opportunities for your athletes."
+          ? "See what your athletes are capable of becoming."
           : "Creates your team with you as head coach. You can add assistant coaches after."}
       </p>
       {mode === "signup" && inviteRequired && (
