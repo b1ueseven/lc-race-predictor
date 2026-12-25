@@ -8,7 +8,8 @@ from sqlalchemy import select
 from coach_api import db as dbmod
 from coach_api import live_models
 from coach_api.main import app
-from coach_api.models import Athlete, Mark, ModelUpdate, Season, Team, Workout
+from coach_api.models import Athlete, KeptTotals, Mark, ModelUpdate, Season, Team, Workout
+from coach_api.team_data import delete_team
 from racepred.models import hs_middle, live
 
 NOW = datetime(2027, 7, 1, 10, tzinfo=timezone.utc)
@@ -165,3 +166,62 @@ def test_status_and_secret(client, monkeypatch):
     monkeypatch.setattr(router, "settings", replace(router.settings, cron_secret="s" * 20))
     assert TestClient(app).get("/models/nightly").status_code == 401
     assert TestClient(app).get("/models/nightly", headers={"Authorization": "Bearer " + "s" * 20}).status_code == 200
+
+
+def remove(team):
+    with dbmod.SessionLocal() as db:
+        delete_team(db, team)
+        db.commit()
+
+
+def kept():
+    with dbmod.SessionLocal() as db:
+        return db.scalar(select(KeptTotals.totals))
+
+
+def flat(x):
+    if isinstance(x, dict):
+        return [v for k in sorted(x) for v in flat(x[k])]
+    return [v for i in x for v in flat(i)] if isinstance(x, list) else [x]
+
+
+def test_a_deleted_teams_influence_stays(client):
+    teams = [fill("A", 1, workouts=True), fill("Goner HS", 2, n=60, workouts=True)]
+    run()
+    before = latest()
+    assert before.weights["hs_middle"] and before.report["workouts"]["100m"]["races"] >= 150
+    for night, team in enumerate(teams, 1):  # one team, then the last one too
+        remove(team)
+        assert run(NOW + timedelta(days=night))
+        after = latest()
+        assert after.report["races"] == before.report["races"]
+        for name, was in before.report["pieces"].items():
+            assert after.report["pieces"][name]["races"] == was["races"] and after.report["pieces"][name]["used"] == was["used"]
+        assert set(after.weights) == set(before.weights)
+        for model, was in before.weights.items():
+            assert flat(after.weights[model]) == pytest.approx(flat(was), abs=.0011 if model == "season_opener" else 2e-5)
+    with dbmod.SessionLocal() as db:
+        assert db.scalars(select(Mark)).first() is None and db.scalars(select(Workout)).first() is None
+    assert "Goner" not in repr(kept()) and "Secretname" not in repr(kept())
+
+
+def test_a_deleted_team_that_joins_again_counts_once(client):
+    team = fill("A", 1, workouts=True)
+    run()
+    once = latest().report
+    remove(team)
+    for night in (1, 2):  # and doing it over and over doesn't add up
+        team = fill("A again", 1, workouts=True)
+        run(NOW + timedelta(days=night))
+        assert latest().report["races"] == once["races"]
+        assert latest().report["workouts"]["100m"]["races"] == once["workouts"]["100m"]["races"]
+        remove(team)
+    assert kept()["races"] == once["races"]
+
+
+def test_nothing_is_kept_of_a_copy_an_opted_out_team_or_a_few_athletes(client):
+    fill("A", 1)
+    copy, out, few = fill("A copy", 1, n=30), fill("Out", 3, share=False), fill("Few", 4, n=4)
+    for team in (out, copy, few):
+        remove(team)
+        assert kept() is None

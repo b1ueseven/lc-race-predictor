@@ -333,6 +333,18 @@ Code: `server/coach_api/calendar_import.py`, `routers/calendar.py` (tables `team
   details or school IDs.
 * "Download All Data" and "Delete Athlete" (removes every row about them)
   on each athlete page.
+* **Download Team Data** and **Delete Team** on Team Settings, head coaches only (`server/coach_api/team_data.py`,
+  `routers/team_data.py`). The download is a ZIP of spreadsheets with every row about the team, except passwords, the
+  addresses of shared reports, and the banner and logo. Deleting needs the team's name and the coach's password. It
+  removes every row at once, including every coach's account, and a founding team's spot opens up. It can't be undone.
+  The team with the `OWNER_EMAIL` account can't be deleted from the page.
+* Both go by a table's `team_id`, `athlete_id`, `meet_id` or `workout_id`. A new table needs one of those with
+  `ondelete="CASCADE"`; `tests/coach_api/test_team_data.py` fails if it has none.
+* The nightly learning stores only totals (`model_updates`), with no athlete or team in them. Deleting a team
+  removes its rows but not its influence on the models, which stays as totals in `kept_totals` (see "How the models
+  learn from every team"). Deleting doesn't touch season pages pasted in to build the models, or database backups the
+  host keeps.
+* Removing a coach deletes their account. What they logged stays, without their name.
 * Login is an httpOnly, SameSite cookie; API responses are `no-store`.
 
 ## Shareable athlete report
@@ -525,6 +537,12 @@ within five minutes. Nobody has to do anything. Code: `server/coach_api/live_mod
 * **Each race counts once**: a season-page school that joins the app is recognized by its results, and only its seasons
   after the pages (2027 on) are added. Two app teams with the same results count as one.
 * **Opting out or deleting an athlete** takes effect at the next run, because each run starts over from what is stored.
+* **Deleting a whole team doesn't undo what it taught.** Before its rows go, `learning.keep` adds the team's share of
+  each fit to one row of totals for all deleted teams together (`kept_totals`), and every run counts them. They hold no
+  race, name or team, only sums, counts of first-race misses, and 16-bit codes for recognizing the school if it joins
+  again, so it isn't counted twice. Left out: a team that opted out, and any fit where the deleted teams' races come from
+  fewer than 5 athletes. The totals only fit the current formulas: if a fit's inputs change, raise
+  `learning.KEPT_VERSION`, and the deleted teams' share of it is lost.
 * Indoor races, relay legs and hurdles aren't learned from.
 
 After the season pages change, or the fits' inputs do, rerun the fits with `--weights-out`, then
