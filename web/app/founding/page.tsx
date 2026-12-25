@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LoadError } from "@/components/LoadError";
 import { PageTop } from "@/components/PageTop";
 import Shell from "@/components/Shell";
 import { api } from "@/lib/api";
@@ -38,7 +39,7 @@ function Founding() {
       : `Decline ${r.team_name}? This deletes the request. They aren't told.`)) act(`/founding/requests/${r.id}`, "DELETE");
   }
 
-  if (!view) return error ? <div className="err">{error}</div> : <div className="muted">Loading…</div>;
+  if (!view) return error ? <LoadError error={error} /> : <div className="muted">Loading…</div>;
   const full = view.taken >= view.spots;
   return (
     <div className="stack">

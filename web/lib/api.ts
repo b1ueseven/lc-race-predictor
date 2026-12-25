@@ -8,6 +8,44 @@ export class ApiError extends Error {
   }
 }
 
+/** The request never got an answer: no connection, or it dropped. */
+export class ConnectionError extends Error {}
+
+/* What a coach reads when an answer comes without words of its own, such as Vercel turning a request away before
+   it reaches the server. The server's own errors carry a "detail" and are shown as they are. */
+const BUSY = "Gressen is busy right now. Wait a minute, then try again.";
+const BLOCKED = "Your browser needs a quick check. Reload the page to continue.";
+const BROKEN = "Something went wrong on our side. Try again in a minute.";
+const OFFLINE = "No connection. Check your internet, then try again.";
+const OTHER = "That didn't work. Try again in a minute.";
+
+/** Whether trying the same thing again could work, as opposed to an answer like "Athlete not found". */
+export const canRetry = (message: string) => [BUSY, BLOCKED, BROKEN, OFFLINE, OTHER].includes(message);
+
+function plainMessage(res: Response): string {
+  if (res.headers.get("x-vercel-mitigated") === "challenge") return BLOCKED;
+  if (res.status === 429) return BUSY;
+  return res.status >= 500 ? BROKEN : OTHER;
+}
+
+/** Waits before asking again, in ms. Only for loading, which is safe to repeat; a save is never sent twice. */
+const WAITS = [1000, 3000];
+const LONGEST_WAIT = 10_000;
+
+/** How long to wait before asking again, or null to stop and show the error. */
+function nextWait(res: Response | null, tried: number): number | null {
+  if (tried >= WAITS.length) return null;
+  if (res) {
+    if (![429, 502, 503, 504].includes(res.status)) return null;
+    // Only opening a page can pass Vercel's browser check, so asking again from here can't help.
+    if (res.headers.get("x-vercel-mitigated")) return null;
+  }
+  const asked = Number(res?.headers.get("retry-after") ?? 0) * 1000 || 0;
+  if (asked > LONGEST_WAIT) return null;
+  // A little random, so several coaches turned away together don't all come back together.
+  return Math.max(asked, WAITS[tried]) * (1 + Math.random() / 2);
+}
+
 export const DEMO_BLOCKED = "demo-blocked";
 
 function detail(body: unknown, fallback: string): string {
@@ -28,23 +66,37 @@ function detail(body: unknown, fallback: string): string {
 
 export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const { json, ...rest } = init;
-  const res = await fetch(`/api${path}`, {
-    credentials: "same-origin",
-    ...rest,
-    headers: json !== undefined ? { "Content-Type": "application/json", ...(rest.headers ?? {}) } : rest.headers,
-    body: json !== undefined ? JSON.stringify(json) : rest.body,
-  });
-  const text = await res.text();
-  const body = text ? JSON.parse(text) : null;
-  if (!res.ok) {
+  const loading = !rest.method || rest.method === "GET";
+  for (let tried = 0; ; tried++) {
+    let res: Response, text: string;
+    try {
+      res = await fetch(`/api${path}`, {
+        credentials: "same-origin",
+        ...rest,
+        headers: json !== undefined ? { "Content-Type": "application/json", ...(rest.headers ?? {}) } : rest.headers,
+        body: json !== undefined ? JSON.stringify(json) : rest.body,
+      });
+      text = await res.text();
+    } catch {
+      const wait = loading ? nextWait(null, tried) : null;
+      if (wait === null) throw new ConnectionError(OFFLINE);
+      await new Promise((r) => setTimeout(r, wait));
+      continue;
+    }
+    let body: unknown = null, readable = true;
+    try { body = text ? JSON.parse(text) : null; } catch { readable = false; } // a web page instead of an answer
+    if (res.ok && readable) return body as T;
+    const said = detail(body, "");
+    const wait = loading && !said ? nextWait(res, tried) : null;
+    if (wait !== null) { await new Promise((r) => setTimeout(r, wait)); continue; }
+
     // A change tried on the demo team: Shell says why nothing happened, whatever the page does with the error.
     if (res.headers.get("x-demo-blocked") && path !== "/auth/theme") window.dispatchEvent(new Event(DEMO_BLOCKED));
     if (res.status === 401 && typeof window !== "undefined" && !path.startsWith("/auth/")) {
       window.location.href = "/login";
     }
-    throw new ApiError(res.status, detail(body, `Request failed (${res.status})`));
+    throw new ApiError(res.status, said || plainMessage(res));
   }
-  return body as T;
 }
 
 // ---- types ------------------------------------------------------------------

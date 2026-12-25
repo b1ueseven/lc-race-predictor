@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { LoadError } from "@/components/LoadError";
 import CalendarNotice from "@/components/CalendarNotice";
 import { PageTop } from "@/components/PageTop";
 import Shell from "@/components/Shell";
@@ -15,7 +16,7 @@ function MeetList({ meets }: { meets: MeetSummary[] }) {
     <ul className="cards">
       {meets.map((m) => (
         <li key={m.id}>
-          <Link href={`/meets/${m.id}`} className="card row between">
+          <Link prefetch={false} href={`/meets/${m.id}`} className="card row between">
             <span>
               <b>{m.name}</b>
               {m.championship && <span className="badge" style={{ marginLeft: 8 }}>Championship</span>}
@@ -45,7 +46,8 @@ function MeetsPage() {
     setF(next);
   }
   const [error, setError] = useState("");
-  useEffect(() => { api<{ today: string; meets: MeetSummary[] }>("/meets").then(setData).catch((e) => setError(e.message)); }, []);
+  const [loadError, setLoadError] = useState("");
+  useEffect(() => { api<{ today: string; meets: MeetSummary[] }>("/meets").then(setData).catch((e) => setLoadError(e.message)); }, []);
 
   async function add(e: React.FormEvent) {
     e.preventDefault(); setError("");
@@ -68,7 +70,7 @@ function MeetsPage() {
         <div className="stack">
           <div className="panel">
             <h2>Upcoming</h2>
-            {!data ? <p className="muted">Loading…</p> : upcoming.length ? <MeetList meets={upcoming} /> : <p className="muted">No upcoming meets yet. Add one to start planning.</p>}
+            {loadError ? <LoadError error={loadError} /> : !data ? <p className="muted">Loading…</p> : upcoming.length ? <MeetList meets={upcoming} /> : <p className="muted">No upcoming meets yet. Add one to start planning.</p>}
           </div>
           {past.length > 0 && (
             <div className="panel">

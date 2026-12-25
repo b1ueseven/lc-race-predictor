@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { LoadError } from "@/components/LoadError";
 import { HowItWorks } from "@/components/HowItWorks";
 import { PageTop } from "@/components/PageTop";
 import Shell, { useMe } from "@/components/Shell";
@@ -85,7 +86,7 @@ function TrackRecordPage() {
         </div>
       )}
 
-      {error && <div className="err">{error}</div>}
+      {error && <LoadError error={error} onRetry={() => setF({ ...f })} />}
       {!data ? (!error && <div className="muted">Loading…</div>) : nothing ? (
         <div className="panel">
           {filtered ? <p className="muted" style={{ margin: 0 }}>No checked races match these filters.</p> : (
@@ -249,7 +250,7 @@ function Races({ races }: { races: TrackRecord["races"] }) {
             const day = `${shortDate(r.date)}${r.estimated ? " est." : ""}`;
             return (
               <tr key={r.id}>
-                <td className="lead"><Link href={`/athletes/${r.athlete_id}`}>{r.name}</Link><div className="muted small show-mobile">{eventName(r.event)} · {day}</div></td>
+                <td className="lead"><Link prefetch={false} href={`/athletes/${r.athlete_id}`}>{r.name}</Link><div className="muted small show-mobile">{eventName(r.event)} · {day}</div></td>
                 <td className="hide-mobile">{eventName(r.event)}</td>
                 <td className="nowrap hide-mobile">{day}</td>
                 <td className="num">{fmtTime(r.predicted)}</td>

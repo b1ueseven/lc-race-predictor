@@ -5,8 +5,9 @@
 
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { LoadError } from "@/components/LoadError";
 import { AthleteReport } from "@/components/AthleteReport";
-import { api, Report } from "@/lib/api";
+import { api, canRetry, Report } from "@/lib/api";
 
 export default function SharedReport() {
   const { token } = useParams<{ token: string }>();
@@ -24,8 +25,8 @@ export default function SharedReport() {
     return (
       <div className="auth">
         <div className="panel center-card" style={{ textAlign: "center" }}>
-          <h1>Report Not Available</h1>
-          <p className="muted" style={{ marginBottom: 0 }}>{error}</p>
+          <h1>{canRetry(error) ? "Report Didn't Load" : "Report Not Available"}</h1>
+          {canRetry(error) ? <LoadError error={error} /> : <p className="muted" style={{ marginBottom: 0 }}>{error}</p>}
         </div>
       </div>
     );

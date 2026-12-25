@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { LoadError } from "@/components/LoadError";
 import { EVENT_GROUPS, GroupFields, groupLabel } from "@/components/EventGroups";
 import { HowItWorks } from "@/components/HowItWorks";
 import { PageTop } from "@/components/PageTop";
@@ -212,7 +213,7 @@ function Roster() {
     <ul className="cards show-mobile">
       {list.map((r) => (
         <li key={r.id}>
-          <Link href={`/athletes/${r.id}`} className="card">
+          <Link prefetch={false} href={`/athletes/${r.id}`} className="card">
             <div className="row between" style={{ flexWrap: "nowrap" }}>
               <b>{r.name}</b>
               <span className="muted small nowrap">{[sexLabel(r.sex), r.grad_year, !r.active && "Inactive"].filter(Boolean).join(" · ")}</span>
@@ -256,7 +257,7 @@ function Roster() {
       <tbody>
         {list.map((r) => (
           <tr key={r.id} className="clickable" onClick={() => router.push(`/athletes/${r.id}`)}>
-            <td><Link href={`/athletes/${r.id}`}>{r.name}</Link>{!r.active && <span className="badge grey" style={{ marginLeft: 6 }}>Inactive</span>}</td>
+            <td><Link prefetch={false} href={`/athletes/${r.id}`}>{r.name}</Link>{!r.active && <span className="badge grey" style={{ marginLeft: 6 }}>Inactive</span>}</td>
             {split !== "sex" && <td>{sexLabel(r.sex)}</td>}
             <td className="col-grad">{r.grad_year ?? ""}</td>
             {split !== "group" && <td className="col-group">{groupLabel(r)}</td>}
@@ -311,7 +312,7 @@ function Roster() {
           </div>
         </form>
       )}
-      {error && <div className="err">{error}</div>}
+      {error && (rows ? <div className="err">{error}</div> : <LoadError error={error} />)}
 
       <div>
         <div className={`row filters${filtering ? " open" : ""}`}>

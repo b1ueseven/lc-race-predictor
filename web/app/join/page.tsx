@@ -6,6 +6,7 @@ import { Wordmark } from "@/components/Brand";
 import { DemoButton } from "@/components/Demo";
 import { AgreeBox } from "@/components/Terms";
 import { ThemePicker } from "@/components/Theme";
+import { LoadError } from "@/components/LoadError";
 import { api } from "@/lib/api";
 import { freeLength, FoundingOffer, SignupInfo, useSignupInfo } from "@/lib/founding";
 
@@ -43,7 +44,7 @@ export default function JoinPage() {
       <Link href="/welcome" className="auth-brand"><Wordmark /></Link>
       <div className="center-card panel">
         {spot ? <SetUp token={token} spot={spot} />
-          : error ? <><h1>Set Up Your Team</h1><div className="err" role="alert">{error}</div></>
+          : error ? <><h1>Set Up Your Team</h1><LoadError error={error} /></>
           : offer ? <Ask offer={offer} />
           : <p className="muted">Loading…</p>}
         <p className="small" style={{ marginTop: 16 }}>Have an account? <Link href="/login">Login</Link></p>

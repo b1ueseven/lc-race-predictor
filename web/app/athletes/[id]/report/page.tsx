@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { LoadError } from "@/components/LoadError";
 import { PageTop } from "@/components/PageTop";
 import Shell from "@/components/Shell";
 import { AthleteReport } from "@/components/AthleteReport";
@@ -52,7 +53,7 @@ function ReportPage() {
     catch { window.prompt("Copy this link:", shareUrl(l)); }
   }
 
-  if (error && !report) return <div className="err">{error}</div>;
+  if (error && !report) return <LoadError error={error} />;
   if (!report) return <div className="muted">Loading…</div>;
   const set = (patch: Partial<ReportOptions>) => setOpts({ ...opts, ...patch });
   const active = links.filter((l) => l.status === "on");
@@ -60,7 +61,7 @@ function ReportPage() {
 
   return (
     <div className="stack">
-      <PageTop back={<Link href={`/athletes/${id}`}>← Back to Athlete</Link>} title="Athlete Report"
+      <PageTop back={<Link prefetch={false} href={`/athletes/${id}`}>← Back to Athlete</Link>} title="Athlete Report"
         sub="A one-page summary to print, save as a PDF, or share by link with the athlete, family or college coaches.">
         <button onClick={() => window.print()}>Print / Save PDF</button>
       </PageTop>

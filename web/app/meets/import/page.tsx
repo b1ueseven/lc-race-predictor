@@ -48,7 +48,7 @@ function KnownRow({ r, set }: { r: Row; set: (r: Row) => void }) {
   return (
     <li className="import-row">
       <span className="import-row-main">
-        <Link href={`/meets/${meet.id}`}><b>{meet.name}</b></Link>
+        <Link prefetch={false} href={`/meets/${meet.id}`}><b>{meet.name}</b></Link>
         <span className="small muted import-row-sub">{[same, moves, renames, r.note].filter(Boolean).join(" · ")}</span>
       </span>
       {(moves || renames || same) && (

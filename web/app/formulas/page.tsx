@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { LoadError } from "@/components/LoadError";
 import { HowItWorks } from "@/components/HowItWorks";
 import { PageTop } from "@/components/PageTop";
 import Shell from "@/components/Shell";
@@ -28,8 +29,9 @@ function FormulasPage() {
   const [f, setF] = useState<FormState>(blank);
   const [example, setExample] = useState("23.00");
   const [error, setError] = useState("");
-  const load = () => api<Formula[]>("/formulas").then(setRows);
-  useEffect(() => { load(); api<Meta>("/meta").then(setMeta); }, []);
+  const [loadError, setLoadError] = useState("");
+  const load = () => api<Formula[]>("/formulas").then(setRows).catch((e) => setLoadError(e.message));
+  useEffect(() => { load(); api<Meta>("/meta").then(setMeta).catch((e) => setLoadError(e.message)); }, []);
 
   const mult = Number(f.multiplier);
   const off = parseOffset(f.offset);
@@ -118,7 +120,7 @@ function FormulasPage() {
 
       <div className="panel">
         <h2>Your Team&apos;s Formulas</h2>
-        {rows.length === 0 ? <p className="muted">No formulas yet.</p> : (
+        {loadError ? <LoadError error={loadError} /> : rows.length === 0 ? <p className="muted">No formulas yet.</p> : (
           <div className="table-scroll"><table>
             <thead><tr><th>Name</th><th>Formula</th><th className="hide-mobile">Applies To</th><th></th></tr></thead>
             <tbody>

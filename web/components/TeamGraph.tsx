@@ -158,7 +158,7 @@ function Who({ m }: { m: Mark }) {
   const [amount, way] = pctChange(m.pct);
   return (
     <span className={m.trend}>
-      <Link href={`/athletes/${m.athlete_id}`}><b>{m.name}</b></Link> · {m.event_name} · SB {fmtTime(m.season_best)} ·{" "}
+      <Link prefetch={false} href={`/athletes/${m.athlete_id}`}><b>{m.name}</b></Link> · {m.event_name} · SB {fmtTime(m.season_best)} ·{" "}
       <b className="trend-text">{way === "Same" ? "Same" : `${amount} ${way}`}</b>{" "}
       <span className="muted">({m.baseline_label} {fmtTime(m.baseline)})</span>
     </span>
