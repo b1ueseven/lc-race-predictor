@@ -369,7 +369,7 @@ function Roster() {
                   }}>
                     <span className="section-name">{s.name}</span>
                     <span className="section-count">{s.rows.length}<span className="word"> {s.rows.length === 1 ? "athlete" : "athletes"}</span></span>
-                    <span className="chevron" aria-hidden>▾</span>
+                    <span className="chevron" aria-hidden />
                   </button>
                 </h2>
               )}

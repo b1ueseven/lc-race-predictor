@@ -526,6 +526,8 @@ refreshes the made-up athletes pictured on the front page.
   angle of the E's in the lettering (`--slant`, 17.7 degrees). Keep the angle to those two places.
 * **Words**: the app's time is always "Predicted". "Expected" is only for Furthest Behind, where it means what the
   athlete's other events suggest. Differences read "1.26 faster" or "slower" (`timeDiff`), never plus or minus.
+* **Gaps on phones** (the last block of `globals.css`): 28px before a section's rule and 18px after it on every page, 6px from a
+  heading to the line under it, and nothing past the 12px side margins. The last row of a list adds no space of its own.
 * **Heading sizes** (`--h-area`, `--h-part`, `--h-label` in `globals.css`): three under the page title, the same on every
   page. An area is a plain `h2`, a part of an area gets `className="part"`, and a label over a table or chart is an `h3`.
 * **Fonts** (`web/app/layout.tsx`): Mona Sans for everything, wider for headings, names and big numbers, because the
