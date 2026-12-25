@@ -61,6 +61,15 @@ class PasswordReset(BaseModel):
     password: str = Field(min_length=10, max_length=200)
 
 
+class ForgotPassword(BaseModel):
+    email: EmailStr
+
+
+class ResetByEmail(BaseModel):
+    token: str = Field(min_length=1, max_length=2000)
+    password: str = Field(min_length=10, max_length=200)
+
+
 class CoachIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     email: EmailStr

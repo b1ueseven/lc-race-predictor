@@ -16,7 +16,7 @@ from coach_api.training import mark_rows
 from .conftest import signup
 
 # Reached without a login, so the demo has no say in them.
-PUBLIC_WRITES = {"/auth/signup", "/auth/login", "/auth/logout", "/demo/start", "/demo/exit"}
+PUBLIC_WRITES = {"/auth/signup", "/auth/login", "/auth/forgot-password", "/auth/reset-password", "/auth/logout", "/demo/start", "/demo/exit"}
 
 
 @pytest.fixture()

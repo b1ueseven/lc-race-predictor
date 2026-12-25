@@ -59,3 +59,20 @@ your own team's trial; switch the team to Pro before selling the app.
 
 Optional, for speed: in `coach-api` > Settings > Functions, set the
 region to **Portland, USA (West) - pdx1** to sit next to the database.
+
+## 3. Email (password resets)
+
+Needs a domain you own, since coaches' mail systems only trust mail from a real one. Until all three settings
+below are in place, no email is sent and the login page sends coaches to their head coach instead.
+
+1. Go to https://resend.com and sign up (Free plan: 3,000 emails a month, up to 100 a day).
+2. **Domains > Add Domain**, and enter the domain. If its DNS is at Vercel, **Auto Configure** adds the records;
+   otherwise copy the records shown to wherever the domain was bought. Wait until it says **Verified**. Leave open
+   and click tracking off: click tracking rewrites the reset link.
+3. **API Keys > Create API Key**, with **Sending access** only. Copy it.
+4. In Vercel, `coach-api` > Settings > Environment Variables, for Production:
+   - `RESEND_API_KEY`: the key from step 3
+   - `EMAIL_FROM`: the sender on that domain, such as `Gressen <hello@gressen.app>`
+   - `APP_URL`: the web app's address, such as `https://gressen.app`, with `https://`
+5. **Deployments > ... > Redeploy** `coach-api`. The login page now shows **Forgot Password?**. Try it with your own
+   email. If nothing arrives, look for "Email not sent" in the `coach-api` logs, then at Resend's **Emails** page.

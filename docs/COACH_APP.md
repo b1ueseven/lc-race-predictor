@@ -151,8 +151,13 @@ Groups are for sorting and summaries only; they never change a prediction.
   their row on Team Settings. It needs the current password and logs the coach out everywhere else.
 * A password typed by a head coach (Add a Coach, or **Reset Password** on Team Settings) is temporary.
   The API refuses everything else until the coach has chosen their own.
-* A head coach can reset any other coach on the team. There is no reset by email yet, so a team whose only
-  head coach forgets their password is locked out. Add a second head coach to avoid that.
+* A head coach can reset any other coach on the team.
+* **Reset by email** (`/forgot-password`, `/reset-password`): the link works once, for 60 minutes, and any newer
+  password stops it. Using it logs the coach in there and out everywhere else. The answer is the same, and takes
+  as long, whether or not the email has an account, so a failed send only shows in the API's logs. At most 3 emails
+  an hour per address. Until email is set up (docs/DEPLOY.md), the login page points to a head coach instead.
+* **Sending email**: `mailer.py`, through Resend. Build every email with `mailer.message` and send it with
+  `mailer.send`; check `mailer.ready()` first. Links use `mailer.app_link`, never the request's host.
 * Wrong passwords: 5 tries, then a wait of up to 15 minutes (`login_limit.py`). Tries are counted in the
   database, per email. A browser that has logged in to the account before has its own count, so someone else's
   guesses don't lock the coach out there. A reset clears the wait. The current-password box has the same limit.

@@ -11,9 +11,13 @@ export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [form, setForm] = useState({ email: "", password: "", name: "", team_name: "", invite_code: "" });
   const [inviteRequired, setInviteRequired] = useState(false);
+  const [emailReset, setEmailReset] = useState(false);
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has("signup")) setMode("signup");  // from the front page
-    api<{ invite_required: boolean }>("/auth/signup-info").then((r) => setInviteRequired(r.invite_required)).catch(() => {});
+    api<{ invite_required: boolean; email_reset: boolean }>("/auth/signup-info").then((r) => {
+      setInviteRequired(r.invite_required);
+      setEmailReset(r.email_reset);
+    }).catch(() => {});
   }, []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -83,7 +87,8 @@ export default function LoginPage() {
       </form>
       {mode === "login" && (
         <p className="muted small" style={{ marginTop: 16, marginBottom: 0 }}>
-          Forgot your password? A head coach on your team can give you a new one from Team Settings.
+          {emailReset ? <Link href="/forgot-password">Forgot Password?</Link>
+            : "Forgot your password? A head coach on your team can give you a new one from Team Settings."}
         </p>
       )}
       <p className="small" style={{ marginTop: 16 }}>
