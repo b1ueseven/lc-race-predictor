@@ -72,6 +72,12 @@ export default function LoginPage() {
             minLength={mode === "signup" ? 10 : undefined}
             autoComplete={mode === "login" ? "current-password" : "new-password"} />
         </label>
+        {mode === "signup" && (
+          <p className="muted small" style={{ margin: 0 }}>
+            Creating a team includes its races and workouts, with names removed, in the data that improves everyone&apos;s
+            predictions. Other teams never see your athletes. You can turn this off anytime in Team Settings.
+          </p>
+        )}
         {error && <div className="err">{error}</div>}
         <button type="submit" disabled={busy} style={{ marginTop: 4 }}>{mode === "login" ? "Login" : "Create Team"}</button>
       </form>

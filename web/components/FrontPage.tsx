@@ -196,8 +196,8 @@ export default function FrontPage() {
           </div>
           <h3 className="part">The work isn&apos;t finished</h3>
           <p className="front-lede">
-            As teams log more results, they can be added without names when the models are updated and
-            tested again. A head coach can keep their team&apos;s results out.
+            The races and workouts teams log are included by default, without names, when the models are updated and
+            tested again. A head coach can turn this off for their team in Team Settings.
           </p>
         </section>
 

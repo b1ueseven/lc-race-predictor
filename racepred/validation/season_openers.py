@@ -44,6 +44,7 @@ class Opener:
     low: float   # and its range
     high: float
     n_races: int
+    athlete: str = ""
 
     @property
     def miss(self) -> float:
@@ -62,7 +63,7 @@ def build(cases: list[hs_seasons.Case]) -> list[Opener]:
             if abs(shift) > hs_middle.MAX_SHIFT * hs_seasons.opener_base(c):  # as hs_middle.adjust
                 shift = 0.0
         out.append(Opener(c.team, c.sex, c.event, c.season, c.actual, c.app + shift, c.app_range[0] + shift,
-                          c.app_range[1] + shift, c.n_year))
+                          c.app_range[1] + shift, c.n_year, c.athlete))
     return out
 
 
@@ -202,6 +203,12 @@ def report(rows: list[Opener]) -> str:
     ])
 
 
+def export_weights(rows: list[Opener], path: Path) -> None:
+    note = (f"Fitted on {len(rows)} first races of a season from {len({r.team for r in rows})} high school teams' "
+            "de-identified results; see reports/season_openers_v1.md.")
+    path.write_text(json.dumps({**fit(rows), "_note": note}, indent=1) + "\n")
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--db", type=Path, required=True)
@@ -215,9 +222,7 @@ def main(argv=None) -> None:
     if args.out:
         args.out.write_text(text)
     if args.weights_out:
-        note = (f"Fitted on {len(rows)} first races of a season from {len({r.team for r in rows})} high school teams' "
-                "de-identified season pages; see reports/season_openers_v1.md.")
-        args.weights_out.write_text(json.dumps({**fit(rows), "_note": note}, indent=1) + "\n")
+        export_weights(rows, args.weights_out)
     print(text)
 
 
