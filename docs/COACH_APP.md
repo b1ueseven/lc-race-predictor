@@ -217,14 +217,25 @@ from the same replay as "Prediction vs result". Filters: season, event, boys or 
 
 * **Average miss** is in seconds within one event and a share of the race time when events are mixed.
 * **In range** should be near 80%, which is what the range is built to hold.
-* **By When They Last Ran the Event** splits races into earlier this season, a previous season (within the past year), and
-  never or over a year ago (so predicted from other events).
+* **By Athlete** splits the same races four ways, one at a time: when they last ran the event (earlier this season, a
+  previous season within the past year, never or over a year ago, so predicted from other events), grade that school year
+  (needs a graduation year), boys and girls, and speed (thirds of the team's races in each event and sex, by predicted
+  time, never by result). Under the two tables, closed, is the same split on ten high school teams (`BY_ATHLETE` in
+  `web/lib/front-numbers.ts`, from `reports/accuracy_by_group_v1.md`; see below).
 * **Gressen vs. Other Predictions** compares, always on the same races as the app: the athlete's best time of the
-  past year, each active coach formula, and the coach's locked predictions.
-* **Predictions saved before race day** get their own sentence under the top numbers once there are any. It counts only
+  past year, race results alone (the prediction without any workouts, on races where workouts changed it), each active
+  coach formula, and the coach's locked predictions.
+* **Saved Before Race Day** comes first on the page and has its own tab under Individual Races, listed with the
+  prediction stored then rather than today's. It counts only
   races where a prediction snapshot was stored before race day (and before the result was logged). Races with estimated
   dates are left out of it. All other numbers are today's model looking back, and the high school correction was fitted on
   2023-2026 seasons of ten teams, so those seasons can flatter it slightly. How This Works on the page says so.
+
+To redo the ten-team split after the models change, then copy its rows into `BY_ATHLETE`:
+
+```
+python -m racepred.validation.by_group --hs data/hs_athletic.db --out reports/accuracy_by_group_v1.md
+```
 
 Replays are kept in memory per athlete until that athlete's marks or workouts change. The page is opened
 from the Coaches menu in the top bar.

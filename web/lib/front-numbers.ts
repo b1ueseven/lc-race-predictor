@@ -22,3 +22,34 @@ export const VERSUS = [
   { event: "800m", races: 3734, app: 3.34, best: 3.61 },
   { event: "1600m", races: 5752, app: 6.08, best: 6.83 },
 ];
+
+/**
+ * The same kind of check split by athlete, on the Track Record page. From reports/accuracy_by_group_v1.md, which
+ * `python -m racepred.validation.by_group` writes: every team is scored by a version of Gressen that never saw it.
+ * `source` is the row's name in that report (tests/test_by_group.py checks they match).
+ */
+export const BY_ATHLETE = [
+  { title: "Grade", rows: [
+    { label: "Freshmen", source: "9", races: 8150, missPct: 2.2, inRangePct: 80 },
+    { label: "Sophomores", source: "10", races: 8206, missPct: 2.1, inRangePct: 82 },
+    { label: "Juniors", source: "11", races: 7314, missPct: 2.0, inRangePct: 84 },
+    { label: "Seniors", source: "12", races: 5792, missPct: 2.1, inRangePct: 84 },
+  ] },
+  { title: "Boys and Girls", rows: [
+    { label: "Boys", source: "Boys", races: 17936, missPct: 2.1, inRangePct: 82 },
+    { label: "Girls", source: "Girls", races: 11526, missPct: 2.1, inRangePct: 82 },
+  ] },
+  { title: "Speed", rows: [
+    { label: "Fastest Tenth", source: "Fastest tenth", races: 4439, missPct: 1.7, inRangePct: 87 },
+    { label: "Rest of the Fastest Third", source: "Rest of the fastest third", races: 7445, missPct: 1.9, inRangePct: 86 },
+    { label: "Middle Third", source: "Middle third", races: 9002, missPct: 2.1, inRangePct: 83 },
+    { label: "Slowest Third", source: "Slowest third", races: 8576, missPct: 2.6, inRangePct: 74 },
+  ] },
+  { title: "Past Year's Races in the Event", rows: [
+    { label: "None", source: "Never, or over a year ago", races: 3107, missPct: 3.5, inRangePct: 77 },
+    { label: "1", source: "1 race in the past year", races: 5199, missPct: 2.4, inRangePct: 75 },
+    { label: "2", source: "2 races", races: 4832, missPct: 1.9, inRangePct: 82 },
+    { label: "3 to 5", source: "3 to 5 races", races: 11592, missPct: 1.8, inRangePct: 85 },
+    { label: "6 or More", source: "6 or more races", races: 4732, missPct: 1.8, inRangePct: 86 },
+  ] },
+];
