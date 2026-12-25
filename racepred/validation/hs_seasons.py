@@ -345,12 +345,12 @@ def report(cases: list[Case], n_teams: int) -> str:
 
 
 def export_weights(cases: list[Case], path: Path) -> None:
-    """Weights for the app's 800/1600 HS correction (racepred.models.hs_middle), fitted on all teams."""
+    """Weights for the app's HS correction (racepred.models.hs_middle), fitted on all teams."""
     import json
     out = {}
-    for event in hs_middle.EVENTS:
+    for event in EVENTS:
         w_in = fit([c for c in cases if c.event == event and c.sb is not None and c.app is not None])
-        w_op = fit([c for c in cases if c.event == event and _is_opener(c)], _opener_features, opener_base)
+        w_op = fit([c for c in cases if c.event == event and _is_opener(c)], _opener_features, opener_base) if event in hs_middle.EVENTS else None
         out[event] = {k: [round(float(x), 6) for x in w]
                       for k, w in (("in_season", w_in), ("opener", w_op)) if w is not None}
     out["_note"] = (f"Fitted on {len({c.team for c in cases})} high school teams' de-identified results "

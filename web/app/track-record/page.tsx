@@ -61,9 +61,9 @@ function TrackRecordPage() {
             <b>In range:</b> the athlete&apos;s time landed inside the predicted range, which is set so about {data?.range_pct ?? 80}% of races should.
           </p>
           <p style={{ margin: 0 }}>
-            <b>Looking back:</b> past races are checked with today&apos;s version of the app. Its 800m and 1600m predictions were tuned on
-            ten high school teams&apos; results from 2023 to 2026, so if your team was one of them, those seasons can look slightly better
-            than new ones will. Predictions saved before race day don&apos;t have that advantage, so they&apos;re also counted on their own
+            <b>Looking back:</b> past races are checked with today&apos;s version of the app. It was tuned on
+            ten high school teams&apos; results from 2023 to 2026 and keeps learning from races logged here, so past races can look
+            slightly better than new ones will. Predictions saved before race day don&apos;t have that advantage, so they&apos;re also counted on their own
             once there are some.
           </p>
         </HowItWorks>

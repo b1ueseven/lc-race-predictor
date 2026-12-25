@@ -13,8 +13,7 @@ from fastapi.responses import JSONResponse
 from .config import settings
 from .db import init_db
 from .routers import (
-    athletes, auth, calendar, coach, demo, imports, meets, practices, seasons, share, team, track_record,
-    training,
+    athletes, auth, calendar, coach, demo, imports, meets, models, practices, seasons, share, team, track_record,
 )
 
 log = logging.getLogger("coach_api")
@@ -74,7 +73,7 @@ app.include_router(practices.router)
 app.include_router(calendar.router)
 app.include_router(share.router)
 app.include_router(track_record.router)
-app.include_router(training.router)
+app.include_router(models.router)
 app.include_router(demo.router)
 
 

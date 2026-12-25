@@ -49,7 +49,7 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
 
 // ---- types ------------------------------------------------------------------
 
-export type Me = { coach_id: number; name: string; email: string; team_id: number; team_name: string; role: string; share_for_models: boolean; model_owner?: boolean;
+export type Me = { coach_id: number; name: string; email: string; team_id: number; team_name: string; role: string; share_for_models: boolean;
   theme?: { accent: string | null; mode: "system" | "light" | "dark" } | null; team_logo?: number | null;
   /** A head coach set this password: choose a new one before using the app. */
   temporary_password?: boolean;

@@ -16,9 +16,9 @@ export const DATA = {
 
 /** High school races where the athlete had already raced the event that season. Average miss in seconds. */
 export const VERSUS = [
-  { event: "100m", races: 7212, app: 0.25, best: 0.26 },
-  { event: "200m", races: 4669, app: 0.49, best: 0.52 },
-  { event: "400m", races: 2263, app: 1.03, best: 1.08 },
+  { event: "100m", races: 7212, app: 0.24, best: 0.26 },
+  { event: "200m", races: 4669, app: 0.48, best: 0.52 },
+  { event: "400m", races: 2263, app: 1.01, best: 1.08 },
   { event: "800m", races: 3734, app: 3.34, best: 3.61 },
   { event: "1600m", races: 5752, app: 6.08, best: 6.83 },
 ];

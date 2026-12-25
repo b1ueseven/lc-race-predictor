@@ -48,7 +48,7 @@ def meta():
         "events": [{"code": c, "name": n, "group": g} for c, (n, _d, g) in EVENTS.items()],
         "venues": VENUES, "kinds": KINDS, "relay_legs": RELAY_LEGS, "xc_events": XC_EVENTS,
         "workout_types": WORKOUT_TYPES, "event_groups": groups.GROUPS, "prediction_types": P.PREDICTION_TYPES,
-        "predicted_events": P.PREDICTED_EVENTS, "model_version": P.MODEL_VERSION,
+        "predicted_events": P.PREDICTED_EVENTS, "model_version": P.model_version(),
     }
 
 

@@ -83,7 +83,6 @@ class Me(BaseModel):
     team_name: str
     role: str
     share_for_models: bool = True
-    model_owner: bool = False  # may download the model data (training.py)
     theme: "ThemeIn | None" = None
     # Version of the team's uploaded logo (GET /team/images/logo?v=...), or None for initials.
     team_logo: int | None = None

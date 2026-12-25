@@ -39,7 +39,7 @@ def fill(path, c):
 
 def test_every_page_of_the_app_opens(visitor):
     skip = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc", "/health", "/share/{token}",
-            "/calendar/weekly", "/training/export", "/auth/signup-info", "/team/images/{kind}"}  # no photo in the demo
+            "/calendar/weekly", "/models/nightly", "/auth/signup-info", "/team/images/{kind}"}  # no photo in the demo
     pages = [path for _, path in routes(want_writes=False) if path not in skip]
     assert len(pages) > 20
     for path in pages:

@@ -336,7 +336,7 @@ def build(db: Session, today: date) -> None:
                 continue
             said = _slim(P.predict_all(before, [w for w in workouts if w.date <= d], a.sex, d))
             db.add(PredictionSnapshot(athlete_id=a.id, season_id=season_for(db, team.id, d).id, as_of=d,
-                                      created_at=at(d, 21), trigger="race", model_version=P.MODEL_VERSION, payload=said))
+                                      created_at=at(d, 21), trigger="race", model_version=P.model_version(), payload=said))
         # A few of the coach's own predictions, for the last meet and the next one.
         main = next(iter(RATIOS[a.sex][r[2]]))
         if r[1] <= 1 and main in said.get("predictions", {}):

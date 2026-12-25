@@ -8,11 +8,9 @@ key (an HMAC of the database id with TRAINING_KEY), and grad year is kept
 because age matters to the models. The team key lets a model be tested on
 schools it never learned from.
 
-Get it from Team Settings as the model owner (MODEL_OWNER_EMAIL,
-routers/training.py), or run:
+The app learns from the same teams by itself every night (live_models.py). This
+file is for trying new model ideas by hand:
     python -m coach_api.training --out data/training   (writes marks.csv, workouts.csv)
-
-racepred.validation.update_models refits the models with it.
 """
 
 from __future__ import annotations
@@ -23,15 +21,12 @@ import hashlib
 import hmac
 import io
 import os
-import zipfile
 from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .config import settings
 from .models import Athlete, Mark, Team, Workout
-from .security import Ctx
 
 MARK_COLS = ["team_key", "athlete_key", "sex", "grad_year", "date", "event", "mark", "kind", "venue", "hand_timed", "wind",
              "source"]
@@ -45,11 +40,6 @@ def _key(athlete_id: int, secret: str) -> str:
 
 def _team_key(team_id: int, secret: str) -> str:
     return hmac.new(secret.encode(), f"team:{team_id}".encode(), hashlib.sha256).hexdigest()[:16]
-
-
-def is_model_owner(ctx: Ctx) -> bool:
-    return bool(settings.model_owner_email) and not ctx.demo and ctx.is_head and not ctx.temporary_password \
-        and ctx.coach.email.lower() == settings.model_owner_email
 
 
 def _athletes(db: Session) -> dict[int, Athlete]:
@@ -96,14 +86,6 @@ def export(db: Session, out: Path, secret: str) -> dict[str, int]:
         (out / f"{name}.csv").write_text(text, newline="")
         counts[name] = n
     return counts
-
-
-def export_zip(db: Session, secret: str) -> bytes:
-    out = io.BytesIO()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for name, text, _ in _files(db, secret):
-            z.writestr(f"{name}.csv", text)
-    return out.getvalue()
 
 
 def main() -> None:

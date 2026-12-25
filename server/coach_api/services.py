@@ -47,7 +47,7 @@ def refresh(db: Session, athlete: Athlete, trigger: str, season_id: int | None =
     result = predict_athlete(db, athlete, today)
     season_id = season_id or season_for(db, athlete.team_id, today).id
     db.add(PredictionSnapshot(athlete_id=athlete.id, season_id=season_id, as_of=today, trigger=trigger,
-                              model_version=P.MODEL_VERSION, payload=_slim(result)))
+                              model_version=P.model_version(), payload=_slim(result)))
     return result
 
 
@@ -87,7 +87,7 @@ def refresh_many(db: Session, team_id: int, athlete_ids: list[int], trigger: str
     inputs = team_inputs(db, [a.id for a in athletes])
     for a in athletes:
         db.add(PredictionSnapshot(athlete_id=a.id, season_id=season_id, as_of=today, trigger=trigger,
-                                  model_version=P.MODEL_VERSION,
+                                  model_version=P.model_version(),
                                   payload=_slim(P.predict_all(*inputs[a.id], a.sex, today))))
 
 

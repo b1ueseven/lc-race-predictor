@@ -66,6 +66,7 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False
 
 def get_app_db():
     """The app's database, whoever is asking: logging in, signing up, shared report links, scheduled jobs."""
+    _look_for_weights()
     db = SessionLocal()
     try:
         yield db
@@ -73,8 +74,14 @@ def get_app_db():
         db.close()
 
 
+def _look_for_weights() -> None:
+    from .live_models import look  # here, because it needs the tables, which need this file
+    look()
+
+
 def get_db(demo: bool = Depends(demo_mode)):
     """The database for this visitor: the app's own, or for someone looking at the demo team, the demo's (demo.py)."""
+    _look_for_weights()
     db = open_session() if demo else SessionLocal()
     try:
         yield db

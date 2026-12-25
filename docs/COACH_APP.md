@@ -49,8 +49,7 @@ using the past year of marks:
 Sprint hand times get +0.24 s (55-200) or +0.14 s (400) before use. In
 spreadsheet imports, a sprint time given to tenths is treated as hand
 timed unless a timing column says otherwise. Other workout types and
-mileage are stored, not yet used: they will be fitted once a season of
-logs sits next to race results.
+mileage are stored, not yet used.
 
 Sprint reps nudge the 100 by at most 0.10 s and the 200 by at most 0.20 s
 (`racepred/models/sprint_reps.py`). Shorter reps count more for the 100,
@@ -64,8 +63,8 @@ same races give with no workouts, and the workout behind most of it.
 The Fatigue menu on the athlete page is the original 400 model's setting: each
 step from 3 moves the 400 by 0.25 s, the 200 by 0.12 s and the 100 by 0.06 s.
 It is a what-if and isn't saved. The fatigue logged with a workout is stored
-but not used yet. The sizes are guesses until a season of workouts
-sits next to race results. Training reps only count when they are faster than
+but not used yet. The sizes start as guesses and are
+learned once enough races follow logged workouts (see "How the models learn from every team"). Training reps only count when they are faster than
 the other marks suggest, because a controlled rep says little about top
 speed; time trials count both ways. Reps are treated as hand timed (+0.24 s)
 unless logged as FAT, and running starts are left out.
@@ -193,7 +192,7 @@ from the same replay as "Prediction vs result". Filters: season, event, boys or 
   past year, each active coach formula, and the coach's locked predictions.
 * **Predictions saved before race day** get their own sentence under the top numbers once there are any. It counts only
   races where a prediction snapshot was stored before race day (and before the result was logged). Races with estimated
-  dates are left out of it. All other numbers are today's model looking back, and the 800/1600 correction was fitted on
+  dates are left out of it. All other numbers are today's model looking back, and the high school correction was fitted on
   2023-2026 seasons of ten teams, so those seasons can flatter it slightly. How This Works on the page says so.
 
 Replays are kept in memory per athlete until that athlete's marks or workouts change. The page is opened
@@ -296,9 +295,10 @@ Code: `server/coach_api/calendar_import.py`, `routers/calendar.py` (tables `team
 
 * Coaches only; athletes have no logins. Every query is filtered by team,
   so a coach sees only the rosters of teams they belong to.
-* Model training pools every team's data by default, de-identified
-  (`server/coach_api/training.py`): no names, athlete IDs, notes, meet
-  names or team names; each athlete and team is a keyed hash. A head coach can switch
+* The models learn from every team's data by default (see "How the models learn
+  from every team"). What they keep is totals: no names, athletes or teams. The
+  export for trying new ideas (`server/coach_api/training.py`) has no names,
+  athlete IDs, notes, meet names or team names; each athlete and team is a keyed hash. A head coach can switch
   their team out on Team Settings, and the sign-up form says so.
 * Stored per athlete: name, Boys/Girls, grad year, event group, optional
   team athlete ID and notes, and what coaches log. No birthdates, contact
@@ -477,25 +477,31 @@ on wide screens and phones, and it can be changed later without
 uploading again. Any coach
 on the team can edit the page; renaming the team stays head coach only.
 
-## Updating the models with every team's results
+## How the models learn from every team
 
-1. The head coach named in `MODEL_OWNER_EMAIL` opens Team Settings and chooses Download Model Data
-   (`GET /training/export`; needs `TRAINING_KEY`). Teams that opted out are not in the file.
-2. Refit, and see whether it held up:
+Every night (`/models/nightly` in `vercel.json`, 2-3 AM Pacific) the server looks for new or changed races and
+workouts from teams that haven't opted out, refits, and saves the result in `model_updates`. Servers pick up new weights
+within five minutes. Nobody has to do anything. Code: `server/coach_api/live_models.py` and `racepred/learning.py`.
 
-```
-python -m racepred.ingest.athletic_season --raw <season pages> --db data/hs_athletic.db
-python -m racepred.validation.update_models --db data/hs_athletic.db --export gressen-model-data.zip
-```
+* **What learns from races**: the high school correction for the 100 to 1600 after an athlete's first race of the season
+  (and before it in the 800/1600), the Next Season 800/1600 formulas, and the first-race-of-the-season range.
+* **What learns from workouts**: how much workouts move the 100, 200 and 400. They count at a set size from the start,
+  and that size is learned once 150 races by 30 athletes in an event came within 6 weeks of a workout that moved the
+  prediction. 800/1600 workouts, tempo, intervals and mileage are stored but don't feed a prediction yet.
+* **What doesn't learn yet**: the general conversions between events, which the correction sits on top of.
+* **Accuracy check**: each piece is fitted without a group of athletes (a whole team at a time once there are three) and
+  scored on their races against the shipped weights, and on each season-page school with that school left out. A piece
+  that is more than 0.5% worse on either keeps its shipped weights.
+* **The season pages** aren't on the server. `racepred/models/params/hs_page_sums.json` holds the totals the fits need,
+  by unnamed school, so adding the app's races gives the same fit as having them all.
+* **Each race counts once**: a season-page school that joins the app is recognized by its results, and only its seasons
+  after the pages (2027 on) are added. Two app teams with the same results count as one.
+* **Opting out or deleting an athlete** takes effect at the next run, because each run starts over from what is stored.
+* Indoor races, relay legs and hurdles aren't learned from.
 
-   It lists what each team added, then scores each model with and without the app's teams on the same races, own
-   school left out. `--write` saves only the models that are no worse.
-3. After saving: raise `MODEL_VERSION` in `predictions.py`, run the tests and redo the public numbers (below).
-
-A school that is in both the season pages and the app is recognized by its results, and each race counts once
-(`racepred/ingest/app_export.py`). This refits the 800/1600 correction, the Next Season 800/1600 formulas and the
-first-race-of-the-season range (100 to 1600). The general sprint formulas are not refitted, and workouts are exported but
-not used in a fit yet. The download holds student results: keep it out of the repository.
+After the season pages change, or the fits' inputs do, rerun the fits with `--weights-out`, then
+`python -m racepred.validation.page_sums --db data/hs_athletic.db` (a test checks the two agree), and raise
+`learning.VERSION` if the inputs or method changed.
 
 ## Front page and demo team
 

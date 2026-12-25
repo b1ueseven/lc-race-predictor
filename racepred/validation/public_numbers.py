@@ -168,8 +168,9 @@ def report(hs: Used, teams: int, scored: list[Scored], club: Used, targets: int)
         "|---|---:|---:|---:|",
         *(_versus(e, [s for s in again if s.event == e]) for e in EVENTS),
         "",
-        "These are the same ten teams the 800 and 1600 correction and the first-race ranges were fitted on. Scored "
-        "on teams left out of the fit, the average misses in the last table are 3.37 s for the 800 and 6.12 s for the 1600 (hs_seasons_v1.md), and 79% of first "
+        "These are the same ten teams the high school correction and the first-race ranges were fitted on. Scored "
+        "on teams left out of the fit, the average misses in the last table are 0.24 s for the 100, 0.48 s for the 200, "
+        "1.01 s for the 400, 3.37 s for the 800 and 6.12 s for the 1600 (hs_seasons_v1.md), and 79% of first "
         "races land in range (season_openers_v1.md).",
         "",
     ])

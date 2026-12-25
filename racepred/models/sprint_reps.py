@@ -1,7 +1,8 @@
 """120/150/200/300 workout reps as a small nudge to the 100, 200 and 400 predictions.
 
-**The sizes here are guesses, not fitted**: no results data has workouts yet.
-Refit them once a season of logged reps sits next to race results.
+**The sizes here are guesses, not fitted**: the season pages have no workouts.
+The coach app scales them by what its teams' results show, once there are
+enough races after logged workouts (racepred.learning).
 
 * Expected time: the all-out time for each rep distance that matches the
   race-based prediction, read off a smooth curve through the equivalent 100,
