@@ -34,7 +34,9 @@ const COACH_LINKS: NavLink[] = [
 const isOn = (l: NavLink, path: string) =>
   l.exact ? path === l.href : (l.match ?? [l.href]).some((m) => path === m || path.startsWith(m + "/"));
 
-function CoachesMenu({ path }: { path: string }) {
+const OWNER_LINK: NavLink = { href: "/founding", label: "Founding Teams" };
+
+function CoachesMenu({ path, links }: { path: string; links: NavLink[] }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -56,13 +58,13 @@ function CoachesMenu({ path }: { path: string }) {
 
   return (
     <div className="nav-menu" ref={wrap}>
-      <button type="button" ref={button} className={COACH_LINKS.some((l) => isOn(l, path)) ? "active" : undefined}
+      <button type="button" ref={button} className={links.some((l) => isOn(l, path)) ? "active" : undefined}
         aria-expanded={open} aria-controls="coaches-menu" onClick={() => setOpen(!open)}>
         Coaches<span className="nav-caret" aria-hidden />
       </button>
       {open && (
         <div className="nav-pop" id="coaches-menu">
-          {COACH_LINKS.map((l) => {
+          {links.map((l) => {
             const on = isOn(l, path);
             return (
               <Link key={l.href} href={l.href} className={on ? "active" : undefined} aria-current={on ? "page" : undefined}
@@ -106,7 +108,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       <div className="auth">
         <div className="center-card panel">
           <h1>Choose Your Password</h1>
-          <p className="muted small">Your head coach gave you a temporary password. Choose your own to start using the app.</p>
+          <p className="muted small">Your head coach gave you a temporary password. Choose your own to start using Gressen.</p>
           <PasswordForm email={me.email} currentLabel="Temporary Password" button="Save and Continue" onDone={setMe} />
           <p className="small" style={{ marginTop: 16 }}><button className="link" onClick={logout}>Logout</button></p>
         </div>
@@ -140,7 +142,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               </Link>
             );
           })}
-          <CoachesMenu path={path} />
+          <CoachesMenu path={path} links={me.owner ? [...COACH_LINKS, OWNER_LINK] : COACH_LINKS} />
         </div>
       </nav>
       <main className="page">{children}</main>

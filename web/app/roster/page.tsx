@@ -226,7 +226,7 @@ function Roster() {
               ) : keyPredictions(r.summary).map((p) => <span key={p.event}>{eventName(p.event)} <b>{fmtTime(p.value)}</b></span>)}
               {!event && !keyPredictions(r.summary).length && (topBests(r.season_bests).length
                 ? topBests(r.season_bests).map((b) => <span key={b.key}>SB {b.label} <b>{fmtTime(b.value)}</b></span>)
-                : <span className="muted">No marks yet</span>)}
+                : <span className="muted">No races yet</span>)}
             </div>
           </Link>
         </li>
@@ -268,7 +268,7 @@ function Roster() {
               </>
             ) : (
               !Object.keys(timesIn(r, view)).length
-                ? <td className="muted small" colSpan={Math.max(1, columns.length)}>{view === "best" ? "No races this season" : r.summary ? "No races in the past year" : "No marks yet"}</td>
+                ? <td className="muted small" colSpan={Math.max(1, columns.length)}>{view === "best" ? "No races this season" : r.summary ? "No races in the past year" : "No races yet"}</td>
                 : columns.map((e) => <td key={e} className="num time">{fmtTime(timesIn(r, view)[e])}</td>)
             )}
             <td aria-hidden />

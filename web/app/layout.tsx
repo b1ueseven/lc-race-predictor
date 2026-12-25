@@ -12,7 +12,7 @@ const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono", display: 
 
 export const metadata: Metadata = {
   title: APP_NAME,
-  description: "Predictions and improvement opportunities for your team",
+  description: `See what your athletes are capable of becoming. ${APP_NAME} turns race results and sprint workouts into predicted times.`,
   robots: { index: false, follow: false },
 };
 

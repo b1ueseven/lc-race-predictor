@@ -165,11 +165,11 @@ function ImportMeets() {
           )}
           {review.length > 0 && (
             <div>
-              <h2>Already in the App</h2>
+              <h2>Already in Gressen</h2>
               <ul className="cards">{review.map(({ r, set }, i) => <KnownRow key={i} r={r} set={set} />)}</ul>
             </div>
           )}
-          {settled > 0 && <p className="muted small" style={{ margin: 0 }}>{count(settled, "meet")} already in the app with nothing to change.</p>}
+          {settled > 0 && <p className="muted small" style={{ margin: 0 }}>{count(settled, "meet")} already in Gressen with nothing to change.</p>}
           {fresh.length + review.length + settled === 0 && <p className="muted" style={{ margin: 0 }}>No upcoming track meets on this calendar yet.</p>}
           {left.length > 0 && (
             <details>

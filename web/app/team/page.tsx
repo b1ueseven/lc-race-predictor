@@ -116,6 +116,12 @@ function TeamPage() {
           {error && <p className="err">{error}</p>}
         </form>
       )}
+      {me?.founding_until && (
+        <div className="panel">
+          <h2>Founding Team</h2>
+          <p className="small muted" style={{ margin: 0 }}>Your team is one of the first on Gressen. It&apos;s free until {longDate(me.founding_until)}.</p>
+        </div>
+      )}
       <SharedReports />
       <div className="panel">
         <h2>Student Privacy</h2>
@@ -124,8 +130,8 @@ function TeamPage() {
         </p>
         <HowItWorks>
         <p style={{ margin: "0 0 8px" }}>
-          The app stores each athlete&apos;s name, Boys/Girls, grad year, event group, and the races, workouts, and mileage that coaches log.
-          Coaches can also add a team athlete ID and notes. The app doesn&apos;t ask for birthdates, contact details, or school IDs.
+          Gressen stores each athlete&apos;s name, Boys/Girls, grad year, event group, and the races, workouts, and mileage that coaches log.
+          Coaches can also add a team athlete ID and notes. Gressen doesn&apos;t ask for birthdates, contact details, or school IDs.
         </p>
         <p style={{ margin: "0 0 8px" }}>
           If a family asks for an athlete&apos;s data or wants it removed, open the athlete&apos;s page, choose Edit Athlete, and use
@@ -138,9 +144,9 @@ function TeamPage() {
         </HowItWorks>
       </div>
       <div className="panel">
-        <h2>Better Models for Everyone</h2>
+        <h2>Better Predictions for Everyone</h2>
         <p className="small muted" style={{ margin: 0 }}>
-          Every team&apos;s races and workouts, with names removed, are included by default to improve the prediction models.
+          Every team&apos;s races and workouts, with names removed, are included by default to improve Gressen&apos;s predictions.
           A head coach can turn this off for their team.
         </p>
         <HowItWorks>

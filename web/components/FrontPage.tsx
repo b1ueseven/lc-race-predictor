@@ -8,6 +8,7 @@ import { RaceChart } from "@/components/ProgressChart";
 import { ThemePicker } from "@/components/Theme";
 import { TrendPct } from "@/components/Trend";
 import { Profile, ProgressEvent, TrendName, TrendRow } from "@/lib/api";
+import { freeLength, useSignupInfo } from "@/lib/founding";
 import { eventName, fmtTime } from "@/lib/format";
 import { DATA, VERSUS } from "@/lib/front-numbers";
 import sample from "@/lib/front-sample.json";
@@ -65,6 +66,8 @@ function Figure({ value, label, children }: { value: string; label: string; chil
 }
 
 export default function FrontPage() {
+  const info = useSignupInfo();
+  const offer = info?.founding;
   return (
     <div className="front">
       <div className="front-topbar">
@@ -86,7 +89,8 @@ export default function FrontPage() {
           </p>
           <div className="front-cta">
             <DemoButton className="front-go">Try the Demo Team</DemoButton>
-            <span className="small">No account needed. The whole app, with made-up athletes.</span>
+            {offer && <Link href="/join" className="front-second">{offer.full ? "Join the Waitlist" : "Request a Spot"}</Link>}
+            <span className="small">The demo needs no account. It&apos;s the whole app, with made-up athletes.</span>
           </div>
         </div>
       </div>
@@ -123,8 +127,8 @@ export default function FrontPage() {
           <div className="front-words">
             <h2>Find where an athlete can improve</h2>
             <p>
-              Each event is measured against what the athlete&apos;s other events point to. When one is well behind, the app flags
-              it, so you know where to look first. What to do about it stays your call.
+              Each event is measured against what the athlete&apos;s other events point to. When one is well behind, Gressen
+              flags it, so you know where to look first. What to do about it stays your call.
             </p>
           </div>
           <div>
@@ -137,7 +141,7 @@ export default function FrontPage() {
             <h2>Plan a meet around predicted times</h2>
             <p>
               Rank the team in every event, fill relays with the fastest four, and lock in your own predictions to see how they
-              compare with the app&apos;s.
+              compare with Gressen&apos;s.
             </p>
           </div>
           <div className="panel">
@@ -161,7 +165,7 @@ export default function FrontPage() {
         <section className="front-data" id="accuracy">
           <h2>Built on about {about(DATA.results)} race results</h2>
           <p className="front-lede">
-            The models learned from and were tested on {n(DATA.highSchoolResults)} results from {DATA.highSchoolTeams} high school
+            Gressen learned from and was tested on {n(DATA.highSchoolResults)} results from {DATA.highSchoolTeams} high school
             teams and {n(DATA.collegeResults)} from college club runners, about {about(DATA.athletes)} athletes in all, with no
             names attached.
           </p>
@@ -172,9 +176,9 @@ export default function FrontPage() {
               <Figure value={`${DATA.inRangePct}%`} label="Inside the Likely Range">The range is set so about 80% of races should land inside it.</Figure>
             </div>
             <div>
-              <h3 className="part" style={{ marginTop: 0 }}>Average Miss: App vs. Season Best</h3>
+              <h3 className="part" style={{ marginTop: 0 }}>Average Miss: Gressen vs. Season Best</h3>
               <table>
-                <thead><tr><th>Event</th><th className="num">Races</th><th className="num">App</th><th className="num">Season Best</th></tr></thead>
+                <thead><tr><th>Event</th><th className="num">Races</th><th className="num">Gressen</th><th className="num">Season Best</th></tr></thead>
                 <tbody>
                   {VERSUS.map((v) => (
                     <tr key={v.event}>
@@ -196,8 +200,8 @@ export default function FrontPage() {
           </div>
           <h3 className="part">The work isn&apos;t finished</h3>
           <p className="front-lede">
-            The races and workouts teams log are included by default, without names, when the models are updated and
-            tested again. A head coach can turn this off for their team in Team Settings.
+            The races and workouts teams log are included by default, without names, when Gressen&apos;s predictions are
+            updated and tested again. A head coach can turn this off for their team in Team Settings.
           </p>
         </section>
 
@@ -210,7 +214,7 @@ export default function FrontPage() {
           </div>
           <div>
             <h3 className="part">Your numbers count too</h3>
-            <p>Add your own conversion formulas and predictions, and see how they do against the app over a season.</p>
+            <p>Add your own conversion formulas and predictions, and see how they do against Gressen over a season.</p>
           </div>
           <div>
             <h3 className="part">Rosters stay private</h3>
@@ -222,11 +226,14 @@ export default function FrontPage() {
         <section className="front-end">
           <div>
             <h2>Look around before you sign up</h2>
-            <p>The demo is the full app. To use it with your own athletes, set up a team. Sign-up is by invite code for now.</p>
+            <p>The demo is the full app. To use it with your own athletes, set up a team.{" "}
+              {offer ? (offer.full ? "Every founding spot is taken, but you can join the waitlist."
+                : `The first ${offer.spots} teams are free for ${freeLength(offer.free_months)}.`)
+                : info?.invite_required && "Sign-up is by invite code for now."}</p>
           </div>
           <div className="front-end-actions">
             <DemoButton>Try the Demo Team</DemoButton>
-            <Link href="/login?signup" className="front-second">Set Up Your Team</Link>
+            <Link href={offer ? "/join" : "/login?signup"} className="front-second">{!offer ? "Set Up Your Team" : offer.full ? "Join the Waitlist" : "Request a Spot"}</Link>
           </div>
         </section>
       </main>

@@ -205,7 +205,7 @@ function AthletePage() {
         <div className="tabs">
           <button className={histTab === "races" ? "active" : ""} onClick={() => setHistTab("races")}>All Races ({totalRaces})</button>
           <button className={histTab === "workouts" ? "active" : ""} onClick={() => setHistTab("workouts")}>Workouts ({hist?.workouts.length ?? 0})</button>
-          <button className={histTab === "accuracy" ? "active" : ""} onClick={() => setHistTab("accuracy")}><span className="hide-mobile">Prediction vs Result</span><span className="show-mobile-inline">Accuracy</span></button>
+          <button className={histTab === "accuracy" ? "active" : ""} onClick={() => setHistTab("accuracy")}><span className="hide-mobile">Prediction vs. Result</span><span className="show-mobile-inline">Accuracy</span></button>
         </div>
         )}
         {shownHist !== "races" && hist && (

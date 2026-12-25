@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from .config import settings
 from .db import init_db
 from .routers import (
-    athletes, auth, calendar, coach, demo, imports, meets, practices, seasons, share, team, track_record,
+    athletes, auth, calendar, coach, demo, founding, imports, meets, practices, seasons, share, team, track_record,
     training,
 )
 
@@ -62,8 +62,9 @@ async def lifespan(_app):
     yield
 
 
-app = FastAPI(title="Coach app API", lifespan=lifespan)
+app = FastAPI(title="Gressen API", lifespan=lifespan)
 app.include_router(auth.router)
+app.include_router(founding.router)
 app.include_router(athletes.router)
 app.include_router(imports.router)
 app.include_router(coach.router)
