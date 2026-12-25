@@ -20,6 +20,7 @@ from .. import prs as PR
 from ..db import get_db
 from ..events import EVENTS, KINDS, RELAY_LEGS, VENUES, XC_EVENTS, time_problem
 from ..models import Athlete, CoachPick, Mark, Mileage, PredictionSnapshot, Season, Workout
+from ..race_dates import is_estimated
 from ..schemas import (
     AthleteIn, AthleteOut, AthletePatch, MarkIn, MarkOut, MileageIn, MileageOut, WorkoutIn, WorkoutOut,
 )
@@ -256,6 +257,8 @@ def get_history(athlete_id: int, season_id: int | None = None, ctx: Ctx = Depend
     season_marks = [m for m in all_marks if m.season_id == season.id]
     formulas = team_formulas(db, ctx.team_id)
     timeline = C.replay(all_marks, all_workouts, a.sex, season.id, formulas, athlete_picks(db, a.id))
+    guessed = {m.id for m in marks if is_estimated(m.notes)}
+    timeline = [{**t, "estimated": t["mark_id"] in guessed} for t in timeline]
     return {
         "season": _season(season),
         "marks": [MarkOut.model_validate(m).model_dump(mode="json") for m in marks],
@@ -318,8 +321,11 @@ def _own_mark(db: Session, ctx: Ctx, mark_id: int) -> tuple[Mark, Athlete]:
 def update_mark(mark_id: int, body: MarkIn, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
     m, a = _own_mark(db, ctx, mark_id)
     _validate_mark(body)
+    moved = body.date != m.date
     for k, v in body.model_dump().items():
         setattr(m, k, v)
+    if moved and is_estimated(m.notes):
+        m.notes = None  # a coach's date is the real one
     m.season_id = season_for(db, ctx.team_id, body.date, body.venue).id
     result = refresh(db, a, f"mark-edit:{m.id}", m.season_id)
     db.commit()

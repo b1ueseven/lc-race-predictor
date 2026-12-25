@@ -45,7 +45,9 @@ from racepred.marks import parse_time
 
 from . import athletic
 from .events import XC_EVENTS, parse_event, time_problem
+from .fix_dates import KeepOrder
 from .models import Athlete, Mark, Season
+from .race_dates import is_estimated
 from .seasons import label, season_for
 
 SOURCE = "athlete_paste"
@@ -396,9 +398,10 @@ def plan(db: Session, athlete: Athlete, text: str, today: date) -> dict:
         kind = "relay_split" if r.relay else "race"
         same = [m for m in existing if m.id not in used and m.event == r.event and m.kind == kind
                 and abs(m.mark - r.mark) < 0.005]
-        exact = next((m for m in same if m.date == r.when), None)
+        # An estimate that happens to be on the right day is still an estimate until now.
+        exact = next((m for m in same if m.date == r.when and (r.estimated or not is_estimated(m.notes))), None)
         loose = next((m for m in same if m.season_id == season.id and
-                      (m.source == athletic.SOURCE or (m.notes or "").startswith("Date estimated"))), None)
+                      (m.source == athletic.SOURCE or is_estimated(m.notes))), None)
         if exact is None and r.estimated:
             exact = next((m for m in same if m.season_id == season.id), None)
         status, match = "new", None
@@ -428,6 +431,8 @@ def public(p: dict) -> dict:
 def save(db: Session, athlete: Athlete, coach_id: int, text: str, today: date, skip_lines: set[int]) -> dict:
     p = plan(db, athlete, text, today)
     created = dated = already = skipped = 0
+    order = KeepOrder(db, [r["_match"] for r in p["races"]
+                           if r["status"] == "adds_date" and r["_race"].line not in skip_lines], today)
     for row in p["races"]:
         r: Race = row["_race"]
         if r.line in skip_lines:
@@ -447,5 +452,6 @@ def save(db: Session, athlete: Athlete, coach_id: int, text: str, today: date, s
                     kind="relay_split" if r.relay else "race", venue=r.venue, hand_timed=r.hand,
                     meet=r.meet, notes=ESTIMATED if r.estimated else None, source=SOURCE, entered_by=coach_id))
         created += 1
+    order.after()
     db.flush()
     return {"created": created, "dates_added": dated, "already_entered": already, "skipped": skipped}

@@ -44,7 +44,7 @@ export function AthleteReport({ r }: { r: Report }) {
                 <tr key={p.event}>
                   <td><b>{p.label}</b>{p.indoor && <span className="report-dim"> (Indoor)</span>}</td>
                   <td className="num"><b className={windClass(p.wind)}>{mark(p.mark, p.hand_timed)}</b>{p.wind !== null && <span className="report-dim"> ({p.wind > 0 ? "+" : ""}{p.wind})</span>}</td>
-                  <td className="nowrap">{longDate(p.date)}</td>
+                  <td className="nowrap">{longDate(p.date)}{p.estimated && <span className="report-dim"> (est.)</span>}</td>
                   {showMeets && <td>{p.meet ?? ""}</td>}
                 </tr>
               ))}

@@ -187,6 +187,20 @@ class Season(Base):
     end_date: Mapped[date] = mapped_column(Date)
 
 
+class SeasonPage(Base):
+    """What the last Athletic.net season page pasted for one team side said about its meets (athletic.py).
+
+    The next paste compares its meets with these: a new race was at a meet that wasn't listed last time.
+    """
+    __tablename__ = "season_pages"
+    season_id: Mapped[int] = mapped_column(ForeignKey("seasons.id", ondelete="CASCADE"), primary_key=True)
+    sex: Mapped[str] = mapped_column(String(1), primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
+    pasted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    pasted_on: Mapped[date] = mapped_column(Date)  # the team's own day, which can be the day before in UTC
+    meets: Mapped[list] = mapped_column(JSON, default=list)  # [["2027-04-18", "Pasco Invite"], ...]
+
+
 class TeamSeasonChoice(Base):
     """The season a team works in by default (roster, athlete pages, formulas).
 

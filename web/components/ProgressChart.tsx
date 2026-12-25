@@ -107,7 +107,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
   return (
     <>
       <div className="progress-stats">
-        <Stat label={`${eventName(ev.event)} PR`} value={fmtTime(best.time)} valueClass={windClass(best.wind)} sub={[usDate(best.date), best.meet].filter(Boolean).join(" · ")} />
+        <Stat label={`${eventName(ev.event)} PR`} value={fmtTime(best.time)} valueClass={windClass(best.wind)} sub={[`${usDate(best.date)}${best.estimated ? " est." : ""}`, best.meet].filter(Boolean).join(" · ")} />
         {main.length > 1 && (
           <Stat label={`${main[main.length - 1].best > main[0].best ? "Change" : "Improvement"} Since ${shortSeason(main[0].label)}`} value={timeDiff(main[main.length - 1].best - main[0].best)}
             sub={`${KIND_WORD[kind]} season best to season best`} />
@@ -307,7 +307,7 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
 
   const summary = `${eventName(ev.event)}: ${ev.points.length} races. `
     + ev.seasons.map((s) => (s.trend ? `${s.label}: ${TREND_WORD[s.trend]}. ` : "")).join("")
-    + ev.points.map((p) => `${usDate(p.date)} ${fmtTime(p.time)}${p.predicted !== undefined ? `, predicted ${fmtTime(p.predicted)}` : ""}`).join("; ") + ".";
+    + ev.points.map((p) => `${usDate(p.date)}${p.estimated ? " (estimated date)" : ""} ${fmtTime(p.time)}${p.predicted !== undefined ? `, predicted ${fmtTime(p.predicted)}` : ""}`).join("; ") + ".";
 
   const tipX = hs ? xs[hs.i] : 0;
   const tipLeftSide = tipX > width - 240;
@@ -392,7 +392,7 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
               const p = hs.p;
               return (
                 <>
-                  <div className="muted">{usDate(p.date)}{p.indoor ? " · Indoor" : ""}</div>
+                  <div className="muted">{usDate(p.date)}{p.estimated ? " est." : ""}{p.indoor ? " · Indoor" : ""}</div>
                   {p.meet && <div className="pc-tip-meet">{p.meet}</div>}
                   <div className="pc-tip-row"><span>Actual</span><b className={windClass(p.wind)}>{fmtTime(p.mark)}{p.hand_timed && " h"}</b></div>
                   {p.predicted !== undefined && p.diff !== undefined ? <>

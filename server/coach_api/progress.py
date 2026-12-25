@@ -17,6 +17,7 @@ from __future__ import annotations
 from datetime import date
 
 from . import predictions as P
+from .race_dates import is_estimated
 from .trends import season_trend
 
 
@@ -67,7 +68,7 @@ def build(rows: list, marks: list[P.MarkIn], workouts: list[P.WorkoutIn], sex: s
             m = P.MarkIn(r.date, r.event, r.mark, r.kind, r.venue, r.hand_timed, r.wind, r.season_id)
             pt = {"id": r.id, "date": r.date.isoformat(), "time": round(P._fat(m), 2), "mark": r.mark,
                   "hand_timed": r.hand_timed, "wind": r.wind, "indoor": r.venue == "indoor", "meet": r.meet,
-                  "season_id": r.season_id}
+                  "season_id": r.season_id, "estimated": is_estimated(r.notes)}
             points.append(pt)
             sb = best_by_season.get(r.season_id)
             if sb is None or pt["time"] < sb["time"]:

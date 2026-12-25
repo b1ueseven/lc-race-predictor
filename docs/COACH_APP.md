@@ -10,8 +10,11 @@ server/coach_api/       FastAPI server (Python), uses racepred/ for every number
   models.py          Tables: teams, coaches, seasons, athletes, marks, workouts, mileage, prediction snapshots
   predictions.py     How logged marks become model inputs (read this first)
   coach_inputs.py    Coach formulas, locked coach picks, and scoring every source against results
-  importer.py        CSV/Excel import: roster, past results, workout log, mileage
+  importer.py        CSV/Excel import: roster, results, workout log, mileage
   athletic.py        Paste import of a team's Athletic.net season page
+  meet_results.py    Paste import of one meet's results page
+  race_dates.py      Which meet each race on a season page was most likely run at
+  fix_dates.py       Fix Dates: real dates for estimated races, many at once
   routers/practices.py  Log one workout for many athletes (the Workouts page)
   feeds.py           Hook for a licensed results feed (interface only)
   routers/           HTTP endpoints
@@ -439,11 +442,28 @@ Import > **A Season from Athletic.net** (`/import?from=athletic`) takes a team's
 by hand from Athletic.net (one sex, one season). Nothing is fetched from
 Athletic.net, whose terms forbid automated collection.
 
-- The page lists each athlete's marks per event in race order but has no
-  dates or meets. Marks get estimated dates spread evenly across the
-  season's meet weeks (outdoor Mar 15 - May 31, indoor Dec 10 - Feb 28,
-  XC Sep 1 - Nov 10, never past today), with a note saying so. Order
-  within an event is right; order across events is not known.
+- Event Progress is a paid (Team Supporter) report on Athletic.net. Teams
+  without it use One Meet's Results or a spreadsheet, below.
+- The page gives each athlete's times per event in race order. It doesn't say
+  which meet each one was run at, but the whole page (Ctrl+A) ends with a
+  **Meets** list of every meet's date and name. Each event's table also has one
+  column per meet the event was run at, and the tabs after an athlete's season
+  best show which column their first race is in.
+- **Estimated dates.** Races from the first paste go on the likeliest meet days
+  (`race_dates.py`), in the order they were run, never past today. A page copied
+  without its Meets list has them spread across the season's meet weeks instead.
+  Either way the race's note starts with "Date estimated" (`race_dates.PREFIX`),
+  which is how the rest of the code knows; keep that wording.
+- **Real dates from weekly pastes.** `season_pages` keeps the Meets list of each
+  team's last paste. If the next paste lists exactly one new meet day, the races
+  new on that page were run then and get that date and meet name. With two or
+  more new meet days, or more than two new races for one athlete in one event,
+  they're estimated.
+- **Pasting again** adds only what's new. Dates a coach has corrected, or that
+  came from another import, are kept. A time Athletic.net changed is corrected in
+  place, and one it removed from an athlete's event is removed here too (the
+  preview says how many). A race already entered another way isn't added twice.
+- Boys or girls is worked out from the names already on the roster.
 - Names are matched to the roster of the chosen sex: same words, then
   ignoring spaces and hyphens, then same first and last word (middle
   nicknames, Jr/III), then common nicknames. Close spellings (a letter
@@ -456,15 +476,46 @@ Athletic.net, whose terms forbid automated collection.
   before the current school year) are skipped by default when they aren't
   on the roster, so pasting an old season doesn't bring back graduated
   seniors. The coach can still add one; they're added as inactive.
-- Re-pasting a season replaces the marks the previous paste saved for
-  each athlete and event (source `athletic_season`). A pasted mark equal
-  to one already entered another way is not added again.
 - The season comes from the page title ("2026 Outdoor Event Progress" is
   spring 2026) until the coach picks one. A season page uploaded to the
   spreadsheet import (.txt/.csv) is sent to this screen automatically.
 - Skipped: field events, relay teams (relay splits are kept), Unified,
   Ambulatory, Wheelchair and other adaptive divisions. Times ending in "h" are hand
   times.
+
+## One Meet's Results
+
+Import > **One Meet's Results** (`/import?from=meet`, `meet_results.py`) takes one meet's
+results page, copied whole from Athletic.net or a timing site, plus the meet it
+belongs to. It works without a paid plan, and every race gets the meet's real date.
+
+- Lines are matched to the roster by name; everyone else on the page is ignored.
+  Each race found is listed before saving and can be unticked.
+- A race already saved with an estimated date gets this meet's date. A race
+  already saved with a real date isn't added again.
+- New athletes aren't added here, because the page is full of other schools' names.
+
+## Race results from a spreadsheet
+
+Import > **A Spreadsheet** > Race Results takes a file or pasted cells: Name, Boys/Girls,
+Grad Year, Date, Meet, Event, Time. Athletes not on the roster are added, so it's the
+only sheet a new team needs. A race saved with an estimated date gets the sheet's date.
+Rows that look like a typo are listed with the reason and not imported.
+
+## Estimated dates
+
+Estimated dates show "est." wherever a race's date is shown (athlete page, PRs, progress
+charts, coach panel, athlete report). The Import page counts them and links to
+**Fix Dates** (`/import/dates`, `fix_dates.py`): choose a meet, tick the races run
+there, save. The athlete's other estimated races then move, if needed, to stay in the
+order they were run. Editing a race's date by hand also makes it real.
+
+How much an estimated date matters, tried on 24 team-seasons of real pages with
+made-up attendance (the true dates aren't known): races land about 7 days from the true
+date on average, against 11 with the old even spread, and predictions move 0.04-0.16%,
+where a typical miss is about 2%. So ranges aren't widened for it. Dates matter more for
+new PRs, "hasn't raced lately", how workouts line up with races, and Track Record, which
+leaves estimated races out of predictions saved before race day.
 
 ## Importing one athlete's races
 
