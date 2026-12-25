@@ -18,6 +18,7 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import terms
 from .config import settings
 from .db import get_db
 from .demo import BLOCKED, ID_BASE, SESSION_COOKIE, demo_mode
@@ -181,13 +182,28 @@ def signed_in(request: Request, demo: bool = Depends(demo_mode), db: Session = D
     return Ctx(coach, membership, temporary)
 
 
-def current(ctx: Ctx = Depends(signed_in)) -> Ctx:
+def own_password(ctx: Ctx = Depends(signed_in)) -> Ctx:
     if ctx.temporary_password:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Choose your own password first.")
     return ctx
 
 
-def head_coach(ctx: Ctx = Depends(current)) -> Ctx:
+def current(ctx: Ctx = Depends(own_password), db: Session = Depends(get_db)) -> Ctx:
+    if not ctx.demo and not terms.agreed(db, ctx.coach.id, ctx.team_id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Agree to the Terms of Use and Privacy Policy first.")
+    return ctx
+
+
+def _head(ctx: Ctx) -> Ctx:
     if not ctx.is_head:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the head coach can do that.")
     return ctx
+
+
+def head_coach(ctx: Ctx = Depends(current)) -> Ctx:
+    return _head(ctx)
+
+
+def leaving_head_coach(ctx: Ctx = Depends(own_password)) -> Ctx:
+    """For taking the team's data out: a head coach who won't agree to new terms still can."""
+    return _head(ctx)

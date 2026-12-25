@@ -71,7 +71,7 @@ def set_up(body: FoundingSetup, request: Request, response: Response, db: Sessio
     _local_only()
     F.offer(db, lock=True)
     r = _approved(db, body.token)
-    m = new_team(db, body.team_name, body.name, r.email, body.password)
+    m = new_team(db, body.team_name, body.name, r.email, body.password, body.terms_version)
     today = today_local()
     db.add(FoundingTeam(team_id=m.team_id, started_on=today, free_until=F.add_months(today, r.free_months)))
     db.delete(r)

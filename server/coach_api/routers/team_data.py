@@ -14,7 +14,7 @@ from ..config import settings
 from ..db import get_db
 from ..models import Coach, Membership, Team
 from ..schemas import TeamDelete
-from ..security import COOKIE, DEVICE_COOKIE, Ctx, head_coach, verify_password
+from ..security import COOKIE, DEVICE_COOKIE, Ctx, leaving_head_coach, verify_password
 from .auth import _local_only
 
 router = APIRouter(prefix="/team", tags=["team"])
@@ -22,7 +22,7 @@ CHUNK = 256 * 1024
 
 
 @router.get("/export")
-def download(ctx: Ctx = Depends(head_coach), db: Session = Depends(get_db)):
+def download(ctx: Ctx = Depends(leaving_head_coach), db: Session = Depends(get_db)):
     team, day = db.get(Team, ctx.team_id), today_local().isoformat()
     data = T.export_zip(db, team, day)
     # In pieces, because the host limits the size of a response sent whole.
@@ -35,7 +35,7 @@ def _same(a: str, b: str) -> bool:
 
 
 @router.post("/delete")
-def delete(body: TeamDelete, response: Response, ctx: Ctx = Depends(head_coach), db: Session = Depends(get_db)):
+def delete(body: TeamDelete, response: Response, ctx: Ctx = Depends(leaving_head_coach), db: Session = Depends(get_db)):
     """Permanently delete the team. Needs its name typed out and the head coach's password."""
     _local_only()
     if not _same(body.team_name, ctx.membership.team.name):

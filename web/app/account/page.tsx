@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PageTop } from "@/components/PageTop";
 import Shell, { useMe } from "@/components/Shell";
 import { PasswordForm } from "@/components/PasswordForm";
+import { TermsLinks } from "@/components/Terms";
 
 function AccountPage() {
   const me = useMe();
@@ -22,6 +23,7 @@ function AccountPage() {
         <PasswordForm email={me.email} onDone={() => setDone(true)} />
         {done && <p className="ok" role="status">Your password is changed.</p>}
       </div>
+      {me.terms_version && <p className="small" style={{ margin: 0 }}><TermsLinks /></p>}
     </div>
   );
 }

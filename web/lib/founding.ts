@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
 /** How a new team gets in right now. founding is set while coaches can request a spot (server/coach_api/founding.py). */
-export type SignupInfo = { invite_required: boolean; email_reset: boolean; founding: FoundingOffer | null };
+export type SignupInfo = { invite_required: boolean; email_reset: boolean; founding: FoundingOffer | null; terms_version: string | null };
 export type FoundingOffer = { spots: number; free_months: number; full: boolean };
 
 /** A coach's request. token is set once it's approved: their set-up link. */
