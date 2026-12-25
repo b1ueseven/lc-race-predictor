@@ -1,5 +1,6 @@
 "use client";
 
+import { Est } from "@/components/EstDate";
 import { useState } from "react";
 import { AccuracyRow, api, CoachView, Meta, Pick, TimelineRow } from "@/lib/api";
 import { HowItWorks } from "@/components/HowItWorks";
@@ -143,7 +144,7 @@ export function AccuracyTab({ rows, accuracy }: { rows: TimelineRow[]; accuracy:
       <ul className="picks show-mobile">
         {rows.map((t, i) => (
           <li key={i} className="race-sources">
-            <div className="row between"><span>{eventName(t.event)} <b className={windClass(t.wind)}>{fmtTime(t.actual)}</b></span><span className="muted small">{shortDate(t.date)}</span></div>
+            <div className="row between"><span>{eventName(t.event)} <b className={windClass(t.wind)}>{fmtTime(t.actual)}</b></span><span className="muted small">{shortDate(t.date)}<Est when={t.estimated} /></span></div>
             <div className="row between small"><span className="muted">Predicted</span><span>{cell(t.predicted, t.error)}{t.in_range === false && <span className="muted"> · outside range</span>}</span></div>
             {t.formulas.map((x) => <div key={x.formula_id} className="row between small"><span className="muted">{x.name}</span><span>{cell(x.predicted, x.error)}</span></div>)}
             {t.pick && <div className="row between small"><span className="muted">Your Prediction</span><span>{cell(t.pick.predicted, t.pick.error)}</span></div>}
@@ -157,7 +158,7 @@ export function AccuracyTab({ rows, accuracy }: { rows: TimelineRow[]; accuracy:
         <tbody>
           {rows.map((t, i) => (
             <tr key={i}>
-              <td className="nowrap">{shortDate(t.date)}</td><td>{eventName(t.event)}</td>
+              <td className="nowrap">{shortDate(t.date)}<Est when={t.estimated} /></td><td>{eventName(t.event)}</td>
               <td className="num"><b className={windClass(t.wind)}>{fmtTime(t.actual)}</b></td>
               <td className="num nowrap">{cell(t.predicted, t.error)}{t.in_range === false && <div className="small muted">Outside {fmtTime(t.range_low)}–{fmtTime(t.range_high)}</div>}</td>
               {formulaCols.map(([id]) => { const f = t.formulas.find((x) => x.formula_id === id); return <td key={id} className="num nowrap">{cell(f?.predicted, f?.error)}</td>; })}

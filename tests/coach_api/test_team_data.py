@@ -47,6 +47,9 @@ def fill(c, last="Ruiz"):
     ok(c.post("/formulas", json={"name": "F", "target_event": "400m", "source_event": "200m", "source_mark": "pr",
                                  "multiplier": 2, "offset": 4}))
     ok(c.post("/auth/coaches", json={"name": "Asst", "email": f"asst-{last}@example.com".lower(), "password": "temporary-1", "role": "assistant"}))
+    ok(c.post("/imports/athletic/commit", json={
+        "text": "100 Meters\nAge\tGr\tAthlete\tPB\tSB\t\n16\t10\tZoe Nobody\t13.10\t13.10\t\n13.10\nMeets\n4/10\tOpener\n",
+        "kind": "outdoor", "year": 2025, "sex": "F", "choices": {"Zoe Nobody": "skip"}}))
     return ids, link["token"]
 
 

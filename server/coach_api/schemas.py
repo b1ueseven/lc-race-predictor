@@ -7,11 +7,12 @@ from datetime import date as Date
 import re
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from racepred.marks import parse_time
 
 from .events import EVENTS, KINDS, RELAY_LEGS, VENUES
+from .race_dates import is_estimated
 
 
 def _sex(v: str) -> str:
@@ -263,6 +264,11 @@ class MarkOut(MarkIn):
     athlete_id: int
     season_id: int
     source: str
+
+    @computed_field  # the date is a guess from race order (race_dates.py)
+    @property
+    def date_estimated(self) -> bool:
+        return is_estimated(self.notes)
 
 
 class WorkoutIn(BaseModel):

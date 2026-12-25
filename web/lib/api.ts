@@ -187,13 +187,15 @@ export type Mark = {
   round: string | null;
   notes: string | null;
   source: string;
+  /** The date is an estimate from race order, not from a meet. */
+  date_estimated?: boolean;
   /** Set on races that were a PR when they were run (race lists and just-saved races). */
   pr?: PrInfo | null;
 };
 
 /** A race that beat every earlier race in the event. current: it still stands. */
 export type PrInfo = { event: string; previous: number; improvement: number; current: boolean };
-export type StandingPr = PrInfo & { id: number; mark: number; hand_timed: boolean; wind: number | null; date: string; meet: string | null };
+export type StandingPr = PrInfo & { id: number; mark: number; hand_timed: boolean; wind: number | null; date: string; estimated?: boolean; meet: string | null };
 
 export type Workout = {
   id: number;
@@ -211,6 +213,7 @@ export type Workout = {
 
 export type TimelineRow = {
   date: string;
+  estimated?: boolean;
   event: string;
   actual: number;
   wind: number | null;
@@ -376,7 +379,7 @@ export type TeamHome = {
 export type RangePoint = { date: string; predicted: number; low: number; high: number };
 export type ProgressPoint = {
   id: number; date: string; time: number; mark: number; hand_timed: boolean; wind: number | null; indoor: boolean;
-  meet: string | null; season_id: number;
+  meet: string | null; season_id: number; estimated?: boolean;
   /** The app's prediction going into this race (events the app predicts, with races logged before). */
   predicted?: number; pred_low?: number; pred_high?: number; diff?: number; in_range?: boolean;
 };
@@ -454,7 +457,7 @@ export type Report = {
   options: ReportOptions;
   races: number;
   first_race: string | null;
-  personal_records: { event: string; label: string; mark: number; hand_timed: boolean; wind: number | null; indoor: boolean; date: string; meet: string | null }[];
+  personal_records: { event: string; label: string; mark: number; hand_timed: boolean; wind: number | null; indoor: boolean; date: string; estimated?: boolean; meet: string | null }[];
   season_bests: { season: string; kind: string; races: number; bests: { event: string; label: string; mark: number; hand_timed: boolean; wind: number | null }[] }[];
   projections: { event: string; label: string; prediction: number; range_low: number; range_high: number; tapered: number | null }[] | null;
   opportunity: { limiter: string; event: string | null; behind: string | null } | null;
@@ -504,4 +507,23 @@ export type TrackRecord = {
   estimated_dates: number;
   not_predicted: number;
   races: { latest: TrackRace[]; biggest: TrackRace[] };
+};
+
+/** Races whose dates are estimates, one season at a time (server/coach_api/fix_dates.py). */
+export type EstimatedRace = {
+  id: number; athlete_id: number; name: string; sex: "M" | "F"; event: string; kind: string; venue: string; mark: number;
+  hand_timed: boolean; date: string;
+};
+export type EstimatedDates = {
+  total: number; seasons: { id: number; label: string; races: number }[]; season_id: number | null;
+  meets: { date: string; name: string }[]; races: EstimatedRace[];
+};
+
+/** One meet's results, read from a paste (server/coach_api/meet_results.py). */
+export type MeetResultRow = {
+  line: number; athlete_id: number; name: string; sex: "M" | "F"; event: string; relay: boolean; mark: number;
+  hand_timed: boolean; round: string | null; status: "new" | "adds_date" | "already"; was: string | null;
+};
+export type MeetResultsPreview = {
+  season: string; races: MeetResultRow[]; warnings: string[]; new: number; adds_date: number; already: number;
 };
