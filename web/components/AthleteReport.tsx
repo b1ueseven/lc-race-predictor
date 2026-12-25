@@ -2,6 +2,7 @@
 // It only ever renders what the server put in the report, so a share link can't show more
 // than the coach chose.
 
+import { Wordmark } from "@/components/Brand";
 import { Report } from "@/lib/api";
 import { fmtTime, longDate, windClass } from "@/lib/format";
 
@@ -115,6 +116,7 @@ export function AthleteReport({ r }: { r: Report }) {
       <footer className="report-foot">
         <span>Shared by the {r.team} coaching staff.</span>
         {r.expires_at && <span>This link works until {longDate(r.expires_at)}.</span>}
+        <a className="report-made" href="/welcome">Made with <Wordmark /></a>
       </footer>
     </article>
   );

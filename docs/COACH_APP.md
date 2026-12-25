@@ -547,7 +547,7 @@ refreshes the made-up athletes pictured on the front page.
 * **Words**: Gressen's time is always "Predicted". "Expected" is only for Furthest Behind, where it means what the
   athlete's other events suggest. Differences read "1.26 faster" or "slower" (`timeDiff`), never plus or minus.
   Say "Gressen", not "the app", "the model" or "our guess", when it's what predicts, stores or checks something. A coach's
-  locked-in time is "Your Prediction", never a "pick". On shared athlete reports leave the name out: families may not know it.
+  locked-in time is "Your Prediction", never a "pick". A shared athlete report names Gressen only in "Made with Gressen" at the bottom, since families may not know it.
 * **Gaps on phones** (the last block of `globals.css`): 28px before a section's rule and 18px after it on every page, 6px from a
   heading to the line under it, and nothing past the 12px side margins. The last row of a list adds no space of its own.
 * **Capitals**: headings that name something, labels and buttons are in Title Case ("Event Groups"). Front page
