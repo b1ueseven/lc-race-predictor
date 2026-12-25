@@ -109,7 +109,7 @@ function TeamPage() {
             <label>Name<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></label>
             <label>Email<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></label>
             <label>Temporary Password<input value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} minLength={10} required /></label>
-            <label>Role<select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="assistant">Assistant Coach</option><option value="head">Head Coach</option></select></label>
+            <label>Role<select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="assistant">Assistant</option><option value="head">Head</option></select></label>
             <button>Add Coach</button>
           </div>
           {msg && <p className="ok">{msg}</p>}

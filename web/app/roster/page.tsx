@@ -323,13 +323,14 @@ function Roster() {
             <option value="">Boys and Girls</option><option value="M">Boys</option><option value="F">Girls</option>
           </select>
           <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Event group">
-            <option value="">All Event Groups</option>
+            <option value="">All Groups</option>
             {groups.map((g) => <option key={g}>{g}</option>)}
           </select>
           <select value={event} onChange={(e) => pickEvent(e.target.value)} aria-label="Event">
             <option value="">All Events</option>
             {events.map((e) => <option key={e} value={e}>{eventName(e)}</option>)}
           </select>
+          <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Show Inactive</label>
           <select className="show-mobile" value={`${sort.key}${sort.desc ? ":desc" : ""}`} aria-label="Sort"
             onChange={(e) => { const [key, d] = e.target.value.split(":"); setSort({ key: key as SortKey, desc: d === "desc" }); }}>
             {event && <option value="predicted">Sort: Predicted</option>}
@@ -346,7 +347,6 @@ function Roster() {
             <option value="sex">By Boys and Girls</option>
             <option value="none">No Sections</option>
           </select>
-          <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Show Inactive</label>
           <div className="show-mobile filter-season">{seasonBox}</div>
         </div>
         <div className="row between roster-views hide-mobile">

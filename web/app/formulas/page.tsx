@@ -8,7 +8,7 @@ import Shell from "@/components/Shell";
 import { api, Formula, Meta } from "@/lib/api";
 import { eventName, fmtTime, parseTime } from "@/lib/format";
 
-const WHICH: Record<string, string> = { season_best: "Season Best", pr: "PR (Best Logged)", recent: "Most Recent Race" };
+const WHICH: Record<string, string> = { season_best: "Season Best", pr: "PR", recent: "Latest Race" };
 const blank = { id: 0, name: "", target_event: "400m", source_event: "200m", source_mark: "season_best", multiplier: "1",
   offset: "0", sex: "", active: true, notes: "" };
 type FormState = typeof blank;
@@ -81,12 +81,12 @@ function FormulasPage() {
         <div className="form">
           <label>Predicts
             <select value={f.target_event} onChange={(e) => setF({ ...f, target_event: e.target.value })}>
-              {events.map((ev) => <option key={ev.code} value={ev.code}>{ev.name}</option>)}
+              {events.map((ev) => <option key={ev.code} value={ev.code}>{eventName(ev.code)}</option>)}
             </select>
           </label>
           <label>From the Athlete&apos;s
             <select value={f.source_event} onChange={(e) => setF({ ...f, source_event: e.target.value })}>
-              {events.map((ev) => <option key={ev.code} value={ev.code}>{ev.name}</option>)}
+              {events.map((ev) => <option key={ev.code} value={ev.code}>{eventName(ev.code)}</option>)}
             </select>
           </label>
           <label>Which Mark

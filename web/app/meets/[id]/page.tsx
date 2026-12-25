@@ -131,7 +131,7 @@ function EntryPicker({ plan, meta, onAdded }: { plan: MeetPlan; meta: Meta; onAd
     <>
       <div className="row control-row">
         <select value={event} onChange={(e) => setEvent(e.target.value)} aria-label="Event" style={{ width: "auto" }}>
-          {events.map((ev) => <option key={ev.code} value={ev.code}>{ev.name}</option>)}
+          {events.map((ev) => <option key={ev.code} value={ev.code}>{eventName(ev.code)}</option>)}
         </select>
         <div className="tabs">
           {(["M", "F"] as Sex[]).map((s) => (

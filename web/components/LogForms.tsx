@@ -69,7 +69,7 @@ export function RaceForm({ athleteId, meta, onSaved }: { athleteId: number; meta
         )}
         <label>{isRelay ? "Leg" : "Event"}
           <select value={f.event} onChange={(e) => setF({ ...f, event: e.target.value })}>
-            {eventChoices.map((e) => <option key={e.code} value={e.code}>{e.name}</option>)}
+            {eventChoices.map((e) => <option key={e.code} value={e.code}>{e.name.replace("Steeplechase", "Steeple")}</option>)}
           </select>
         </label>
         <label>Time<input value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} placeholder="52.31 or 2:05.4" required /></label>
