@@ -85,11 +85,10 @@ function AddEntries({ plan, meta, onAdded }: { plan: MeetPlan; meta: Meta; onAdd
   return (
     <div className="panel">
       <button className="collapse-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <h2 style={{ margin: 0 }}>Add Entries</h2>
-        <span className="muted small hide-mobile">Pick an event and tick athletes, fastest predicted first</span>
-        <span className="muted show-mobile" />
+        <h2 style={{ margin: 0, flex: 1 }}>Add Entries</h2>
         <span className="chevron" aria-hidden />
       </button>
+      <p className="muted small" style={{ margin: "6px 0 0" }}>Pick an event, then tick who to enter.</p>
       {open && <div style={{ marginTop: 14 }}><EntryPicker plan={plan} meta={meta} onAdded={onAdded} /></div>}
     </div>
   );
