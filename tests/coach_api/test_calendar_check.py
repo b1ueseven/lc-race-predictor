@@ -45,7 +45,8 @@ def weekly(c):
 
 
 def test_runs_once_on_tuesday_at_five_all_year():
-    schedules = [c["schedule"] for c in json.loads((Path(__file__).parents[2] / "vercel.json").read_text())["crons"]]
+    schedules = [c["schedule"] for c in json.loads((Path(__file__).parents[2] / "vercel.json").read_text())["crons"]
+                 if c["path"] == "/calendar/weekly"]
     assert schedules == ["0 0 * * 3", "0 1 * * 3"]  # Wednesday 00:00 and 01:00 UTC
     for winter_or_summer in (datetime(2027, 1, 6, tzinfo=timezone.utc), datetime(2027, 7, 7, tzinfo=timezone.utc)):
         for minute in (0, 59):  # the host may start a job at any minute of its hour

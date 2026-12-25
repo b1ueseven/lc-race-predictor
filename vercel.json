@@ -2,7 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
     { "path": "/calendar/weekly", "schedule": "0 0 * * 3" },
-    { "path": "/calendar/weekly", "schedule": "0 1 * * 3" }
+    { "path": "/calendar/weekly", "schedule": "0 1 * * 3" },
+    { "path": "/models/nightly", "schedule": "0 10 * * *" }
   ],
   "functions": {
     "server/coach_api/main.py": {

@@ -36,9 +36,6 @@ your own team's trial; switch the team to Pro before selling the app.
    - `SECRET_KEY`: a long random string (at least 40 characters, for
      example a generated password from your password manager)
    - `TRAINING_KEY`: another long random string
-   - `MODEL_OWNER_EMAIL` (optional): your own login email. It adds Download
-     Model Data to your Team Settings, used to update the models with every
-     team's results. Nobody else gets it.
    - `SIGNUP_CODE` (optional): an invite code needed to set up a new team.
      Leave it out to let anyone with the address set up a team. Keep it set
      after opening founding team requests: they replace it while they're on.

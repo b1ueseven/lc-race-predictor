@@ -180,5 +180,5 @@ def build(db: Session, a: Athlete, options: dict | None = None, note: str | None
         "projections": _projections(db, a, as_of) if opts["projections"] else None,
         "opportunity": _opportunity(db, a, as_of) if opts["opportunity"] else None,
         "note": (note or "").strip()[:NOTE_MAX] or None,
-        "model_version": P.MODEL_VERSION,
+        "model_version": P.model_version(),
     }

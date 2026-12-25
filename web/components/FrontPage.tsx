@@ -193,15 +193,15 @@ export default function FrontPage() {
               <p className="muted small">
                 The Season Best column is how far off you&apos;d be by expecting every athlete to repeat theirs. These are races where
                 the athlete had already run the event that season. First races of a season are harder: they miss by
-                3.2% on average. The 800m and 1600m were tuned on these same teams; tested on teams left out, they missed by 3.37
-                and 6.12 seconds.
+                3.2% on average. Gressen was tuned on these same teams; tested on teams left out, the 800m and 1600m missed by 3.37
+                and 6.12 seconds and the sprints by the same as shown.
               </p>
             </div>
           </div>
           <h3 className="part">The work isn&apos;t finished</h3>
           <p className="front-lede">
-            The races and workouts teams log are included by default, without names, when Gressen&apos;s predictions are
-            updated and tested again. A head coach can turn this off for their team in Team Settings.
+            The races and workouts teams log are included by default, without names. Gressen learns from them every night
+            and keeps a change only if it passes an accuracy check. A head coach can turn this off for their team in Team Settings.
           </p>
         </section>
 

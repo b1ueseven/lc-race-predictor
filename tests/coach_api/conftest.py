@@ -7,7 +7,9 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from coach_api import db as dbmod
+from coach_api import live_models
 from coach_api.main import app
+from racepred.models import live
 
 
 @pytest.fixture()
@@ -22,6 +24,15 @@ def engine():
         dbmod.sqlite_setup(eng)
     dbmod.init_db(eng)
     return eng
+
+
+@pytest.fixture(autouse=True)
+def shipped_weights():
+    """Weights learned in one test must not reach the next."""
+    live.use(None)
+    live_models._looked = None
+    yield
+    live.use(None)
 
 
 @pytest.fixture()

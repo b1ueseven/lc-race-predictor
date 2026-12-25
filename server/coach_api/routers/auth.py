@@ -24,7 +24,6 @@ from ..security import (
     hash_password, head_coach, known_device, make_device_token, make_reset_token, make_token, set_password, signed_in, verify_password,
 )
 from ..team_data import forget_coaches
-from ..training import is_model_owner
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -54,7 +53,7 @@ def _theme(db: Session | None, coach_id: int) -> ThemeIn | None:
 def _me(ctx: Ctx, db: Session | None = None) -> Me:
     return Me(coach_id=ctx.coach.id, name=ctx.coach.name, email=ctx.coach.email, team_id=ctx.team_id,
               team_name=ctx.membership.team.name, role=ctx.membership.role,
-              share_for_models=ctx.membership.team.share_for_models, model_owner=is_model_owner(ctx), theme=_theme(db, ctx.coach.id),
+              share_for_models=ctx.membership.team.share_for_models, theme=_theme(db, ctx.coach.id),
               team_logo=_logo(db, ctx.team_id), temporary_password=ctx.temporary_password,
               owner=founding.is_owner(ctx), founding_until=founding.free_until(db, ctx.team_id),
               demo_today=demo_today() if ctx.demo else None)

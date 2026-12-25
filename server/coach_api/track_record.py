@@ -41,7 +41,7 @@ _cache: OrderedDict[str, dict[date, dict]] = OrderedDict()
 
 
 def _model_cache(marks: list[P.MarkIn], workouts: list[P.WorkoutIn], sex: str) -> dict[date, dict]:
-    key = hashlib.sha256(repr((P.MODEL_VERSION, sex, marks, workouts)).encode()).hexdigest()
+    key = hashlib.sha256(repr((P.model_version(), sex, marks, workouts)).encode()).hexdigest()
     found = _cache.pop(key, None)
     _cache[key] = found if found is not None else {}
     while len(_cache) > CACHE_ATHLETES:
