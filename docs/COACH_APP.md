@@ -529,7 +529,7 @@ refreshes the made-up athletes pictured on the front page.
 * **Gaps on phones** (the last block of `globals.css`): 28px before a section's rule and 18px after it on every page, 6px from a
   heading to the line under it, and nothing past the 12px side margins. The last row of a list adds no space of its own.
 * **Capitals**: headings that name something, labels and buttons are in Title Case ("Event Groups"). Front page
-  headlines read as sentences, so they're written like one ("Every race next to its prediction").
+  headlines read as sentences, so they're written like one ("Find where an athlete can improve").
 * **Heading sizes** (`--h-area`, `--h-part`, `--h-label` in `globals.css`): three under the page title, the same on every
   page. An area is a plain `h2`, a part of an area gets `className="part"`, and a label over a table or chart is an `h3`.
   Letters in headings are set slightly open (`--h-letters`), never tighter than normal. Big numbers stay a little tight.

@@ -94,7 +94,7 @@ export default function FrontPage() {
       <main className="front-main">
         <section className="panel front-chart">
           <div className="front-chart-head">
-            <h2>Every race next to its prediction</h2>
+            <h2>Predicted. <span className="nowrap">Then raced.</span></h2>
             <span className="muted small">{sample.chart.name}, {eventName(chart.event)}. Faster is higher.</span>
           </div>
           <RaceChart ev={chart} idle={0} />
