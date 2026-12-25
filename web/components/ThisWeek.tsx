@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Est } from "@/components/EstDate";
 import { HowItWorks } from "@/components/HowItWorks";
 import { LIST_SHOWN, SeeAll } from "@/components/SeeAll";
 import { standing, TrendPct } from "@/components/Trend";
@@ -90,7 +91,8 @@ export function ThisWeek({ data }: { data: TeamHome }) {
       </div>
       {week.unknown_dates > 0 && (
         <p className="muted small" style={{ margin: "14px 0 0" }}>
-          {week.unknown_dates} {week.unknown_dates === 1 ? "athlete's latest race has an estimated date, so they're" : "athletes' latest races have estimated dates, so they're"} left out here.
+          {week.unknown_dates} {week.unknown_dates === 1 ? "athlete's latest race has an estimated date, so they're" : "athletes' latest races have estimated dates, so they're"} left out here.{" "}
+          <Link href="/import/dates">Fix Dates</Link>
         </p>
       )}
       <HowItWorks>
@@ -122,7 +124,7 @@ export function PrItem({ r }: { r: NewPr }) {
       <Link prefetch={false} href={`/athletes/${r.athlete_id}`} className="home-item">
         <div className="home-item-main">
           <b>{r.name}</b>
-          <span className="muted small">{r.event_name} · {shortDate(r.date)}{r.meet ? ` · ${r.meet}` : ""}</span>
+          <span className="muted small">{r.event_name} · {shortDate(r.date)}<Est when={r.estimated} />{r.meet ? ` · ${r.meet}` : ""}</span>
         </div>
         <div className="home-item-side">
           <b className={windClass(r.wind)}>{fmtTime(r.mark)}</b>

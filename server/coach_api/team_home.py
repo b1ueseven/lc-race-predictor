@@ -48,7 +48,8 @@ from sqlalchemy.orm import Session
 from . import groups
 from .events import event_name
 from .models import Athlete, Mark, Meet, MeetEntry, MeetRelay, Season, TeamStandard
-from .prs import NEW_PR_DAYS, fat, is_estimated, pr_races
+from .prs import NEW_PR_DAYS, fat, pr_races
+from .race_dates import is_estimated
 from .seasons import current_season, label
 from .services import live_summaries
 from .trends import RECENT_RACES, TREND_PCT, TREND_RACES, direction, pct_change as _pct, season_trend
@@ -139,7 +140,7 @@ def this_week(athletes: dict[int, Athlete], marks: list[Mark], season: Season, t
               main: dict[int, tuple[str, list[Mark]]], trends: dict[str, list[dict]], prs: list[dict]) -> dict | None:
     """What changed in the last week of racing (see the module docstring), or None when the team isn't racing."""
     raced = [m for m in marks if m.season_id == season.id and m.date <= today and m.athlete_id in athletes]
-    dated = [m for m in raced if not is_estimated(m)]
+    dated = [m for m in raced if not is_estimated(m.notes)]
     if not dated:
         return None
     end = max(m.date for m in dated)
@@ -154,7 +155,7 @@ def this_week(athletes: dict[int, Athlete], marks: list[Mark], season: Season, t
     for m in raced:
         if m.athlete_id not in latest or (m.date, m.id) > (latest[m.athlete_id].date, latest[m.athlete_id].id):
             latest[m.athlete_id] = m
-    unknown = {aid for aid, m in latest.items() if is_estimated(m)}
+    unknown = {aid for aid, m in latest.items() if is_estimated(m.notes)}
 
     turned = []
     for row in trends["declining"]:
@@ -225,7 +226,7 @@ def recent_prs(athletes: dict[int, Athlete], marks: list[Mark]) -> list[dict]:
                 pr = found[m.id]
                 out.append({**_athlete(athletes[aid]), "event": pr["event"], "event_name": key_name(pr["event"]),
                             "mark": m.mark, "wind": m.wind, "date": m.date, "meet": m.meet, "improvement": pr["improvement"],
-                            "pct": round(-pr["improvement"] / pr["previous"] * 100, 1), "estimated": is_estimated(m)})
+                            "pct": round(-pr["improvement"] / pr["previous"] * 100, 1), "estimated": is_estimated(m.notes)})
     out.sort(key=lambda r: (-r["date"].toordinal(), r["pct"]))  # newest first, then the biggest drop for the event
     return out
 
