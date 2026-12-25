@@ -5,7 +5,8 @@ refits with racepred.learning, which keeps only the pieces that pass its accurac
 result in model_updates. Every server then picks up the newest row (load) and predictions use it.
 
 It always starts over from the season-page sums plus what is in the database now, so a team that opts out,
-or an athlete who is deleted, is gone from the models after the next run.
+or an athlete who is deleted, is gone from the models after the next run. A deleted team is different: keep_team
+adds its influence to kept_totals first, and every run counts those totals too.
 
 A row counts only for the season pages and method it was made with (learning.base_id): after a release that
 changes those, the shipped weights are used until the next run.
@@ -28,7 +29,7 @@ from racepred.validation.hs_seasons import usable
 
 from . import db as dbmod
 from . import predictions as P
-from .models import Athlete, Mark, ModelUpdate, Team, Workout
+from .models import Athlete, KeptTotals, Mark, ModelUpdate, Team, Workout
 
 log = logging.getLogger("coach_api")
 AGAIN_AFTER = timedelta(hours=20)  # a call sooner than this after the last check does nothing
@@ -80,14 +81,15 @@ def run(db: Session, now: datetime | None = None) -> bool:
     last = _latest(db)
     if last is not None and now - _utc(last.checked_at) < AGAIN_AFTER:
         return False
+    kept = db.scalar(select(KeptTotals.totals).where(KeptTotals.version == learning.KEPT_VERSION))
     hist, info, workouts = gather(db)
     data = hashlib.sha256(repr((P.MODEL_VERSION, sorted(info.items()), sorted(hist.items()),
-                                sorted(workouts.items()))).encode()).hexdigest()
+                                sorted(workouts.items()), kept)).encode()).hexdigest()
     if last is not None and last.data == data:
         last.checked_at = now
         db.commit()
         return False
-    got = learning.learn(hist, info, workouts, _general)
+    got = learning.learn(hist, info, workouts, _general, kept)
     db.add(ModelUpdate(base=learning.base_id(), data=data, weights=got.weights, report=got.report,
                        created_at=now, checked_at=now))
     db.flush()
@@ -96,6 +98,25 @@ def run(db: Session, now: datetime | None = None) -> bool:
     db.commit()
     load(db)
     return True
+
+
+def keep_team(db: Session, team_id: int) -> None:
+    """Before a team is deleted: add its influence on the models to the kept totals. The caller commits.
+
+    A team that opted out isn't in the models, so nothing of it is kept.
+    """
+    if not db.scalar(select(Team.share_for_models).where(Team.id == team_id)):
+        return
+    row = db.scalar(select(KeptTotals).where(KeptTotals.version == learning.KEPT_VERSION).with_for_update())
+    last = _latest(db)
+    totals = learning.keep(row.totals if row else None, str(team_id), *gather(db), _general, last.weights if last else None)
+    if not totals:
+        return
+    if row is None:
+        db.add(KeptTotals(version=learning.KEPT_VERSION, totals=totals))
+    else:
+        row.totals = totals
+    db.flush()
 
 
 def load(db: Session) -> None:

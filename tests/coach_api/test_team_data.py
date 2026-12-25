@@ -18,7 +18,7 @@ from .conftest import signup
 
 PASSWORD = "correct-horse-1"
 # Not about any one team.
-SHARED = {"login_tries", "founding_settings", "founding_requests", "model_updates"}
+SHARED = {"login_tries", "founding_settings", "founding_requests", "model_updates", "kept_totals"}
 
 
 def counts(engine):

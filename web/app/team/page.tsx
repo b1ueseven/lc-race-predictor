@@ -168,13 +168,13 @@ function TeamPage() {
         {shareMsg && <p className="ok" role="status">{shareMsg}</p>}
         {shareError && <p className="err">{shareError}</p>}
       </div>
-      {isHead && me && <TeamData team={me.team_name} />}
+      {isHead && me && <TeamData team={me.team_name} share={share} />}
     </div>
   );
 }
 
 /** Head coaches: download everything about the team, or delete it. */
-function TeamData({ team }: { team: string }) {
+function TeamData({ team, share }: { team: string; share: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -220,6 +220,8 @@ function TeamData({ team }: { team: string }) {
           <p className="small muted">
             This deletes every athlete, race, workout, prediction, meet and report link, and every coach&apos;s account,
             including yours. It can&apos;t be undone, so download the team data first if anyone may need it.
+            {share && <> What Gressen already learned from the team stays in its predictions, as combined totals with no
+            names or individual results.</>}
           </p>
           <div className="form">
             <label>Type the Team Name<input value={f.team_name} onChange={(e) => setF({ ...f, team_name: e.target.value })}

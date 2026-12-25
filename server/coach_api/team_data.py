@@ -16,6 +16,7 @@ import zipfile
 from sqlalchemy import LargeBinary, Table, delete, select
 from sqlalchemy.orm import Session
 
+from . import live_models
 from .db import Base
 from .models import Athlete, Coach, Meet, Membership, Season, Team, Workout
 
@@ -126,7 +127,11 @@ def forget_coaches(db: Session) -> None:
 
 
 def delete_team(db: Session, team_id: int) -> None:
-    """Delete the team, its athletes, everything logged and its coaches' accounts. The caller commits."""
+    """Delete the team, its athletes, everything logged and its coaches' accounts. The caller commits.
+
+    What the models learned from it stays, as totals. If that can't be saved, nothing is deleted.
+    """
+    live_models.keep_team(db, team_id)
     # Athletes first: a season can't be deleted while races are still in it.
     db.execute(delete(Athlete).where(Athlete.team_id == team_id))
     db.execute(delete(Team).where(Team.id == team_id))

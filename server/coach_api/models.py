@@ -435,6 +435,13 @@ class ModelUpdate(Base):
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class KeptTotals(Base):
+    """The influence of every deleted team on the models, as one set of totals (learning.keep). No rows, names or teams."""
+    __tablename__ = "kept_totals"
+    version: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)  # learning.KEPT_VERSION
+    totals: Mapped[dict] = mapped_column(JSON)
+
+
 class MeetRules(Base):
     """A team's meet rules. Its own table, so start-up table creation adds it without changing `teams`.
 
