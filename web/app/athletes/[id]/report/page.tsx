@@ -70,7 +70,7 @@ function ReportPage() {
           <button type="button" className="collapse-head show-mobile" aria-expanded={settings} onClick={() => setSettings(!settings)}>
             <h2 style={{ margin: 0 }}>Options and Sharing</h2>
             <span className="muted small">{active.length > 0 && `${active.length} ${active.length === 1 ? "Link" : "Links"} On`}</span>
-            <span className="chevron" aria-hidden>▾</span>
+            <span className="chevron" aria-hidden />
           </button>
           <div className={`stack${settings ? " settings-open" : " hide-mobile"}`}>
             <div>
