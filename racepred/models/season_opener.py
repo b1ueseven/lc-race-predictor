@@ -23,7 +23,10 @@ from __future__ import annotations
 
 import json
 import math
+from functools import lru_cache
 from pathlib import Path
+
+from racepred.models import live
 
 SHIFT_EVENTS = ("100m", "200m")
 MAX_RACES = 12  # more races than this in the past year count as this many
@@ -33,6 +36,7 @@ SPEED_LIMITS = (0.8, 1.4)  # how far from typical the range keeps scaling
 WEIGHTS_FILE = Path(__file__).with_name("season_opener_weights.json")
 
 
+@lru_cache(maxsize=None)
 def load_weights(path: Path = WEIGHTS_FILE) -> dict:
     return json.loads(path.read_text()) if path.exists() else {}
 
@@ -51,7 +55,7 @@ def adjust(event: str, sex: str, prediction: float, n_races: int, weights: dict 
 
     n_races: races in the event in the past year (at least 1).
     """
-    w = (weights if weights is not None else load_weights()).get(event)
+    w = (weights if weights is not None else live.get("season_opener") or load_weights()).get(event)
     if not w or sex not in w["range"]:
         return None
     scale = speed_scale(prediction, w["typical"][sex])

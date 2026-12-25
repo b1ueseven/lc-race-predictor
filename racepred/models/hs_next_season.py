@@ -28,6 +28,8 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
+from racepred.models import live
+
 EVENTS = ("800m", "1600m")
 XC_DISTANCE = {"5000m": 5000.0, "6000m": 6000.0, "8000m": 8000.0}
 XC_EXPONENT = 1.07
@@ -71,7 +73,7 @@ def inputs(event: str, track: list[tuple[dt.date, str, float]], xc: list[tuple[d
 def predict(event: str, sex: str, track: list[tuple[dt.date, str, float]],
             xc: list[tuple[dt.date, str, float]], as_of: dt.date, weights: dict | None = None) -> dict | None:
     """Next spring's season best in `event`, or None when the athlete has neither input."""
-    w = (weights if weights is not None else load_weights()).get(event, {}).get(sex)
+    w = (weights if weights is not None else live.get("hs_next_season") or load_weights()).get(event, {}).get(sex)
     if not w or event not in EVENTS:
         return None
     season = target_season(as_of)

@@ -3,8 +3,8 @@
 Everything an athlete owns (marks, workouts, mileage, prediction snapshots)
 belongs to one team and is deleted with the athlete. Coaches only ever see
 their own team's rows: every query in the routers filters by team_id.
-Model training uses every contributing team's rows, de-identified
-(training.py); that never goes back to another team's screens.
+Model training uses every contributing team's rows
+(live_models.py, training.py); that never goes back to another team's screens.
 
 Results feed readiness: a mark records where it came from (`source`:
 "manual", "import", or "feed:<provider>") and the provider's own id for
@@ -421,6 +421,18 @@ class CalendarCheck(Base):
     error: Mapped[str | None] = mapped_column(Text)
     news: Mapped[list] = mapped_column(JSON, default=list)
     seen: Mapped[list] = mapped_column(JSON, default=list)
+
+
+class ModelUpdate(Base):
+    """Weights learned from every included team's results (live_models.py). Totals only, no athlete or team."""
+    __tablename__ = "model_updates"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    base: Mapped[str] = mapped_column(String(40))  # the season pages and method it was made with
+    data: Mapped[str] = mapped_column(String(64))  # hash of the results it learned from
+    weights: Mapped[dict] = mapped_column(JSON)    # only what passed the accuracy check
+    report: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class MeetRules(Base):

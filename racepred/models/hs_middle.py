@@ -1,4 +1,4 @@
-"""High school correction for the 800m and 1600m, with last fall's cross country.
+"""High school correction for every event the app predicts, with last fall's cross country in the 800m and 1600m.
 
 Fitted on de-identified Athletic.net season pages from 10 high school teams
 (track 2023-2026, cross country 2022-2026); see racepred/validation/hs_seasons.py
@@ -10,7 +10,7 @@ Two cases:
 * In season (the athlete already has a race in the event this spring):
   season best + weights x [1, girls, model - SB, last - SB, last season - SB,
   has last season, races so far / 8, has XC, XC - SB, XC growth].
-* Season opener (no race in the event yet this spring): start from last
+* Season opener, 800 and 1600 only (no race in the event yet this spring): start from last
   season's best in the event, or, with no track history, from last fall's cross
   country time converted to the event; weights x [1, girls, model - base,
   XC only, has XC, XC - base, XC growth].
@@ -19,8 +19,12 @@ Two cases:
 with time x (distance ratio)^1.07; "XC growth" is its change from the fall
 before. Once there is a spring race in the event, XC gets almost no weight.
 
+The 100, 200 and 400 use only the in-season case. Their first race of a season has its own shift and range
+(season_opener).
+
 Weights are fitted on the share of the base time and stored in
-hs_middle_weights.json (aggregate numbers only, no athlete data).
+hs_middle_weights.json (aggregate numbers only, no athlete data). Once the app's
+own teams have been learned from, their weights take over (racepred.models.live).
 """
 
 from __future__ import annotations
@@ -28,9 +32,13 @@ from __future__ import annotations
 import datetime as dt
 import json
 from collections import defaultdict
+from functools import lru_cache
 from pathlib import Path
 
+from racepred.models import live
+
 EVENTS = ("800m", "1600m")
+SPRINTS = ("100m", "200m", "400m")
 XC_DISTANCE = {"5000m": 5000.0, "6000m": 6000.0, "8000m": 8000.0}
 TARGET_DISTANCE = {"800m": 800.0, "1600m": 1600.0}
 XC_EXPONENT = 1.07
@@ -40,6 +48,7 @@ MAX_SHIFT = 0.10  # never move the general model by more than 10% of the base ti
 WEIGHTS_FILE = Path(__file__).with_name("hs_middle_weights.json")
 
 
+@lru_cache(maxsize=None)
 def load_weights(path: Path = WEIGHTS_FILE) -> dict:
     if not path.exists():
         return {}
@@ -118,8 +127,8 @@ def adjust(event: str, sex: str, app: float, track: list[tuple[dt.date, str, flo
     `track` is (date, event, FAT seconds) for track races before `day`; `xc` as in xc_inputs.
     Returns (prediction, case, xc_used).
     """
-    w = (weights if weights is not None else load_weights()).get(event)
-    if not w or event not in TARGET_DISTANCE:
+    w = (weights if weights is not None else live.get("hs_middle") or load_weights()).get(event)
+    if not w:
         return None
     season = season_of(day)
     same = sorted((d, m) for d, e, m in track if e == event and d < day and season_of(d) == season)

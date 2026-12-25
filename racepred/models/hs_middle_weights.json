@@ -1,4 +1,46 @@
 {
+ "100m": {
+  "in_season": [
+   -0.076313,
+   -0.001359,
+   0.695136,
+   0.044236,
+   -0.056042,
+   0.064494,
+   0.184918,
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "200m": {
+  "in_season": [
+   -0.217346,
+   -0.041375,
+   0.81767,
+   0.060318,
+   -0.079304,
+   0.131207,
+   0.382948,
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "400m": {
+  "in_season": [
+   -0.517324,
+   0.075746,
+   0.78103,
+   -0.041883,
+   0.013194,
+   0.147419,
+   0.659603,
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
  "800m": {
   "in_season": [
    -0.969105,
@@ -45,5 +87,5 @@
    0.081135
   ]
  },
- "_note": "Fitted on 10 high school teams' de-identified season pages (30047 races); see reports/hs_seasons_v1.md."
+ "_note": "Fitted on 10 high school teams' de-identified results (30047 races); see reports/hs_seasons_v1.md."
 }

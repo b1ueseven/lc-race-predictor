@@ -146,13 +146,14 @@ function TeamPage() {
       <div className="panel">
         <h2>Better Predictions for Everyone</h2>
         <p className="small muted" style={{ margin: 0 }}>
-          Every team&apos;s races and workouts, with names removed, are included by default to improve Gressen&apos;s predictions.
+          Every team&apos;s races and workouts, with names removed, are included by default to improve Gressen&apos;s predictions. New
+          results are picked up every night.
           A head coach can turn this off for their team.
         </p>
         <HowItWorks>
           Names, athlete IDs, notes, meet names, and team names are removed first. What stays is each time and its date, workout
           details, Boys/Girls, and grad year, with a code in place of each athlete and team. Other teams never see your roster or your athletes. If you turn this off, what
-          your coaches add here is left out of every model update after that. Models already in use don&apos;t change until their next update.
+          your coaches add here is left out by the next morning. An update is kept only if it passes an accuracy check.
         </HowItWorks>
         {isHead ? (
           <label className="check" style={{ marginTop: 12 }}>
@@ -162,13 +163,31 @@ function TeamPage() {
         ) : (
           <p className="small" style={{ margin: "12px 0 0" }}>This team&apos;s data is {share ? "included" : "not included"}.</p>
         )}
-        {me?.model_owner && (
-          <p style={{ margin: "14px 0 0" }}><a href="/api/training/export" download>Download Model Data</a>{" "}
-            <span className="small muted">Every included team, names removed. Only you see this.</span></p>
-        )}
+        <ModelStatus />
         {shareMsg && <p className="ok" role="status">{shareMsg}</p>}
         {shareError && <p className="err">{shareError}</p>}
       </div>
+    </div>
+  );
+}
+
+type Learned = { checked_at: string | null; updated_at: string | null; races: number; workouts: Record<string, { races: number; needed: number; used: boolean }> };
+
+/** When the models last looked at new results, and how close workouts are to setting their own weight. */
+function ModelStatus() {
+  const [s, setS] = useState<Learned | null>(null);
+  useEffect(() => { api<Learned>("/models/status").then(setS).catch(() => {}); }, []);
+  if (!s?.checked_at) return null;
+  const waiting = Object.entries(s.workouts).filter(([, w]) => w.races < w.needed);
+  return (
+    <div className="small muted" style={{ marginTop: 12 }}>
+      <p style={{ margin: 0 }}>Last checked {longDate(s.checked_at)}. {s.races.toLocaleString("en-US")} new {s.races === 1 ? "race" : "races"} learned from so far.</p>
+      {waiting.length > 0 && (
+        <p style={{ margin: "4px 0 0" }}>
+          After {waiting[0][1].needed} races that follow a logged workout, Gressen learns how much workouts should count. So
+          far: {waiting.map(([e, w]) => `${e} ${w.races}`).join(", ")}.
+        </p>
+      )}
     </div>
   );
 }
