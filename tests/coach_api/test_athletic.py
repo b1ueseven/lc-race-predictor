@@ -90,7 +90,7 @@ def test_paste_preview_and_import(coach):
     assert coach.get("/athletes").json().__len__() == 6  # preview saves nothing
 
     res = coach.post("/imports/athletic/commit", json={"text": PAGE, **SEASON}).json()
-    assert res["created"] == 15 and res["athletes_added"] == 1 and res["replaced"] == 0
+    assert res["created"] == 15 and res["athletes_added"] == 1 and res["unchanged"] == 0
     roster = {(a["name"], a["sex"]): a for a in coach.get("/athletes").json()}
     casey = roster[("Casey Newname", "M")]
     assert casey["grad_year"] == 2025
@@ -101,10 +101,10 @@ def test_paste_preview_and_import(coach):
     split = next(m for m in hist["marks"] if m["kind"] == "relay_split")
     assert split["hand_timed"] is True and split["mark"] == 51.3
 
-    # Pasting again later in the season (one more 100) replaces instead of doubling.
+    # Pasting again later in the season (one more 100) adds only that race.
     again = coach.post("/imports/athletic/commit", json={"text": PAGE.replace(
         "\n11.52\n", "\n11.52\n11.48\n"), **SEASON}).json()
-    assert again["created"] == 16 and again["replaced"] == 15 and again["athletes_added"] == 0
+    assert again["created"] == 1 and again["unchanged"] == 15 and again["athletes_added"] == 0
     hist = coach.get(f"/athletes/{alex['id']}/history").json()
     assert sorted(m["mark"] for m in hist["marks"] if m["event"] == "100m") == [11.48, 11.52, 11.71, 11.90]
 

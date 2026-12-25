@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import athletic, importer
+from .. import athletic, fix_dates, importer
+from .. import meet_results as MR
 from .. import coach_inputs as C
 from ..db import get_db
 from ..seasons import chosen_season, label
@@ -73,7 +76,7 @@ class SeasonPaste(BaseModel):
     text: str = Field(max_length=athletic.MAX_CHARS)
     kind: str
     year: int
-    sex: str
+    sex: str  # M, F, or auto to go by the roster (preview only)
     # Pasted name -> athlete id, "new" (add to roster) or "skip". Only needed for names that didn't match.
     choices: dict[str, int | str] = {}
 
@@ -101,6 +104,8 @@ def athletic_preview(body: SeasonPaste, ctx: Ctx = Depends(current), db: Session
 
 @router.post("/athletic/commit")
 def athletic_commit(body: SeasonPaste, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    if body.sex == "auto":
+        raise HTTPException(422, "Choose boys or girls.")
     try:
         result = athletic.save(db, ctx.team_id, ctx.coach.id, body.text, body.kind, body.year, body.sex,
                                body.choices, C.today_local())
@@ -110,3 +115,62 @@ def athletic_commit(body: SeasonPaste, ctx: Ctx = Depends(current), db: Session 
     refresh_many(db, ctx.team_id, result["athletes_changed"], "import:athletic")
     db.commit()
     return result
+
+
+# ---- one meet's results, pasted ---------------------------------------------
+
+class MeetPaste(BaseModel):
+    text: str = Field(max_length=MR.MAX_CHARS)
+    date: date
+    meet: str | None = Field(default=None, max_length=200)
+    venue: Literal["outdoor", "indoor", "xc"] = "outdoor"
+    skip: list[tuple[int, str, float]] = []  # (athlete id, event, time) the coach unticked
+
+
+@router.post("/meet/preview")
+def meet_preview(body: MeetPaste, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    try:
+        p = MR.plan(db, ctx.team_id, body.text, body.date, body.venue, C.today_local())
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from err
+    db.rollback()  # preview only: drop a season row it may have created
+    return MR.public(p)
+
+
+@router.post("/meet/commit")
+def meet_commit(body: MeetPaste, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    try:
+        result = MR.save(db, ctx.team_id, ctx.coach.id, body.text, body.date, (body.meet or "").strip() or None,
+                         body.venue, C.today_local(), {(a, e, m) for a, e, m in body.skip})
+    except ValueError as err:
+        db.rollback()
+        raise HTTPException(422, str(err)) from err
+    refresh_many(db, ctx.team_id, result["athletes_changed"], "import:meet")
+    db.commit()
+    return result
+
+
+# ---- estimated dates --------------------------------------------------------
+
+class RealDate(BaseModel):
+    mark_ids: list[int] = Field(min_length=1, max_length=fix_dates.MAX_AT_ONCE)
+    date: date
+    meet: str | None = Field(default=None, max_length=200)
+
+
+@router.get("/dates")
+def estimated_dates(season_id: int | None = None, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    return fix_dates.overview(db, ctx.team_id, season_id, C.today_local())
+
+
+@router.post("/dates")
+def set_real_date(body: RealDate, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
+    try:
+        changed = fix_dates.set_date(db, ctx.team_id, body.mark_ids, body.date, (body.meet or "").strip() or None,
+                                     C.today_local())
+    except ValueError as err:
+        db.rollback()
+        raise HTTPException(422, str(err)) from err
+    refresh_many(db, ctx.team_id, changed, "dates")
+    db.commit()
+    return {"fixed": len(set(body.mark_ids)), "athletes": len(changed)}

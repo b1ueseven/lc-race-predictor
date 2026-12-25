@@ -35,6 +35,7 @@ from . import predictions as P
 from .coach_inputs import today_local
 from .events import EVENTS, event_name
 from .models import Athlete, Mark, Season, Team
+from .race_dates import is_estimated
 from .seasons import label
 from .services import engine_inputs
 
@@ -102,6 +103,7 @@ def _personal_records(marks: list[Mark], meets: bool) -> list[dict]:
         m = best[k]
         rows.append({"event": k, "label": _event_label(k), "mark": m.mark, "hand_timed": m.hand_timed,
                      "wind": m.wind, "indoor": m.venue == "indoor", "date": m.date.isoformat(),
+                     "estimated": is_estimated(m.notes),
                      "meet": (m.meet or None) if meets else None})
     return rows
 

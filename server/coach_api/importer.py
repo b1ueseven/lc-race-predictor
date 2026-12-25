@@ -8,6 +8,10 @@ Two steps so nothing lands in the database by surprise:
    errors by row number, and save the rows that are valid (or nothing, on
    a dry run).
 
+Race results can bring their athletes with them: with a Boys/Girls column, a
+name that isn't on the roster is added to it. A race already saved with an
+estimated date (race_dates.py) gets the sheet's date instead of a second copy.
+
 The 2027 workout log workbook's Roster, Log and Mileage tabs are
 recognised by their column names.
 """
@@ -26,9 +30,11 @@ from sqlalchemy.orm import Session
 from racepred.marks import parse_time
 
 from .coach_inputs import today_local
-from .athletic import looks_like_season_page
+from .athletic import NameMatcher, graduated, looks_like_season_page
 from .events import XC_EVENTS, parse_event, time_problem
+from .fix_dates import KeepOrder, give_date
 from .models import Athlete, Mark, Mileage, Workout
+from .race_dates import PREFIX
 from .schemas import _sex
 from .seasons import school_year, season_for
 
@@ -50,6 +56,8 @@ FIELDS = {
         "full_name": ["name", "athlete", "athlete name", "full name"],
         "first_name": ["first name", "first"],
         "last_name": ["last name", "last"],
+        "sex": ["boys/girls", "boys / girls", "gender", "sex", "m/f"],
+        "grad_year": ["grad year", "graduation year", "class of", "class", "grad"],
         "date": ["date", "meet date", "race date"],
         "event": ["event", "event name", "race"],
         "mark": ["mark", "time", "result", "performance"],
@@ -117,7 +125,9 @@ def read_table(filename: str, content: bytes, sheet: str | None = None, kind: st
         if looks_like_season_page(text):
             raise ImportError_("This looks like an Athletic.net season page. Use Import > Athletic.net season page "
                                "instead; it reads that layout directly.")
-        rows = list(csv.reader(io.StringIO(text)))
+        # Cells copied out of Excel or Google Sheets come with tabs between them.
+        tabs = "\t" in next((line for line in text.splitlines() if line.strip()), "")
+        rows = list(csv.reader(io.StringIO(text), delimiter="\t" if tabs else ","))
         names, sheet = [], None
     else:
         raise ImportError_("Upload a .csv or .xlsx file.")
@@ -212,6 +222,26 @@ class AthleteIndex:
         self.team_id = team_id
         self._logged: set[tuple] | None = None
         self._seasons: dict[tuple, int] = {}
+        self.athletes = list(athletes)
+        self._matcher: NameMatcher | None = None
+        self._undated: dict[tuple, list[Mark]] | None = None
+        self.added: list[str] = []  # names an import of results put on the roster
+
+    @property
+    def matcher(self) -> NameMatcher:
+        if self._matcher is None:
+            self._matcher = NameMatcher(self.athletes)
+        return self._matcher
+
+    def undated(self, db: Session) -> dict[tuple, list[Mark]]:
+        """The team's races with estimated dates, by athlete, season, event, kind and time."""
+        if self._undated is None:
+            self._undated = {}
+            for m in db.scalars(select(Mark).join(Athlete, Athlete.id == Mark.athlete_id)
+                                .where(Athlete.team_id == self.team_id, Mark.notes.startswith(PREFIX))
+                                .order_by(Mark.date, Mark.id)):
+                self._undated.setdefault((m.athlete_id, m.season_id, m.event, m.kind, round(m.mark, 2)), []).append(m)
+        return self._undated
 
     def is_new_race(self, db: Session, key: tuple) -> bool:
         """False when (athlete, date, event, kind, time) is already logged or earlier in this file."""
@@ -235,6 +265,8 @@ class AthleteIndex:
         if a.code:
             self.by_code[_norm(a.code)] = a
         self.by_name.setdefault(_key(a.first_name, a.last_name), []).append(a)
+        self.athletes.append(a)
+        self._matcher = None
 
     def find(self, code=None, first=None, last=None) -> Athlete | None:
         if code and _norm(code) in self.by_code:
@@ -262,6 +294,40 @@ def _athlete_for(idx: AthleteIndex, row, m) -> Athlete:
         who = code or f"{first} {last}".strip() or "(blank)"
         raise ValueError(f"No athlete {who} on the roster (import the roster first)")
     return a
+
+
+def _result_athlete(db: Session, idx: AthleteIndex, row, m) -> Athlete:
+    """The athlete a result belongs to, added to the roster when they're new and the sheet says boys or girls."""
+    code = _cell(row, m.get("code"))
+    first, last = _names(row, m)
+    a = idx.find(str(code) if code is not None else None, first, last)
+    if a is not None or not first:
+        return a or _athlete_for(idx, row, m)
+    name = f"{first} {last}".strip()
+    a, several = idx.matcher.match(name)
+    if a is not None:
+        return a
+    close = several or idx.matcher.likely(name, 1)
+    if close:
+        raise ValueError(f"{name} isn't on the roster. If this is {' or '.join(c.name for c in close)}, use that spelling")
+    raw_sex = _cell(row, m.get("sex"))
+    if raw_sex is None:
+        raise ValueError(f"{name} isn't on the roster. Add a Boys/Girls column to add new athletes from this sheet")
+    grad = _grad(_cell(row, m.get("grad_year")))
+    a = Athlete(team_id=idx.team_id, first_name=first, last_name=last or "", sex=_sex(raw_sex), grad_year=grad,
+                code=str(code) if code is not None else None, active=not graduated(grad, today_local()))
+    db.add(a)
+    db.flush()
+    idx.add(a)
+    idx.added.append(a.name)
+    return a
+
+
+def _grad(v) -> int | None:
+    grad = int(float(v)) if v not in (None, "") else None
+    if grad is not None and not 2000 <= grad <= 2100:
+        raise ValueError(f"Grad year {grad} looks wrong")
+    return grad
 
 
 def _truthy(v) -> bool:
@@ -307,22 +373,22 @@ def commit(db: Session, team_id: int, coach_id: int, kind: str, headers, rows, m
     if dry_run:
         db.rollback()
     return {"created": created, "updated": updated, "skipped": skipped, "errors": errors[:200],
-            "error_count": len(errors), "dry_run": dry_run, "athletes_changed": sorted(touched)}
+            "error_count": len(errors), "dry_run": dry_run, "athletes_changed": sorted(touched),
+            "athletes_added": len(idx.added), "new_athletes": idx.added[:100]}
 
 
 def _roster_row(db, team_id, coach_id, idx, row, m, touched):
     first, last = _names(row, m)
     if not first:
         raise ValueError("Missing name")
+    if _norm(f"{first} {last or ''}") == "example athlete":
+        return "skipped"  # left in from the template
     code = _cell(row, m.get("code"))
     code = str(code) if code is not None else None
     if code and code.upper().startswith("EX-"):
         return "skipped"  # the workout log's example rows
     sex = _sex(_cell(row, m.get("sex")) or "")
-    grad = _cell(row, m.get("grad_year"))
-    grad = int(float(grad)) if grad not in (None, "") else None
-    if grad is not None and not 2000 <= grad <= 2100:
-        raise ValueError(f"Grad year {grad} looks wrong")
+    grad = _grad(_cell(row, m.get("grad_year")))
     group = _cell(row, m.get("event_group"))
     raw_active = _cell(row, m.get("active"))
     active = None if raw_active is None else _truthy(raw_active)
@@ -345,7 +411,8 @@ def _roster_row(db, team_id, coach_id, idx, row, m, touched):
 
 
 def _results_row(db, team_id, coach_id, idx, row, m, touched):
-    a = _athlete_for(idx, row, m)
+    if _norm(" ".join(x for x in _names(row, m) if x)) == "example athlete":
+        return "skipped"  # left in from the template
     raw_event = _cell(row, m["event"])
     event, relay = parse_event(raw_event)
     mark = _time(_cell(row, m["mark"]), event, relay)
@@ -376,9 +443,19 @@ def _results_row(db, team_id, coach_id, idx, row, m, touched):
     notes = _cell(row, m.get("notes"))
     # Same athlete, date, event, mark and kind already stored: don't duplicate.
     kind = "relay_split" if relay else "race"
+    a = _result_athlete(db, idx, row, m)
+    season_id = idx.season_id(db, d, venue)
+    guessed = idx.undated(db).get((a.id, season_id, event, kind, round(mark, 2)))
+    if guessed:  # already here with an estimated date
+        old = guessed.pop(0)
+        order = KeepOrder(db, [old], today_local())
+        give_date(old, d, str(meet) if meet else None)
+        order.after()
+        touched.add(a.id)
+        return "updated"
     if not idx.is_new_race(db, (a.id, d, event, kind, mark)):
         return "skipped"
-    db.add(Mark(athlete_id=a.id, season_id=idx.season_id(db, d, venue), date=d, event=event,
+    db.add(Mark(athlete_id=a.id, season_id=season_id, date=d, event=event,
                 mark=mark, kind=kind, venue=venue, hand_timed=hand, wind=wind,
                 meet=str(meet) if meet else None, round=str(rnd) if rnd else None,
                 notes=str(notes) if notes else None, source="import", entered_by=coach_id))

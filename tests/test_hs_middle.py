@@ -1,6 +1,8 @@
 import datetime as dt
 
-from racepred.models import hs_middle
+import pytest
+
+from racepred.models import hs_middle, likely_range
 from server.coach_api.predictions import MarkIn, predict_all
 
 
@@ -35,8 +37,9 @@ def test_app_applies_correction_and_can_turn_it_off():
     assert on["prediction"] != off["prediction"]
     assert any("season opener" in u and "cross country" in u for u in on["inputs_used"])
     assert on["range_low"] < on["prediction"] < on["range_high"]
-    # Once there is a race this spring, the correction moves the range without resizing it.
+    # Once there is a race this spring, the range is set by speed and races run (likely_range), around the corrected time.
     marks.append(MarkIn(dt.date(2027, 3, 25), "1600m", 284.0))
     off = _p(predict_all(marks, [], "M", day, hs_adjust=False), "1600m")
     on = _p(predict_all(marks, [], "M", day), "1600m")
-    assert abs((on["range_high"] - on["range_low"]) - (off["range_high"] - off["range_low"])) < 0.02
+    low, high = likely_range.adjust("1600m", "M", on["prediction"], "in_season", 3)
+    assert (on["range_low"], on["range_high"]) == pytest.approx((low, high), abs=0.02)

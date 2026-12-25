@@ -191,13 +191,15 @@ export type Mark = {
   round: string | null;
   notes: string | null;
   source: string;
+  /** The date is an estimate from race order, not from a meet. */
+  date_estimated?: boolean;
   /** Set on races that were a PR when they were run (race lists and just-saved races). */
   pr?: PrInfo | null;
 };
 
 /** A race that beat every earlier race in the event. current: it still stands. */
 export type PrInfo = { event: string; previous: number; improvement: number; current: boolean };
-export type StandingPr = PrInfo & { id: number; mark: number; hand_timed: boolean; wind: number | null; date: string; meet: string | null };
+export type StandingPr = PrInfo & { id: number; mark: number; hand_timed: boolean; wind: number | null; date: string; estimated?: boolean; meet: string | null };
 
 export type Workout = {
   id: number;
@@ -215,6 +217,7 @@ export type Workout = {
 
 export type TimelineRow = {
   date: string;
+  estimated?: boolean;
   event: string;
   actual: number;
   wind: number | null;
@@ -322,7 +325,7 @@ type Who = { athlete_id: number; name: string; sex: "M" | "F" };
 /** Event groups on the home lists, so they can be narrowed to one group. */
 type Grouped = { groups: string[] };
 
-/** Which way a season is going (server/coach_api/trends.py). Every trend label and line color comes from it. */
+/** Which way the last few races are going (server/coach_api/trends.py). Every trend label and color comes from it. */
 export type TrendName = "improving" | "flat" | "declining";
 
 export type GroupSummary = {
@@ -333,10 +336,13 @@ export type GroupSummary = {
 
 export type TrendRow = Who & Grouped & {
   event: string; event_name: string; season_best: number; season_best_date: string; baseline: number;
-  baseline_label: string; change: number; pct: number; races: number; races_since_best: number;
-  last_race: string;
+  baseline_label: string; races: number; last_race: string;
+  /** Where the season best stands against the baseline (negative: ahead). */
+  pct: number;
+  /** The best of the last few races against earlier this season (negative: faster). It decides the list. */
+  trend_pct: number;
   /** Every race in the event this season, oldest first. */
-  times: number[]; note?: string;
+  times: number[];
 };
 
 export type PrRow = Who & Grouped & {
@@ -346,7 +352,18 @@ export type PrRow = Who & Grouped & {
   chance: "likely" | "possible" | null;
 };
 
-export type NewPr = Who & Grouped & { event: string; event_name: string; mark: number; wind: number | null; date: string; meet: string | null; improvement: number };
+export type NewPr = Who & Grouped & { event: string; event_name: string; mark: number; wind: number | null; date: string; meet: string | null; improvement: number; pct: number; estimated: boolean };
+
+/** What changed in the last week of racing. Null on Home when the team isn't racing. */
+export type Week = {
+  start: string; end: string;
+  /** False: no races this week, so it's the team's last week of racing. */
+  current: boolean;
+  new_prs: NewPr[]; declining: TrendRow[];
+  idle: (Who & { event_name: string; last_race: string; meet: string | null; days: number })[];
+  /** Athletes left out because their latest race has an estimated date. */
+  unknown_dates: number;
+};
 
 export type Standard = { id: number; name: string; event: string; sex: "M" | "F" | null; mark: number };
 
@@ -360,6 +377,8 @@ export type TeamHome = {
   team: TeamProfile;
   season: { id: number; label: string };
   season_note: string | null;
+  this_week: Week | null;
+  last_race: string | null;
   next_meet: { id: number; name: string; date: string; days: number; venue: "outdoor" | "indoor"; championship: boolean; entries: number; relays: number } | null;
   stats: { athletes: number; races: number; racing: number; improving: number; flat: number; declining: number; recent_prs: number };
   improving: TrendRow[];
@@ -373,14 +392,14 @@ export type TeamHome = {
   /** Athletes in a group but left out of its counts, with fewer than two races in their last year of racing. */
   few_races: number;
   standards: StandardView[];
-  definitions: { improving_pct: number; flat_races: number; pr_window_pct: number; standard_window_pct: number; recent_pr_days: number };
+  definitions: { trend_pct: number; trend_races: number; recent_races: number; idle_days: number; pr_window_pct: number; standard_window_pct: number; recent_pr_days: number };
 };
 
 /** GET /athletes/{id}/progress: races per event across seasons, season bests and the app's range over time. */
 export type RangePoint = { date: string; predicted: number; low: number; high: number };
 export type ProgressPoint = {
   id: number; date: string; time: number; mark: number; hand_timed: boolean; wind: number | null; indoor: boolean;
-  meet: string | null; season_id: number;
+  meet: string | null; season_id: number; estimated?: boolean;
   /** The app's prediction going into this race (events the app predicts, with races logged before). */
   predicted?: number; pred_low?: number; pred_high?: number; diff?: number; in_range?: boolean;
 };
@@ -388,8 +407,10 @@ export type ProgressPoint = {
 export type VsApp = { races: number; faster: number; in_range: number; avg_miss: number; avg_diff: number };
 export type ProgressSeason = {
   season_id: number; label: string; kind: "xc" | "indoor" | "outdoor"; best: number; best_date: string; best_id: number; change: number | null;
-  /** This season's trend in the event; null when there are too few races to call it. */
-  trend: TrendName | null; trend_pct: number | null; trend_from: string | null;
+  /** Which way the season's last few races went; null when there are too few to call it. */
+  trend: TrendName | null; trend_pct: number | null;
+  /** The season best against the best before the season, or the first race (negative: ahead). */
+  standing_pct: number | null; standing_from: string | null;
   vs_app: VsApp | null;
 };
 export type ProgressEvent = {
@@ -458,7 +479,7 @@ export type Report = {
   options: ReportOptions;
   races: number;
   first_race: string | null;
-  personal_records: { event: string; label: string; mark: number; hand_timed: boolean; wind: number | null; indoor: boolean; date: string; meet: string | null }[];
+  personal_records: { event: string; label: string; mark: number; hand_timed: boolean; wind: number | null; indoor: boolean; date: string; estimated?: boolean; meet: string | null }[];
   season_bests: { season: string; kind: string; races: number; bests: { event: string; label: string; mark: number; hand_timed: boolean; wind: number | null }[] }[];
   projections: { event: string; label: string; prediction: number; range_low: number; range_high: number; tapered: number | null }[] | null;
   /** Names of events raced in the past year that have no predictions; only with projections. */
@@ -512,4 +533,23 @@ export type TrackRecord = {
   estimated_dates: number;
   not_predicted: number;
   races: { latest: TrackRace[]; biggest: TrackRace[]; saved: TrackRace[] };
+};
+
+/** Races whose dates are estimates, one season at a time (server/coach_api/fix_dates.py). */
+export type EstimatedRace = {
+  id: number; athlete_id: number; name: string; sex: "M" | "F"; event: string; kind: string; venue: string; mark: number;
+  hand_timed: boolean; date: string;
+};
+export type EstimatedDates = {
+  total: number; seasons: { id: number; label: string; races: number }[]; season_id: number | null;
+  meets: { date: string; name: string }[]; races: EstimatedRace[];
+};
+
+/** One meet's results, read from a paste (server/coach_api/meet_results.py). */
+export type MeetResultRow = {
+  line: number; athlete_id: number; name: string; sex: "M" | "F"; event: string; relay: boolean; mark: number;
+  hand_timed: boolean; round: string | null; status: "new" | "adds_date" | "already"; was: string | null;
+};
+export type MeetResultsPreview = {
+  season: string; races: MeetResultRow[]; warnings: string[]; new: number; adds_date: number; already: number;
 };

@@ -3,8 +3,8 @@
 For each event the athlete has raced, the chart gets:
 
 * every race (on a fully automatic timing basis, so hand times sit where the model reads them),
-* each season's best, and whether that season was improving, flat or declining (trends.py),
-  which colors its line,
+* each season's best, which way its last races were going (improving, flat or declining) and how
+  far the best was ahead of or behind the best before it (trends.py),
 * the model's range over time: at each race day, what the app would have said going into that
   day (today's models replayed on the marks logged before it, as in "Prediction vs result"),
   plus today's Current Fitness range at the right-hand end.
@@ -17,6 +17,7 @@ from __future__ import annotations
 from datetime import date
 
 from . import predictions as P
+from .race_dates import is_estimated
 from .trends import season_trend
 
 
@@ -67,7 +68,7 @@ def build(rows: list, marks: list[P.MarkIn], workouts: list[P.WorkoutIn], sex: s
             m = P.MarkIn(r.date, r.event, r.mark, r.kind, r.venue, r.hand_timed, r.wind, r.season_id)
             pt = {"id": r.id, "date": r.date.isoformat(), "time": round(P._fat(m), 2), "mark": r.mark,
                   "hand_timed": r.hand_timed, "wind": r.wind, "indoor": r.venue == "indoor", "meet": r.meet,
-                  "season_id": r.season_id}
+                  "season_id": r.season_id, "estimated": is_estimated(r.notes)}
             points.append(pt)
             sb = best_by_season.get(r.season_id)
             if sb is None or pt["time"] < sb["time"]:
@@ -81,8 +82,8 @@ def build(rows: list, marks: list[P.MarkIn], workouts: list[P.WorkoutIn], sex: s
             seasons.append({"season_id": sb["season_id"], "label": lab, "kind": kind,
                             "best": sb["time"], "best_date": sb["date"], "best_id": sb["id"],
                             "change": None if kind not in prev else round(sb["time"] - prev[kind], 2),
-                            "trend": trend and trend["trend"], "trend_pct": trend and trend["pct"],
-                            "trend_from": trend and trend["baseline_label"]})
+                            "trend": trend["trend"], "trend_pct": trend["trend_pct"],
+                            "standing_pct": trend["pct"], "standing_from": trend["baseline_label"]})
             prev[kind] = sb["time"]
         # Actual vs the app: what the app predicted going into each race, and how the race compared.
         if key in P.PREDICTED_EVENTS:

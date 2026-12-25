@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LoadError } from "@/components/LoadError";
 import { api, Progress, ProgressEvent, ProgressPoint, ProgressSeason, RangePoint, TrendName } from "@/lib/api";
+import { standing } from "@/components/Trend";
 import { eventName, fmtTime, pctChange, timeDiff, usDate, windClass } from "@/lib/format";
 
 /*
@@ -106,7 +107,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
   return (
     <>
       <div className="progress-stats">
-        <Stat label={`${eventName(ev.event)} PR`} value={fmtTime(best.time)} valueClass={windClass(best.wind)} sub={[usDate(best.date), best.meet].filter(Boolean).join(" · ")} />
+        <Stat label={`${eventName(ev.event)} PR`} value={fmtTime(best.time)} valueClass={windClass(best.wind)} sub={[`${usDate(best.date)}${best.estimated ? " est." : ""}`, best.meet].filter(Boolean).join(" · ")} />
         {main.length > 1 && (
           <Stat label={`${main[main.length - 1].best > main[0].best ? "Change" : "Improvement"} Since ${shortSeason(main[0].label)}`} value={timeDiff(main[main.length - 1].best - main[0].best)}
             sub={`${KIND_WORD[kind]} season best to season best`} />
@@ -133,17 +134,19 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
       )}
 
       <div className="table-scroll"><table className="progress-table">
-        <thead><tr><th>Season</th><th className="num">Season Best</th><th>Trend</th>
+        <thead><tr><th>Season</th><th className="num">Season Best</th><th>Trend</th><th className="hide-mobile">vs. Before the Season</th>
           {ev.vs_app && <th className="num hide-mobile">Faster Than Predicted</th>}<th className="num hide-mobile">Races</th></tr></thead>
         <tbody>
           {[...ev.seasons].reverse().map((s) => (
             <tr key={s.season_id}>
               <td><span className="hide-mobile">{s.label}</span><span className="show-mobile-inline">{shortSeason(s.label)}</span></td>
               <td className={`num ${windClass(ev.points.find((p) => p.id === s.best_id)?.wind) ?? ""}`}>{fmtTime(s.best)}</td>
-              <td className="nowrap" title={s.trend_from ? `Season best vs. ${s.trend_from}` : undefined}>
+              <td className="nowrap">
                 {s.trend ? <b className={`trend-text ${s.trend}`}>{TREND_WORD[s.trend]} {pctChange(s.trend_pct ?? 0).join(" ")}</b>
-                  : <span className="muted">Too Early</span>}
+                  : <span className="muted">Too Few Races</span>}
+                {s.standing_pct !== null && <div className="muted small show-mobile">{standing(s.standing_pct, s.standing_from ?? "")}</div>}
               </td>
+              <td className="nowrap muted hide-mobile">{s.standing_pct !== null && standing(s.standing_pct, s.standing_from ?? "")}</td>
               {ev.vs_app && <td className="num nowrap hide-mobile">{s.vs_app ? `${s.vs_app.faster} of ${s.vs_app.races}` : ""}</td>}
               <td className="num hide-mobile">{ev.points.filter((p) => p.season_id === s.season_id).length}</td>
             </tr>
@@ -151,8 +154,9 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
         </tbody>
       </table></div>
       <p className="muted small" style={{ margin: 0 }}>
-        Trend is the season best against the best time before that season, indoor or outdoor (or the season&apos;s
-        first race, with nothing earlier). One slow race doesn&apos;t change it.
+        Trend is the best of the season&apos;s last three races against the best before those, so one slow race doesn&apos;t change it.
+        Slower but fastest in the latest race counts as Flat.
+        Ahead or Behind is the season best against the best time before that season, or the season&apos;s first race with nothing earlier.
       </p>
     </>
   );
@@ -303,7 +307,7 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
 
   const summary = `${eventName(ev.event)}: ${ev.points.length} races. `
     + ev.seasons.map((s) => (s.trend ? `${s.label}: ${TREND_WORD[s.trend]}. ` : "")).join("")
-    + ev.points.map((p) => `${usDate(p.date)} ${fmtTime(p.time)}${p.predicted !== undefined ? `, predicted ${fmtTime(p.predicted)}` : ""}`).join("; ") + ".";
+    + ev.points.map((p) => `${usDate(p.date)}${p.estimated ? " (estimated date)" : ""} ${fmtTime(p.time)}${p.predicted !== undefined ? `, predicted ${fmtTime(p.predicted)}` : ""}`).join("; ") + ".";
 
   const tipX = hs ? xs[hs.i] : 0;
   const tipLeftSide = tipX > width - 240;
@@ -388,7 +392,7 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
               const p = hs.p;
               return (
                 <>
-                  <div className="muted">{usDate(p.date)}{p.indoor ? " · Indoor" : ""}</div>
+                  <div className="muted">{usDate(p.date)}{p.estimated ? " est." : ""}{p.indoor ? " · Indoor" : ""}</div>
                   {p.meet && <div className="pc-tip-meet">{p.meet}</div>}
                   <div className="pc-tip-row"><span>Actual</span><b className={windClass(p.wind)}>{fmtTime(p.mark)}{p.hand_timed && " h"}</b></div>
                   {p.predicted !== undefined && p.diff !== undefined ? <>

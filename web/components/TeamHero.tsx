@@ -20,11 +20,11 @@ export function bannerStyle(v: BannerView): React.CSSProperties {
 }
 
 /**
- * Top of Home: the team on its color, then the team graph (children) and the season's numbers. The next meet sits
- * beside the team's name, or in a strip under the numbers when there's a banner photo there.
+ * Top of Home: the team on its color, This Week (top), then the team graph (children) and the season's numbers. The next
+ * meet sits beside the team's name, or in a strip under it when there's a banner photo there.
  */
-export function TeamHero({ team, stats, seasonLabel, statsHead, meet, onChange, children }: {
-  team: TeamProfile; stats: Stats; seasonLabel: string; statsHead: React.ReactNode; meet: React.ReactNode; onChange: (t: TeamProfile) => void; children: React.ReactNode;
+export function TeamHero({ team, stats, seasonLabel, statsHead, meet, top, onChange, children }: {
+  team: TeamProfile; stats: Stats; seasonLabel: string; statsHead: React.ReactNode; meet: React.ReactNode; top: React.ReactNode; onChange: (t: TeamProfile) => void; children: React.ReactNode;
 }) {
   const foundingUntil = useMe()?.founding_until;
   const [editing, setEditing] = useState(false);
@@ -114,6 +114,8 @@ export function TeamHero({ team, stats, seasonLabel, statsHead, meet, onChange, 
       </header>
       {editing && <Editor team={team} view={view} viewSaved={viewSaved} changeView={changeView}
         onChange={(t) => { onChange(t); setView(viewOf(t)); }} />}
+      {team.has_banner && meet && <div className="next-meet meet-strip">{meet}</div>}
+      {top}
       {children}
       <section className="panel">
         {statsHead}
@@ -127,7 +129,6 @@ export function TeamHero({ team, stats, seasonLabel, statsHead, meet, onChange, 
           <Stat label="Declining" value={stats.declining} tone="bad" />
         </div>
       </section>
-      {team.has_banner && meet && <div className="next-meet meet-strip">{meet}</div>}
     </>
   );
 }

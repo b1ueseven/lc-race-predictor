@@ -11,6 +11,7 @@ import { RaceForm, WorkoutForm } from "@/components/LogForms";
 import { ImportRaces } from "@/components/ImportRaces";
 import { AccuracyTab, CoachPanel } from "@/components/CoachPanel";
 import { NewPrs, PrBadge } from "@/components/Pr";
+import { Est } from "@/components/EstDate";
 import { ProgressPanel } from "@/components/ProgressChart";
 import { api, Athlete, CoachView, History, Mark, Meta, StandingPr, Predictions, Season } from "@/lib/api";
 import { eventName, fmtTime, sexLabel, shortDate, usDate, windClass } from "@/lib/format";
@@ -233,7 +234,7 @@ function AthletePage() {
                     const pb = m.kind === "race" && g.season_bests[key] === m.mark;
                     return (
                       <tr key={m.id}>
-                        <td className="nowrap"><span className="hide-mobile">{usDate(m.date)}</span><span className="show-mobile-inline">{shortDate(m.date)}</span></td>
+                        <td className="nowrap"><span className="hide-mobile">{usDate(m.date)}</span><span className="show-mobile-inline">{shortDate(m.date)}</span><Est when={m.date_estimated} /></td>
                         <td>{eventName(key)}{m.kind === "relay_split" && " Split"}{m.venue === "indoor" && <span className="hide-mobile"> (Indoor)</span>}</td>
                         <td className="num nowrap"><span className={windClass(m.wind)}>{fmtTime(m.mark)}{m.hand_timed && " h"}</span>{m.wind !== null && <span className="muted small"> ({m.wind > 0 ? "+" : ""}{m.wind})</span>}{m.pr && <PrBadge past={!m.pr.current} />}{pb && !m.pr?.current && <span className="badge sb">SB</span>}</td>
                         <td className="small">{meetText(m)}</td>

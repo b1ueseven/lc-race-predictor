@@ -10,8 +10,11 @@ server/coach_api/       FastAPI server (Python), uses racepred/ for every number
   models.py          Tables: teams, coaches, seasons, athletes, marks, workouts, mileage, prediction snapshots
   predictions.py     How logged marks become model inputs (read this first)
   coach_inputs.py    Coach formulas, locked coach picks, and scoring every source against results
-  importer.py        CSV/Excel import: roster, past results, workout log, mileage
+  importer.py        CSV/Excel import: roster, results, workout log, mileage
   athletic.py        Paste import of a team's Athletic.net season page
+  meet_results.py    Paste import of one meet's results page
+  race_dates.py      Which meet each race on a season page was most likely run at
+  fix_dates.py       Fix Dates: real dates for estimated races, many at once
   routers/practices.py  Log one workout for many athletes (the Workouts page)
   feeds.py           Hook for a licensed results feed (interface only)
   routers/           HTTP endpoints
@@ -216,7 +219,11 @@ app over the whole team: every logged 100/200/400/800/1600 against the Current F
 from the same replay as "Prediction vs result". Filters: season, event, boys or girls. Inactive and graduated athletes count.
 
 * **Average miss** is in seconds within one event and a share of the race time when events are mixed.
-* **In range** should be near 80%, which is what the range is built to hold.
+* **In range** should be near 80%, which is what the range is built to hold. How wide it is depends on event, sex, the
+  athlete's speed and whether they've raced the event more than once (`racepred/models/likely_range.py`), or on the
+  first-race-of-the-season fit until the event is raced that season. Refit after the models change with
+  `python -m racepred.validation.likely_range --hs data/hs_athletic.db --out reports/likely_range_v1.md --weights-out racepred/models/likely_range_weights.json`,
+  then rerun the two reports below. The nightly learning never changes these ranges.
 * **By Athlete** splits the same races four ways, one at a time: when they last ran the event (earlier this season, a
   previous season within the past year, never or over a year ago, so predicted from other events), grade that school year
   (needs a graduation year), boys and girls, and speed (thirds of the team's races in each event and sex, by predicted
@@ -435,11 +442,28 @@ Import > **A Season from Athletic.net** (`/import?from=athletic`) takes a team's
 by hand from Athletic.net (one sex, one season). Nothing is fetched from
 Athletic.net, whose terms forbid automated collection.
 
-- The page lists each athlete's marks per event in race order but has no
-  dates or meets. Marks get estimated dates spread evenly across the
-  season's meet weeks (outdoor Mar 15 - May 31, indoor Dec 10 - Feb 28,
-  XC Sep 1 - Nov 10, never past today), with a note saying so. Order
-  within an event is right; order across events is not known.
+- Event Progress is a paid (Team Supporter) report on Athletic.net. Teams
+  without it use One Meet's Results or a spreadsheet, below.
+- The page gives each athlete's times per event in race order. It doesn't say
+  which meet each one was run at, but the whole page (Ctrl+A) ends with a
+  **Meets** list of every meet's date and name. Each event's table also has one
+  column per meet the event was run at, and the tabs after an athlete's season
+  best show which column their first race is in.
+- **Estimated dates.** Races from the first paste go on the likeliest meet days
+  (`race_dates.py`), in the order they were run, never past today. A page copied
+  without its Meets list has them spread across the season's meet weeks instead.
+  Either way the race's note starts with "Date estimated" (`race_dates.PREFIX`),
+  which is how the rest of the code knows; keep that wording.
+- **Real dates from weekly pastes.** `season_pages` keeps the Meets list of each
+  team's last paste. If the next paste lists exactly one new meet day, the races
+  new on that page were run then and get that date and meet name. With two or
+  more new meet days, or more than two new races for one athlete in one event,
+  they're estimated.
+- **Pasting again** adds only what's new. Dates a coach has corrected, or that
+  came from another import, are kept. A time Athletic.net changed is corrected in
+  place, and one it removed from an athlete's event is removed here too (the
+  preview says how many). A race already entered another way isn't added twice.
+- Boys or girls is worked out from the names already on the roster.
 - Names are matched to the roster of the chosen sex: same words, then
   ignoring spaces and hyphens, then same first and last word (middle
   nicknames, Jr/III), then common nicknames. Close spellings (a letter
@@ -452,15 +476,46 @@ Athletic.net, whose terms forbid automated collection.
   before the current school year) are skipped by default when they aren't
   on the roster, so pasting an old season doesn't bring back graduated
   seniors. The coach can still add one; they're added as inactive.
-- Re-pasting a season replaces the marks the previous paste saved for
-  each athlete and event (source `athletic_season`). A pasted mark equal
-  to one already entered another way is not added again.
 - The season comes from the page title ("2026 Outdoor Event Progress" is
   spring 2026) until the coach picks one. A season page uploaded to the
   spreadsheet import (.txt/.csv) is sent to this screen automatically.
 - Skipped: field events, relay teams (relay splits are kept), Unified,
   Ambulatory, Wheelchair and other adaptive divisions. Times ending in "h" are hand
   times.
+
+## One Meet's Results
+
+Import > **One Meet's Results** (`/import?from=meet`, `meet_results.py`) takes one meet's
+results page, copied whole from Athletic.net or a timing site, plus the meet it
+belongs to. It works without a paid plan, and every race gets the meet's real date.
+
+- Lines are matched to the roster by name; everyone else on the page is ignored.
+  Each race found is listed before saving and can be unticked.
+- A race already saved with an estimated date gets this meet's date. A race
+  already saved with a real date isn't added again.
+- New athletes aren't added here, because the page is full of other schools' names.
+
+## Race results from a spreadsheet
+
+Import > **A Spreadsheet** > Race Results takes a file or pasted cells: Name, Boys/Girls,
+Grad Year, Date, Meet, Event, Time. Athletes not on the roster are added, so it's the
+only sheet a new team needs. A race saved with an estimated date gets the sheet's date.
+Rows that look like a typo are listed with the reason and not imported.
+
+## Estimated dates
+
+Estimated dates show "est." wherever a race's date is shown (athlete page, PRs, progress
+charts, coach panel, athlete report). The Import page counts them and links to
+**Fix Dates** (`/import/dates`, `fix_dates.py`): choose a meet, tick the races run
+there, save. The athlete's other estimated races then move, if needed, to stay in the
+order they were run. Editing a race's date by hand also makes it real.
+
+How much an estimated date matters, tried on 24 team-seasons of real pages with
+made-up attendance (the true dates aren't known): races land about 7 days from the true
+date on average, against 11 with the old even spread, and predictions move 0.04-0.16%,
+where a typical miss is about 2%. So ranges aren't widened for it. Dates matter more for
+new PRs, "hasn't raced lately", how workouts line up with races, and Track Record, which
+leaves estimated races out of predictions saved before race day.
 
 ## Importing one athlete's races
 
@@ -501,20 +556,23 @@ The landing page after login (`/`, `GET /team/home`, logic in
 `server/coach_api/team_home.py`). For the team's current season (or its
 latest season with races, when the current one has none yet):
 
-* **Improving**: season best in the athlete's main event (the event they
-  raced most this season; XC courses count as their own events) at least
-  0.5% faster than their best before the season (or than their first race,
-  with no earlier mark). With no new season best in the last 3 races, the row
-  says so.
-* **Declining**: 3+ races in the main event and at least 0.5% slower on that
-  same measure. When the latest race was the season best, the row says so.
-* **Flat**: 3+ races and in between. The percentage shown decides all three
-  lists, by one rule (`trends.py`).
+* **This Week**, first on the page (`this_week`, `components/ThisWeek.tsx`): New PRs from the last 7 days, Newly
+  Declining (this week's races turned the trend to Declining; anyone already declining is only under Trends) and Not
+  Raced Lately (raced this season, but not in the last 21 days). In a week with no races it shows the team's last week of
+  racing. After 21 days without a race it is one line, and the New PRs list for the last 30 days shows further down
+  instead. Races with estimated dates can't be placed in a week, so they're left out and counted.
+* **Improving, Flat, Declining** is which way an athlete is heading lately in their main event (the event they raced most
+  this season; XC courses count as their own events): the best of their last 3 races against their best before those,
+  this season. At least 0.5% faster is Improving, at least 0.5% slower is Declining, in between is Flat. Someone
+  slower whose latest race is the fastest of the 3 is coming back, so they are Flat too. It takes 3 races, and one bad day never makes anyone Declining. One rule (`trends.py`), checked on real seasons in
+  `reports/trend_rules_v1.md`. It describes recent races; it isn't a forecast, so don't word it as one.
+* **Ahead or Behind** is where the season best stands against the best before the season (or the first race, with nothing
+  earlier). It is shown beside the trend and never decides it: an athlete can be behind last year and improving.
 * **Trend colors**: green improving, yellow flat, red declining, always on or beside the word, never the theme color.
   The Progress chart uses the same rule for each event and season, as a colored word under the season's name. Its line
   between races is always grey, since it can drop inside an improving season, and green in the plot is only the PR.
-* **Team graph** (`components/TeamGraph.tsx`), first on the page: every athlete in those three lists as one mark, by the
-  same percentage, faster to the right. Clicking or tapping a mark (or the arrow keys) names the athlete. Names show beside
+* **Team graph** (`components/TeamGraph.tsx`), under This Week: every athlete in those three lists as one mark, placed by
+  how far ahead of or behind their pre-season best they are, faster to the right, and colored by their trend. Clicking or tapping a mark (or the arrow keys) names the athlete. Names show beside
   the marks on a computer; Hide Names turns them off for showing the page to the team, and the browser remembers it. With
   more than 60 athletes only the eight furthest each way are named. Marks past 12% sit at the edge.
 * On phones the three lists share one place with tabs, and each qualifying mark is one line until it's tapped.
@@ -535,12 +593,12 @@ latest season with races, when the current one has none yet):
 * **Qualifying Marks**: the team's own standards (`team_standards`); met =
   season best at or under the mark, close = predicted (or SB) within 4%.
 * **Next Meet**: the soonest meet from today on, with its entry and relay counts. It sits beside the team's name, or in a
-  strip under the numbers when there is a banner photo there.
+  strip under it when there is a banner photo there.
 
 Times on this page are compared and shown on a fully automatic basis, so a hand time never passes for a faster
 automatic one.
 
-Lists show five names, with See All for the rest.
+Lists show three names, with See All for the rest.
 
 Banner photo and logo: the browser resizes them (`web/lib/images.ts`), the
 API checks the bytes are PNG, JPEG or WebP (max 2.5 MB) and stores them in
@@ -604,6 +662,8 @@ After the season pages change, or the fits' inputs do, rerun the fits with `--we
 
 Someone who isn't logged in sees the front page at `/`; a logged-in coach gets
 their team page there. The front page is always reachable at `/welcome`.
+Its order is deliberate: what a coach would miss across a big roster comes first, then how little it takes to start,
+and accuracy is the proof further down. State a set-up or weekly time only once it has been measured.
 How a new team gets in is under "Founding teams and sign-up".
 
 "Try the Demo Team" opens the whole app on Demo High School: 40 made-up

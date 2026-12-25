@@ -34,6 +34,7 @@ from sqlalchemy.orm import Session
 from . import coach_inputs as C
 from . import predictions as P
 from .models import Athlete, CoachFormula, CoachPick, Mark, PredictionSnapshot, Season, Workout
+from .race_dates import is_estimated
 from .seasons import label, school_year
 
 RANGE_PCT = 80      # share of races the predicted range is built to hold
@@ -59,10 +60,6 @@ def _model_cache(marks: list[P.MarkIn], workouts: list[P.WorkoutIn], sex: str) -
 
 def _utc(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
-
-
-def _estimated(m: Mark) -> bool:
-    return (m.notes or "").startswith("Date estimated")
 
 
 def _moment(m: P.MarkIn, marks: list[P.MarkIn]) -> tuple[str, float | None]:
@@ -205,7 +202,7 @@ def build(db: Session, team_id: int, today: date, season_id: int | None = None, 
             checked.add(m.id)
             moment, best = _moment(engine[m.id], marks)
             races.append({"id": m.id, "athlete_id": a.id, "name": a.name, "sex": a.sex, "event": m.event,
-                          "date": r["date"], "meet": m.meet, "estimated": _estimated(m), "wind": m.wind,
+                          "date": r["date"], "meet": m.meet, "estimated": is_estimated(m.notes), "wind": m.wind,
                           "actual": r["actual"], "predicted": r["predicted"], "range_low": r["range_low"],
                           "range_high": r["range_high"], "error": r["error"], "in_range": r["in_range"],
                           "miss_pct": round(abs(r["error"]) / r["actual"] * 100, 1),

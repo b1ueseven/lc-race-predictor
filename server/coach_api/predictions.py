@@ -24,7 +24,8 @@ How logged marks become model inputs (looking back one year from the date):
 
 The first race of a season in an event is harder to call than the ones after
 it, so until there is one the range is wider, and the 100/200 prediction moves
-a little (racepred.models.season_opener).
+a little (racepred.models.season_opener). For every other race the range depends on how fast the athlete is
+and whether they've raced the event more than once (racepred.models.likely_range).
 """
 
 from __future__ import annotations
@@ -35,7 +36,7 @@ from functools import cache
 
 from racepred.insight.profile import EVENT_LABELS, NEXT_SEASON_GAIN_400, event_profile
 from racepred.models import (
-    baseline_400, hs_middle, hs_next_season, live, model_100, model_200, model_middle, season_opener, sprint_reps,
+    baseline_400, hs_middle, hs_next_season, likely_range, live, model_100, model_200, model_middle, season_opener, sprint_reps,
 )
 from racepred.models.model_middle import fmt_time
 from racepred.models.baseline_400 import SPEED_CONVERSIONS, InputError, predict_400
@@ -43,7 +44,7 @@ from racepred.models.fitted_middle import FAMILY_OF
 
 from .events import EVENTS
 
-MODEL_VERSION = "2026-12-25"
+MODEL_VERSION = "2026-12-25b"
 
 
 def model_version() -> str:
@@ -266,17 +267,27 @@ def _by(shift: float, res: dict) -> dict:
     return {**res, **{k: res[k] + shift for k in ("prediction", "range_low", "range_high")}}
 
 
-def _season_opener(event: str, res: dict, inp: Inputs, sex: str) -> dict:
-    """Use the first-race-of-the-season range (and 100/200 shift) until the event is raced this season."""
-    if sex not in ("M", "F"):
-        return res
+def range_case(event: str, inp: Inputs) -> tuple[str, int]:
+    """("in_season", "opener" or "new", races in the event in the past year), which decide the range."""
     same = MILE_EVENTS if event == "1600m" else (event,)
     races = [m for m in inp.races if m.event in same]
     this_season = hs_middle.season_of(inp.as_of + timedelta(days=1))
-    if not races or any(hs_middle.season_of(m.date) == this_season for m in races):
+    if not races:
+        return "new", 0
+    raced = any(hs_middle.season_of(m.date) == this_season for m in races)
+    return ("in_season" if raced else "opener"), len(races)
+
+
+def _range(event: str, res: dict, inp: Inputs, sex: str) -> dict:
+    """The high school range: first race of the season (with its 100/200 shift), or by speed and races run."""
+    if sex not in ("M", "F"):
         return res
-    got = season_opener.adjust(event, sex, res["prediction"], len(races))
-    return {**res, **got} if got else res
+    case, n = range_case(event, inp)
+    if case == "opener":
+        got = season_opener.adjust(event, sex, res["prediction"], n)
+        return {**res, **got} if got else res
+    ends = likely_range.adjust(event, sex, res["prediction"], case, n)
+    return {**res, "range_low": ends[0], "range_high": ends[1]} if ends else res
 
 
 def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of: date,
@@ -285,7 +296,7 @@ def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of:
     """Predictions for every event the athlete's marks support, plus the event profile.
 
     hs_adjust: apply the high school correction (racepred.models.hs_middle), the first-race-of-the-season
-    one (racepred.models.season_opener) and what was learned about workouts (racepred.learning). The
+    one (racepred.models.season_opener), the range by speed (racepred.models.likely_range) and what was learned about workouts (racepred.learning). The
     validation turns it off to score the general models they are built on.
     counted: pass a dict to have it filled with the workouts behind each event's prediction.
     """
@@ -339,7 +350,7 @@ def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of:
         if hs_adjust:
             result = learned(event, result)
         if hs_adjust and prediction_type != "Next Season Potential":
-            result = _season_opener(event, result, inp, sex)
+            result = _range(event, result, inp, sex)
         used = [*used, *result.get("rep_notes", [])]
         if result.get("opener"):
             used = [*used, SEASON_OPENER_NOTE]

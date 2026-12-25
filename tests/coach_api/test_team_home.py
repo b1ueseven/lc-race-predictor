@@ -2,7 +2,7 @@
 
 import struct
 import zlib
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -44,8 +44,8 @@ def test_improving_flat_and_recent_prs(home_coach):
     race(c, up, "2026-05-10", "400m", 60.8)           # new SB, 1.9% under pre-season best
 
     stuck = add_athlete(c, first_name="Ben")["id"]
-    race(c, stuck, "2026-03-20", "800m", 125.0)       # SB, then three slower races
-    race(c, stuck, "2026-04-05", "800m", 126.0)
+    race(c, stuck, "2026-03-20", "800m", 125.0)       # SB, then three a little slower
+    race(c, stuck, "2026-04-05", "800m", 125.4)
     race(c, stuck, "2026-04-19", "800m", 125.8)
     race(c, stuck, "2026-05-03", "800m", 126.4)
 
@@ -55,7 +55,7 @@ def test_improving_flat_and_recent_prs(home_coach):
     assert [r["name"] for r in h["improving"]] == ["Ava Runner"]
     imp = h["improving"][0]
     assert imp["event"] == "400m" and imp["baseline_label"] == "Pre-Season Best" and imp["baseline"] == 62.0
-    assert imp["pct"] < -1.5
+    assert (imp["pct"], imp["trend_pct"]) == (-1.9, -2.6)  # against last season, and against her first race this season
     assert imp["times"] == [62.4, 61.5, 60.8]  # the small line: every race this season, oldest first
     assert [r["name"] for r in h["flat"]] == ["Ben Runner"]
     assert h["flat"][0]["pct"] == 0 and h["flat"][0]["baseline_label"] == "First Race"
@@ -66,31 +66,73 @@ def test_improving_flat_and_recent_prs(home_coach):
         assert row["pct"] <= 1.5
 
 
-def test_same_change_always_gets_the_same_label(home_coach):
-    """The change shown decides the list, however long ago the season best was."""
-    c = home_coach
-
-    def athlete(first, before, *season):
-        aid = add_athlete(c, first_name=first)["id"]
+def athlete(c, first, before, *season, last="2026-05-17"):
+    """An athlete with a pre-season best and weekly 400s this season, the latest on `last`."""
+    aid = add_athlete(c, first_name=first)["id"]
+    if before:
         race(c, aid, "2025-05-10", "400m", before)
-        for i, t in enumerate(season):
-            race(c, aid, f"2026-04-{3 + 7 * i:02d}", "400m", t)
+    for i, t in enumerate(season):
+        race(c, aid, (date.fromisoformat(last) - timedelta(weeks=len(season) - 1 - i)).isoformat(), "400m", t)
+    return aid
 
-    athlete("Early", 55.0, 54.4, 54.9, 55.1, 54.8)   # -1.1%, then three races without a new best
-    athlete("Fresh", 55.0, 55.3, 54.9, 54.56)        # -0.8%, best in the latest race
-    athlete("Edge", 55.0, 55.3, 55.1, 54.75)         # -0.45%: shows as -0.5%, so it counts
-    athlete("Level", 55.0, 55.3, 55.1, 54.8)         # -0.4%
-    athlete("Slower", 55.0, 56.0, 55.8, 55.9)
-    athlete("Behind", 55.0, 55.6, 55.2, 55.4)        # +0.4%
-    athlete("Back", 55.0, 56.0, 55.6, 55.25)         # +0.45%: shows as +0.5%, best in the latest race
-    athlete("New", 55.0, 55.4, 55.3)                 # only two races: too early to call
+
+def test_trend_is_lately_and_standing_is_separate(home_coach):
+    c = home_coach
+    athlete(c, "Catching", 55.0, 57.0, 56.5, 56.2, 55.8)   # behind last year, and getting faster
+    athlete(c, "Slipping", 55.0, 54.0, 54.6, 54.5, 54.9)   # ahead of last year, and slower since the opener
+    athlete(c, "Badday", 55.0, 55.0, 54.4, 54.0, 57.5)     # one bad race doesn't make a trend
+    athlete(c, "Back", 55.0, 54.0, 55.5, 55.0, 54.6)       # slower than the opener, but coming back
+    athlete(c, "Edge", None, 60.0, 59.73, 60.2)            # -0.45%: shows as -0.5%, so it counts
+    athlete(c, "Level", None, 60.0, 59.76, 60.2)           # -0.4%
+    athlete(c, "New", 55.0, 54.0, 53.0)                    # only two races: too early to call
     h = c.get("/team/home").json()
-    assert [(r["name"].split()[0], r["pct"]) for r in h["improving"]] == [("Early", -1.1), ("Fresh", -0.8), ("Edge", -0.5)]
-    assert h["improving"][0]["note"] == "No new best in last 3 races" and "note" not in h["improving"][1]
-    assert [r["name"].split()[0] for r in h["flat"]] == ["Behind", "Level"]
-    assert [(r["name"].split()[0], r["pct"]) for r in h["declining"]] == [("Slower", 1.4), ("Back", 0.5)]
-    assert h["declining"][1]["note"] == "Season best in latest race" and "note" not in h["declining"][0]
-    assert h["stats"]["declining"] == 2
+    by = {k: [(r["name"].split()[0], r["trend_pct"], r["pct"]) for r in h[k]] for k in ("improving", "flat", "declining")}
+    assert by == {"improving": [("Catching", -2.1, 1.4), ("Badday", -1.8, -1.8), ("Edge", -0.5, -0.5)],
+                  "flat": [("Back", 1.1, -1.8), ("Level", -0.4, -0.4)], "declining": [("Slipping", 0.9, -1.8)]}
+    assert h["stats"]["declining"] == 1
+
+
+def test_this_week(home_coach):
+    c = home_coach
+    athlete(c, "Turned", None, 54.0, 54.2, 54.9, 54.6, 54.7)      # flat before this week's race
+    athlete(c, "Already", None, 54.0, 55.0, 54.6, 54.9, 54.7)     # declining before it too
+    athlete(c, "Prwoman", 55.0, 54.5)
+    athlete(c, "Older", 55.0, 54.5, last="2026-05-13")            # a PR the day before the week starts
+    athlete(c, "Gone", None, 54.0, 54.0, last="2026-04-28")       # 22 days ago
+    athlete(c, "Recent", None, 54.0, 54.0, last="2026-04-29")     # 21 days ago
+    athlete(c, "Never", 55.0)                                     # hasn't raced this season at all
+    h = c.get("/team/home").json()
+    w = h["this_week"]
+    first = lambda rows: [r["name"].split()[0] for r in rows]  # noqa: E731
+    assert (w["start"], w["end"], w["current"]) == ("2026-05-14", "2026-05-20", True)
+    assert first(w["declining"]) == ["Turned"] and set(first(h["declining"])) == {"Turned", "Already"}
+    assert first(w["new_prs"]) == ["Prwoman"] and set(first(h["recent_prs"])) == {"Prwoman", "Older"}
+    assert first(w["idle"]) == ["Gone"] and w["idle"][0]["days"] == 22
+    assert w["unknown_dates"] == 0
+
+
+def test_this_week_leaves_out_estimated_dates(home_coach):
+    c = home_coach
+    for first in ("Paste", "Typed"):
+        aid = athlete(c, first, 55.0)
+        r = c.post(f"/athletes/{aid}/marks", json={
+            "date": "2026-05-17", "event": "400m", "mark": 54.0, "venue": "outdoor",
+            "notes": "Date estimated: pasted from an Athletic.net season page" if first == "Paste" else None})
+        assert r.status_code == 200, r.text
+    h = c.get("/team/home").json()
+    assert [r["name"] for r in h["this_week"]["new_prs"]] == ["Typed Runner"]
+    assert h["this_week"]["unknown_dates"] == 1 and len(h["recent_prs"]) == 2
+
+
+def test_week_off_shows_the_last_week_of_racing_then_nothing(home_coach, monkeypatch):
+    c = home_coach
+    athlete(c, "Ava", 55.0, 54.5, last="2026-05-02")
+    w = c.get("/team/home").json()["this_week"]
+    assert (w["start"], w["end"], w["current"]) == ("2026-04-26", "2026-05-02", False)
+    assert len(w["new_prs"]) == 1 and w["idle"] == []  # a bye week doesn't make everyone idle
+    monkeypatch.setattr(team_router.C, "today_local", lambda: date(2026, 6, 10))
+    h = c.get("/team/home").json()
+    assert h["this_week"] is None and h["last_race"] == "2026-05-02"
 
 
 def test_pr_label_needs_more_than_the_usual_miss():
@@ -192,6 +234,7 @@ def test_lists_are_not_cut_short(home_coach):
     for i in range(10):
         aid = add_athlete(c, first_name=f"A{i}")["id"]
         race(c, aid, "2026-04-01", "400m", 60.0)
+        race(c, aid, "2026-04-20", "400m", 58.0)
         race(c, aid, "2026-05-01", "400m", 57.0)
     h = c.get("/team/home").json()
     assert len(h["improving"]) == h["stats"]["improving"] == 10

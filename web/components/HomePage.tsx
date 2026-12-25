@@ -9,9 +9,10 @@ import FoundingNotice from "@/components/FoundingNotice";
 import Shell from "@/components/Shell";
 import { TeamGraph } from "@/components/TeamGraph";
 import { TeamHero } from "@/components/TeamHero";
-import { TrendPct } from "@/components/Trend";
-import { api, GroupSummary, Meta, Standard, StandardView, TeamHome, TrendName, TrendRow } from "@/lib/api";
-import { eventName, fmtTime, longDate, parseTime, sexLabel, shortDate, timeDiff, windClass } from "@/lib/format";
+import { LIST_SHOWN, SeeAll } from "@/components/SeeAll";
+import { PrItem, ThisWeek, TrendItem } from "@/components/ThisWeek";
+import { api, GroupSummary, Meta, Standard, StandardView, TeamHome, TrendName } from "@/lib/api";
+import { eventName, fmtTime, longDate, parseTime, sexLabel } from "@/lib/format";
 
 const TRENDS: { key: TrendName; title: string }[] = [
   { key: "improving", title: "Improving" }, { key: "flat", title: "Flat" }, { key: "declining", title: "Declining" },
@@ -31,14 +32,16 @@ function Home() {
   const empty = data.stats.athletes === 0;
   const inGroup = (r: { groups: string[] }) => !group || r.groups.includes(group);
   const improving = data.improving.filter(inGroup), flat = data.flat.filter(inGroup);
-  const declining = (data.declining ?? []).filter(inGroup);
+  const declining = (data.declining).filter(inGroup);
   const closest = data.closest_pr.filter(inGroup), newPrs = data.recent_prs.filter(inGroup);
   const only = group && <span className="small only"> {group} Only</span>;
+  // This Week has the whole team's new PRs, so the list below is for one group, or for when the team isn't racing.
+  const prCard = !data.this_week || !!group;
   const who = group ? `Nobody in ${group}` : "Nobody";
 
   return (
     <div className="stack">
-      <TeamHero team={data.team} stats={data.stats} seasonLabel={data.season.label} meet={!empty && <NextMeet meet={data.next_meet} />}
+      <TeamHero team={data.team} stats={data.stats} seasonLabel={data.season.label} top={!empty && <ThisWeek data={data} />} meet={!empty && <NextMeet meet={data.next_meet} />}
         statsHead={(
           <div className="row between" style={{ flexWrap: "nowrap" }}>
             <div>
@@ -49,7 +52,7 @@ function Home() {
           </div>
         )}
         onChange={(team) => setData({ ...data, team })}>
-        <TeamGraph improving={data.improving} flat={data.flat} declining={data.declining ?? []} />
+        <TeamGraph improving={data.improving} flat={data.flat} declining={data.declining} />
       </TeamHero>
 
       <FoundingNotice />
@@ -69,6 +72,7 @@ function Home() {
           <div className="home-grid" key={group}>
             <section className="panel trends">
             <h2 style={{ margin: 0 }}>Trends{only}</h2>
+            <p className="muted small" style={{ margin: "4px 0 0" }}>Which way their last {d.recent_races} races in their main event are going, next to their best earlier this season.</p>
             <div className="tabs trend-tabs show-mobile">
               {TRENDS.map((t) => (
                 <button type="button" key={t.key} className={`${t.key}${trend === t.key ? " active" : ""}`} aria-pressed={trend === t.key} onClick={() => setTrend(t.key)}>
@@ -78,24 +82,30 @@ function Home() {
             </div>
             <div className="trend-grid">
             <Card title="Improving" trend="improving" off={trend !== "improving"} count={improving.length}
-              hint={`Season best at least ${d.improving_pct}% faster than before the season, in their main event.`}
-              empty={`${who} is ahead of their pre-season best yet.`}>
+              hint={`Lately at least ${d.trend_pct}% faster.`}
+              empty={`${who} is improving yet.`}>
               {improving.map((r) => <TrendItem key={r.athlete_id} r={r} />)}
             </Card>
             <Card title="Flat" trend="flat" off={trend !== "flat"} count={flat.length}
-              hint={`${d.flat_races}+ races in their main event, and within ${d.improving_pct}% of their best before the season.`}
+              hint={`Lately within ${d.trend_pct}%, or slower but coming back.`}
               empty={`${who} looks flat right now.`}>
               {flat.map((r) => <TrendItem key={r.athlete_id} r={r} />)}
             </Card>
             <Card title="Declining" trend="declining" off={trend !== "declining"} count={declining.length}
-              hint={`${d.flat_races}+ races in their main event, and at least ${d.improving_pct}% slower than before the season.`}
-              empty={`${who} is behind their pre-season best.`}>
+              hint={`Lately at least ${d.trend_pct}% slower.`}
+              empty={`${who} is declining.`}>
               {declining.map((r) => <TrendItem key={r.athlete_id} r={r} />)}
             </Card>
             </div>
+            <HowItWorks>
+              The trend compares the best of an athlete&apos;s last {d.recent_races} races with their best before those, this season, so one bad
+              day doesn&apos;t change it. Someone slower whose latest race is the fastest of the {d.recent_races} is coming back, so they count as Flat.
+              It takes {d.trend_races} races. Ahead or Behind is separate: it&apos;s the season best next to their
+              best before the season, or their first race if they have nothing earlier. An athlete can be behind last year&apos;s best and still be improving.
+            </HowItWorks>
             </section>
-            <Card title="Closest to a PR" only={only} count={closest.length}
-              hint={`Predicted time within ${d.pr_window_pct}% of their all-time best.`}
+            <Card title="Closest to a PR" only={only} wide={!prCard} count={closest.length}
+              hint={<>Predicted time within {d.pr_window_pct}% of their all-time best. <Link href="/track-record">See Gressen&apos;s Track Record</Link></>}
               how="PR Likely means the predicted time beats the PR by more than Gressen's usual miss. PR Possible means it beats the PR by less than that. Otherwise the gap to the PR is shown."
               empty={`${who} has a predicted time near their PR yet.`}>
               {closest.map((r) => (
@@ -112,24 +122,11 @@ function Home() {
                 </li>
               ))}
             </Card>
-            <Card title="New PRs" only={only} count={newPrs.length}
+            {prCard && <Card title="New PRs" only={only} count={newPrs.length}
               hint={`Races that beat the athlete's earlier best, in the last ${d.recent_pr_days} days of team racing.`}
               empty={`No new PRs${group ? ` in ${group}` : ""} in the last month of racing.`}>
-              {newPrs.map((r, i) => (
-                <li key={`${r.athlete_id}-${r.event}-${i}`}>
-                  <Link prefetch={false} href={`/athletes/${r.athlete_id}`} className="home-item">
-                    <div className="home-item-main">
-                      <b>{r.name}</b>
-                      <span className="muted small">{r.event_name} · {shortDate(r.date)}{r.meet ? ` · ${r.meet}` : ""}</span>
-                    </div>
-                    <div className="home-item-side">
-                      <b className={windClass(r.wind)}>{fmtTime(r.mark)}</b>
-                      <span className="delta good">{timeDiff(-r.improvement)}</span>
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </Card>
+              {newPrs.map((r, i) => <PrItem key={i} r={r} />)}
+            </Card>}
           </div>
           <Standards views={data.standards} windowPct={d.standard_window_pct} onChange={load} />
         </>
@@ -211,23 +208,6 @@ function Groups({ groups, ungrouped, fewRaces, picked, onPick }: {
   );
 }
 
-const LIST_SHOWN = 5;
-
-/** The first few rows, with the rest one tap away. */
-function SeeAll({ items, noun = "" }: { items: React.ReactNode[]; noun?: string }) {
-  const [all, setAll] = useState(false);
-  return (
-    <>
-      <ul className="home-list">{all ? items : items.slice(0, LIST_SHOWN)}</ul>
-      {items.length > LIST_SHOWN && (
-        <button type="button" className="link small see-all" aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? "Show Fewer" : `See All ${items.length}${noun}`}
-        </button>
-      )}
-    </>
-  );
-}
-
 function NextMeet({ meet }: { meet: TeamHome["next_meet"] }) {
   if (!meet) {
     return (
@@ -252,38 +232,24 @@ function NextMeet({ meet }: { meet: TeamHome["next_meet"] }) {
   );
 }
 
-function Card({ title, only, count, hint, how, empty, trend, off, children }: {
-  title: string; only?: React.ReactNode; count: number; hint: string; how?: string; empty: string; trend?: TrendName;
+function Card({ title, only, count, hint, how, empty, trend, off, wide, children }: {
+  title: string; only?: React.ReactNode; count: number; hint: React.ReactNode; how?: string; empty: string; trend?: TrendName;
   /** Phones: another tab is showing. */
-  off?: boolean; children: React.ReactNode;
+  off?: boolean;
+  /** Across the page, two names to a row. */
+  wide?: boolean; children: React.ReactNode;
 }) {
   const items = Array.isArray(children) ? children : [children];
   return (
-    <section className={`panel${trend ? ` trend-card ${trend}` : ""}${off ? " off" : ""}`}>
+    <section className={`panel${trend ? ` trend-card ${trend}` : ""}${off ? " off" : ""}${wide ? " across" : ""}`}>
       <div className="row between card-head" style={{ flexWrap: "nowrap" }}>
         {trend ? <h3 className="part" style={{ margin: 0 }}>{title}</h3> : <h2 style={{ margin: 0 }}>{title}{only}</h2>}
         <span className="card-count">{count}</span>
       </div>
       <p className="muted small" style={{ margin: "4px 0 8px" }}>{hint}</p>
-      {items.length === 0 ? <p className="muted small">{empty}</p> : <SeeAll items={items} />}
+      {items.length === 0 ? <p className="muted small">{empty}</p> : <SeeAll items={items} first={wide ? 6 : undefined} />}
       {how && <HowItWorks>{how}</HowItWorks>}
     </section>
-  );
-}
-
-function TrendItem({ r }: { r: TrendRow }) {
-  return (
-    <li>
-      <Link prefetch={false} href={`/athletes/${r.athlete_id}`} className="home-item">
-        <div className="home-item-main">
-          <b>{r.name}</b>
-          <span className="item-time">{r.event_name} SB <b>{fmtTime(r.season_best)}</b></span>
-          <span className="muted small">{r.baseline_label} {fmtTime(r.baseline)}</span>
-          {r.note && <span className="muted small">{r.note}</span>}
-        </div>
-        <TrendPct r={r} />
-      </Link>
-    </li>
   );
 }
 

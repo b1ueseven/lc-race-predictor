@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { FixDatesLink } from "@/components/FixDatesLink";
 import { api } from "@/lib/api";
 import { looksLikeSeasonPage } from "@/lib/athletic";
 
@@ -10,14 +11,21 @@ type Preview = {
   sample: (string | null)[][]; fields: string[]; suggested: Record<string, number | null>;
 };
 type Result = { created: number; updated: number; skipped: number; error_count: number; dry_run: boolean;
-  errors: { row: number; message: string }[] };
+  errors: { row: number; message: string }[]; athletes_added?: number; new_athletes?: string[] };
 
-const KINDS: Record<string, { label: string; help: string }> = {
-  roster: { label: "Roster", help: "One row per athlete: name (or first and last), Boys/Girls, grad year, event group. Re-importing updates athletes instead of duplicating them." },
-  results: { label: "Past Race Results", help: "One row per race: athlete name or ID, date, event, time, and optionally meet, wind, timing (Hand/FAT) and venue (indoor, XC). DNF/DNS rows are skipped; duplicates are ignored." },
-  workouts: { label: "Workout Log", help: "The Log tab of the 2027 workout log sheet (or the same columns). Example rows are skipped." },
-  mileage: { label: "Weekly Mileage", help: "The Mileage tab of the workout log sheet." },
+const KINDS: Record<string, { label: string; help: string; template: string[][] }> = {
+  results: { label: "Race Results", help: "One row per race. New athletes are added to your roster, so this is the only sheet you need to start. Races already saved aren't added twice, and a real date replaces an estimated one.",
+    template: [["Name", "Boys/Girls", "Grad Year", "Date", "Meet", "Event", "Time"],
+      ["Example Athlete", "Girls", "2028", "4/17/2027", "League Meet", "800m", "2:31.20"],
+      ["Example Athlete", "Girls", "2028", "4/17/2027", "League Meet", "400m", "64.18"]] },
+  roster: { label: "Roster", help: "One row per athlete: name, Boys/Girls, grad year and event group. Importing again updates athletes instead of doubling them.",
+    template: [["Name", "Boys/Girls", "Grad Year", "Event Group"], ["Example Athlete", "Girls", "2028", "Mid Distance"]] },
+  workouts: { label: "Workout Log", help: "The Log tab of the 2027 workout log sheet, or the same columns. Example rows are skipped.", template: [] },
+  mileage: { label: "Weekly Mileage", help: "The Mileage tab of the workout log sheet.", template: [] },
 };
+/** The fields a sheet must have before its rows can be checked (a name or an athlete ID as well). */
+const NEEDS: Record<string, string[]> = { results: ["date", "event", "mark"], roster: ["sex"], workouts: ["date", "workout_type"], mileage: ["week_start", "miles"] };
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
 const FIELD_LABELS: Record<string, string> = {
   code: "Athlete ID", full_name: "Full Name", first_name: "First Name", last_name: "Last Name", sex: "Boys / Girls",
@@ -30,119 +38,171 @@ const FIELD_LABELS: Record<string, string> = {
 
 /** CSV or Excel. onSeason: the file turned out to be an Athletic.net season page, which the other import reads. */
 export default function ImportSpreadsheet({ onSeason }: { onSeason: (text: string) => void }) {
-  const [kind, setKind] = useState("roster");
+  const [kind, setKind] = useState("results");
   const [file, setFile] = useState<File | null>(null);
+  const [pasted, setPasted] = useState("");
+  const [fileKey, setFileKey] = useState(0);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [mapping, setMapping] = useState<Record<string, number | null>>({});
-  const [result, setResult] = useState<Result | null>(null);
+  const [checked, setChecked] = useState<Result | null>(null);  // what importing would do
+  const [done, setDone] = useState<Result | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  function form(extra: Record<string, string> = {}, sheet?: string | null) {
+  const missing = (m: Record<string, number | null>, k = kind) => [
+    ...NEEDS[k].filter((f) => m[f] == null).map((f) => FIELD_LABELS[f]),
+    ...(["code", "full_name", "first_name"].some((f) => m[f] != null) ? [] : ["Full Name"]),
+  ];
+
+  function form(f: File, k: string, extra: Record<string, string> = {}, sheet?: string | null) {
     const fd = new FormData();
-    fd.append("kind", kind);
-    fd.append("file", file as File);
+    fd.append("kind", k);
+    fd.append("file", f);
     if (sheet) fd.append("sheet", sheet);
-    for (const [k, v] of Object.entries(extra)) fd.append(k, v);
+    for (const [key, v] of Object.entries(extra)) fd.append(key, v);
     return fd;
   }
 
-  async function loadPreview(sheet?: string) {
-    if (!file) return;
-    setBusy(true); setError(""); setResult(null);
+  const send = (f: File, k: string, m: Record<string, number | null>, dry: boolean, sheet?: string | null) =>
+    api<Result>("/imports/commit", { method: "POST", body: form(f, k, { mapping: JSON.stringify(m), dry_run: String(dry) }, sheet) });
+
+  /** Read the file and, when its columns are clear, check every row right away. Nothing is saved. */
+  async function read(f: File, k: string, sheet?: string) {
+    setBusy(true); setError(""); setDone(null); setChecked(null); setPreview(null); setFile(f);
     try {
       // An Athletic.net season page saved as text: hand it to the season import, which reads that layout.
-      if (/\.(txt|csv)$/i.test(file.name)) {
-        const text = await file.text();
-        if (looksLikeSeasonPage(text)) {
-          onSeason(text);
-          return;
-        }
+      if (/\.(txt|csv)$/i.test(f.name)) {
+        const text = await f.text();
+        if (looksLikeSeasonPage(text)) { onSeason(text); return; }
       }
-      const p = await api<Preview>("/imports/preview", { method: "POST", body: form({}, sheet) });
-      setPreview(p);
-      setMapping(p.suggested);
-    } catch (err) { setError((err as Error).message); setPreview(null); } finally { setBusy(false); }
+      const p = await api<Preview>("/imports/preview", { method: "POST", body: form(f, k, {}, sheet) });
+      setPreview(p); setMapping(p.suggested);
+      if (missing(p.suggested, k).length === 0) setChecked(await send(f, k, p.suggested, true, p.sheet));
+    } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
 
   async function run(dry: boolean) {
+    if (!file) return;
     setBusy(true); setError("");
     try {
-      const r = await api<Result>("/imports/commit", { method: "POST",
-        body: form({ mapping: JSON.stringify(mapping), dry_run: String(dry) }, preview?.sheet) });
-      setResult(r);
+      const r = await send(file, kind, mapping, dry, preview?.sheet);
+      if (dry) setChecked(r);
+      else { setDone(r); setPreview(null); setChecked(null); setPasted(""); setFile(null); setFileKey((n) => n + 1); }
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
+
+  function pickKind(k: string) {
+    setKind(k); setDone(null); setChecked(null); setPreview(null); setError("");
+    if (file) read(file, k);
+  }
+
+  function template() {
+    const cell = (v: string) => (/[",]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+    const url = URL.createObjectURL(new Blob([KINDS[kind].template.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n"], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = `gressen-${kind}.csv`; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const lacking = preview ? missing(mapping) : [];
+  const ready = checked ? checked.created + checked.updated : 0;
+  const problems = (r: Result) => r.errors.length > 0 && (
+    <div className="table-scroll"><table className="small">
+      <thead><tr><th>Row</th><th>Problem</th></tr></thead>
+      <tbody>{r.errors.map((e) => <tr key={e.row}><td>{e.row}</td><td>{e.message}</td></tr>)}</tbody>
+    </table></div>
+  );
 
   return (
     <div className="stack">
       <div className="panel stack" style={{ gap: 12 }}>
-        <div>
-          <h2 style={{ margin: 0 }}>What&apos;s in the File</h2>
-          <p className="muted small" style={{ margin: 0 }}>CSV or Excel (.xlsx). You&apos;ll match columns and check the rows before anything is saved.</p>
-        </div>
+        <h2 style={{ margin: 0 }}>What&apos;s in the Sheet</h2>
         <div className="row">
           {Object.entries(KINDS).map(([k, v]) => (
-            <label key={k} className="check"><input type="radio" name="kind" checked={kind === k}
-              onChange={() => { setKind(k); setPreview(null); setResult(null); }} />{v.label}</label>
+            <label key={k} className="check"><input type="radio" name="kind" checked={kind === k} onChange={() => pickKind(k)} />{v.label}</label>
           ))}
         </div>
         <p className="muted small" style={{ margin: 0 }}>{KINDS[kind].help}</p>
-        <div className="row">
-          <input type="file" accept=".csv,.xlsx,.xlsm,.txt" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setPreview(null); setResult(null); }} />
-          <button disabled={!file || busy} onClick={() => loadPreview()}>Read File</button>
-        </div>
-        {error && <div className="err">{error}</div>}
+        {KINDS[kind].template.length > 0 && (
+          <div className="table-scroll"><table className="small">
+            <thead><tr>{KINDS[kind].template[0].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <tbody>{KINDS[kind].template.slice(1).map((r, i) => <tr key={i} className="dim">{r.map((c, j) => <td key={j} className="nowrap">{c}</td>)}</tr>)}</tbody>
+          </table></div>
+        )}
+        {KINDS[kind].template.length > 0 && <div className="row"><button type="button" className="secondary" onClick={template}>Download This Template</button>
+          <span className="muted small">Delete the example rows, fill in your own, and bring it back here.</span></div>}
+        <label>Paste the Cells, Headings Included
+          <textarea rows={5} value={pasted} placeholder="Copy the cells in Excel or Google Sheets and paste here" style={{ width: "100%", fontFamily: "monospace" }}
+            onChange={(e) => {
+              const text = e.target.value;
+              setPasted(text);
+              if (text.includes("\n")) read(new File([text], "pasted.csv", { type: "text/csv" }), kind);
+              else { setPreview(null); setChecked(null); setFile(null); }
+            }} />
+        </label>
+        <label className="small" style={{ minWidth: 0, maxWidth: "100%" }}>Or Choose a File (Excel or CSV)
+          <input key={fileKey} type="file" style={{ maxWidth: "100%" }} accept=".csv,.xlsx,.xlsm,.txt" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setPasted(""); read(f, kind); } }} />
+        </label>
+        {busy && <p className="muted small" style={{ margin: 0 }}>Reading…</p>}
+        {error && <div className="err" role="alert">{error}</div>}
       </div>
 
       {preview && (
         <div className="panel stack" style={{ gap: 12 }}>
           <div className="row between">
-            <h2 style={{ margin: 0 }}>Match Columns ({preview.row_count} Rows)</h2>
+            <h2 style={{ margin: 0 }}>{checked ? `${plural(ready, "Row")} Ready to Import` : `${plural(preview.row_count, "Row")} Found`}</h2>
             {preview.sheets.length > 1 && (
               <label>Sheet
-                <select value={preview.sheet ?? ""} onChange={(e) => loadPreview(e.target.value)}>
+                <select value={preview.sheet ?? ""} onChange={(e) => file && read(file, kind, e.target.value)}>
                   {preview.sheets.map((s) => <option key={s}>{s}</option>)}
                 </select>
               </label>
             )}
           </div>
-          <div className="form">
-            {preview.fields.map((f) => (
-              <label key={f}>{FIELD_LABELS[f] ?? f}
-                <select value={mapping[f] ?? ""} onChange={(e) => setMapping({ ...mapping, [f]: e.target.value === "" ? null : Number(e.target.value) })}>
-                  <option value="">(Not in File)</option>
-                  {preview.headers.map((h, i) => <option key={i} value={i}>{h || `Column ${i + 1}`}</option>)}
-                </select>
-              </label>
-            ))}
-          </div>
-          <div style={{ overflowX: "auto" }}>
-            <div className="table-scroll"><table className="small">
+          {lacking.length > 0 && <div className="warnbox">Choose which column has: {lacking.join(", ")}.</div>}
+          {checked && (
+            <p style={{ margin: 0 }}>
+              {[`${checked.created} new`, checked.updated && (kind === "results" ? `${plural(checked.updated, "saved race")} given a real date` : `${checked.updated} updated`),
+                checked.skipped && `${checked.skipped} skipped (already saved, or no time)`, checked.error_count && `${checked.error_count} with problems, which won't be imported`].filter(Boolean).join(", ")}.
+              {Boolean(checked.athletes_added) && <> <b>{plural(checked.athletes_added ?? 0, "athlete")} will be added to your roster</b>: {checked.new_athletes?.slice(0, 12).join(", ")}{(checked.athletes_added ?? 0) > 12 && ` and ${(checked.athletes_added ?? 0) - 12} more`}.</>}
+            </p>
+          )}
+          {checked && problems(checked)}
+          <details open={lacking.length > 0}>
+            <summary>Columns</summary>
+            <div className="form" style={{ marginTop: 10 }}>
+              {preview.fields.map((f) => (
+                <label key={f}>{FIELD_LABELS[f] ?? f}
+                  <select value={mapping[f] ?? ""} onChange={(e) => { setMapping({ ...mapping, [f]: e.target.value === "" ? null : Number(e.target.value) }); setChecked(null); }}>
+                    <option value="">(Not in File)</option>
+                    {preview.headers.map((h, i) => <option key={i} value={i}>{h || `Column ${i + 1}`}</option>)}
+                  </select>
+                </label>
+              ))}
+            </div>
+            <div className="table-scroll" style={{ marginTop: 12 }}><table className="small">
               <thead><tr>{preview.headers.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
               <tbody>{preview.sample.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
             </table></div>
-          </div>
+          </details>
           <div className="row">
-            <button className="secondary" disabled={busy} onClick={() => run(true)}>Check Rows</button>
-            <button disabled={busy} onClick={() => run(false)}>Import</button>
+            {checked
+              ? <button disabled={busy || ready === 0} onClick={() => run(false)}>Import {plural(ready, "Row")}</button>
+              : <button disabled={busy || lacking.length > 0} onClick={() => run(true)}>Check Rows</button>}
           </div>
         </div>
       )}
 
-      {result && (
+      {done && (
         <div className="panel">
-          <h2>{result.dry_run ? "Check Results (Nothing Saved Yet)" : "Import Finished"}</h2>
-          <p className={result.error_count ? "" : "ok"}>
-            {result.created} new, {result.updated} updated, {result.skipped} skipped, {result.error_count} with problems.
+          <h2>Import Finished</h2>
+          <p className="ok" style={{ margin: 0 }}>
+            {[`${done.created} new`, `${done.updated} updated`, `${done.skipped} skipped`, done.error_count && `${done.error_count} with problems`,
+              done.athletes_added && `${plural(done.athletes_added, "athlete")} added to the roster`].filter(Boolean).join(", ")}.
           </p>
-          {result.errors.length > 0 && (
-            <div className="table-scroll"><table className="small">
-              <thead><tr><th>Row</th><th>Problem</th></tr></thead>
-              <tbody>{result.errors.map((e) => <tr key={e.row}><td>{e.row}</td><td>{e.message}</td></tr>)}</tbody>
-            </table></div>
-          )}
-          {!result.dry_run && <p><Link href="/roster">Go to Roster</Link></p>}
+          {problems(done)}
+          <FixDatesLink version={done.updated} />
+          <p style={{ margin: "8px 0 0" }}><Link href="/roster">Go to Roster</Link></p>
         </div>
       )}
     </div>

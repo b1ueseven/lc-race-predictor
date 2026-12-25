@@ -77,3 +77,10 @@ below are in place, no email is sent and the login page sends coaches to their h
    - `APP_URL`: the web app's address, such as `https://gressen.app`, with `https://`
 5. **Deployments > ... > Redeploy** `coach-api`. The login page now shows **Forgot Password?**. Try it with your own
    email. If nothing arrives, look for "Email not sent" in the `coach-api` logs, then at Resend's **Emails** page.
+
+## If a deployment is refused
+
+"Deployment rate limited — retry in 24 hours" on a pull request is Vercel's daily limit on the free plan (100
+deployments), not a fault in the code. Every push and every merge uses two, one each for `coach-api` and `coach-web`.
+The old red checks stay red after the limit clears; the next push or merge tries again. If a merge to `main` was
+refused, the live app stays on the version before it until the next deployment of `main`.
