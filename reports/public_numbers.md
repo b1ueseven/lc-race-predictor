@@ -1,6 +1,6 @@
 # Numbers on the public front page
 
-Written by `python -m racepred.validation.public_numbers` with model version 2026-12-25. How things are counted is explained at the top of that file.
+Written by `python -m racepred.validation.public_numbers` with model version 2026-12-25b. How things are counted is explained at the top of that file.
 
 ## Data behind the models
 
@@ -18,14 +18,14 @@ What the coach app would have said before each race, from earlier races only. Th
 
 | Races | Number | Average miss (s) | Average miss (share of time) | In the likely range |
 |---|---:|---:|---:|---:|
-| All | 29,462 | 2.74 | 2.1% | 82% |
-| Already raced the event that season | 23,630 | 2.27 | 1.8% | 83% |
-| First time in the event that season | 5,832 | 4.64 | 3.2% | 78% |
-| 100m | 8,242 | 0.26 | 1.9% | 77% |
-| 200m | 5,919 | 0.53 | 1.9% | 81% |
-| 400m | 2,983 | 1.39 | 2.2% | 84% |
-| 800m | 5,177 | 3.95 | 2.6% | 84% |
-| 1600m | 7,141 | 7.13 | 2.1% | 88% |
+| All | 29,462 | 2.74 | 2.1% | 80% |
+| Already raced the event that season | 23,630 | 2.27 | 1.8% | 80% |
+| First time in the event that season | 5,832 | 4.64 | 3.2% | 80% |
+| 100m | 8,242 | 0.26 | 1.9% | 81% |
+| 200m | 5,919 | 0.53 | 1.9% | 80% |
+| 400m | 2,983 | 1.39 | 2.2% | 80% |
+| 800m | 5,177 | 3.95 | 2.6% | 80% |
+| 1600m | 7,141 | 7.13 | 2.1% | 80% |
 
 ## Against repeating the season best
 

@@ -267,7 +267,7 @@ function TenTeams() {
     <HowItWorks title="Results From Ten High School Teams">
       <p style={{ margin: "0 0 8px" }}>
         {DATA.checked.toLocaleString("en-US")} real races from 2023 to 2026, each team scored by a version of Gressen that never saw it. Slower athletes and athletes new
-        to an event are the hardest to predict, and more of them land outside the likely range.
+        to an event are the hardest to predict, so their likely ranges are wider.
       </p>
       <div className="table-scroll"><table className="accuracy">
         <thead><tr><th>Athletes</th><th className="num">Races</th><th className="num">Average Miss</th><th className="num">In Range</th></tr></thead>

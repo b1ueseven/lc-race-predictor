@@ -125,7 +125,7 @@ export default function FrontPage() {
             <h2>See who&apos;s improving and who isn&apos;t</h2>
             <p>
               You probably know how your top athletes are doing. After each meet you log, the team page shows you the rest of the
-              roster too: who is faster than before the season, who has stalled or slipped, who is close to a PR and how each
+              roster too: who is getting faster lately, who has stalled or slipped, who is close to a PR and how each
               event group is doing.
             </p>
           </div>

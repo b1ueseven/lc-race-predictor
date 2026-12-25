@@ -10,7 +10,8 @@ from coach_api import live_models
 from coach_api.main import app
 from coach_api.models import Athlete, KeptTotals, Mark, ModelUpdate, Season, Team, Workout
 from coach_api.team_data import delete_team
-from racepred.models import hs_middle, live
+from coach_api import predictions as P
+from racepred.models import hs_middle, likely_range, live
 
 NOW = datetime(2027, 7, 1, 10, tzinfo=timezone.utc)
 
@@ -69,6 +70,17 @@ def test_new_results_reach_the_models_by_themselves(client):
             _, event, case = name.split("/")
             assert live.get("hs_middle")[event][case] == hs_middle.load_weights()[event][case]
     assert "Secretname" not in repr((row.weights, row.report))
+
+
+def test_the_range_by_speed_stays_after_a_night_of_learning(client):
+    fill("A", 1)
+    assert run()
+    assert "likely_range" not in latest().weights
+    marks = [P.MarkIn(date(2027, 4, 1), "400m", 66.0), P.MarkIn(date(2027, 4, 8), "400m", 65.5)]
+    p = P.predict_all(marks, [], "M", date(2027, 4, 15))["predictions"]
+    p = next(x for x in p if x["event"] == "400m")
+    low, high = likely_range.adjust("400m", "M", p["prediction"], "in_season", 2, likely_range.load_weights())
+    assert (p["range_low"], p["range_high"]) == pytest.approx((low, high), abs=0.02)
 
 
 def test_only_runs_again_when_something_changed(client):
