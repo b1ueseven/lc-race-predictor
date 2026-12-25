@@ -310,7 +310,7 @@ def add_mark(athlete_id: int, body: MarkIn, ctx: Ctx = Depends(current), db: Ses
 def _own_mark(db: Session, ctx: Ctx, mark_id: int) -> tuple[Mark, Athlete]:
     m = db.get(Mark, mark_id)
     if m is None:
-        raise HTTPException(404, "Mark not found.")
+        raise HTTPException(404, "Race not found.")
     return m, get_athlete(db, ctx.team_id, m.athlete_id)
 
 

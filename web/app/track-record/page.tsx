@@ -40,16 +40,16 @@ function TrackRecordPage() {
   const nothing = data !== null && data.overall.races === 0;
   return (
     <div className="stack">
-      <PageTop title="Track Record" sub="How close the app&apos;s predictions come to what your athletes actually run." />
+      <PageTop title="Track Record" sub="How close Gressen&apos;s predictions come to what your athletes actually run." />
       <div>
         {demo && (
           <p className="warnbox" style={{ margin: "0 0 10px" }}>
-            The demo team&apos;s races are made up. See how the app does on <Link href="/welcome#accuracy">real high school races</Link>.
+            The demo team&apos;s races are made up. See how Gressen does on <Link href="/welcome#accuracy">real high school races</Link>.
           </p>
         )}
         <HowItWorks>
           <p style={{ margin: "0 0 8px" }}>
-            <b>What&apos;s checked:</b> every logged 100m, 200m, 400m, 800m and 1600m, against the app&apos;s Current Fitness prediction
+            <b>What&apos;s checked:</b> every logged 100m, 200m, 400m, 800m and 1600m, against Gressen&apos;s Current Fitness prediction
             using only what was logged for earlier days. Graduated athletes count too. Races with nothing earlier to predict from are
             left out{data && data.not_predicted > 0 ? ` (${data.not_predicted.toLocaleString("en-US")} here)` : ""}. Hand times get the usual sprint conversion.
           </p>
@@ -58,10 +58,10 @@ function TrackRecordPage() {
             percentage of the race time, since two seconds means much more in a 200m than in a 1600m.
           </p>
           <p style={{ margin: "0 0 8px" }}>
-            <b>In range:</b> the athlete&apos;s time landed inside the predicted range, which is set so about {data?.range_pct ?? 80}% of races should.
+            <b>In range:</b> the athlete&apos;s time landed inside the likely range, which is set so about {data?.range_pct ?? 80}% of races should.
           </p>
           <p style={{ margin: 0 }}>
-            <b>Looking back:</b> past races are checked with today&apos;s version of the app. It was tuned on
+            <b>Looking back:</b> past races are checked with today&apos;s version of Gressen. It was tuned on
             ten high school teams&apos; results from 2023 to 2026 and keeps learning from races logged here, so past races can look
             slightly better than new ones will. Predictions saved before race day don&apos;t have that advantage, so they&apos;re also counted on their own
             once there are some.
@@ -128,7 +128,7 @@ function Overall({ data, event }: { data: TrackRecord; event: string }) {
         <div className="stat-block">
           <div className="stat-label">In Range</div>
           <div className="stat-value">{pct(o.in_range_pct)}</div>
-          <div className="stat-sub">Ran inside the predicted range. The aim is about {data.range_pct}%</div>
+          <div className="stat-sub">Ran inside the likely range. The aim is about {data.range_pct}%</div>
         </div>
         <div className="stat-block">
           <div className="stat-label">Faster Than Predicted</div>
@@ -198,18 +198,18 @@ function Compare({ rows }: { rows: TrackCompare[] }) {
   const better = (mine: number, other: number, text: string) => (mine < other ? <b>{text}</b> : text);
   return (
     <div className="panel">
-      <h2 style={{ marginBottom: 2 }}>The App vs. Other Predictions</h2>
+      <h2 style={{ marginBottom: 2 }}>Gressen vs. Other Predictions</h2>
       <p className="muted small" style={{ margin: "0 0 8px" }}>Average miss for each, on the same races. The closer one is in bold.</p>
       <div className="table-scroll"><table className="accuracy">
         <thead><tr>
-          <th>Event</th><th>Compared With</th><th className="num">Their Miss</th><th className="num">App&apos;s Miss</th>
-          <th className="num hide-mobile">App Was Closer</th>
+          <th>Event</th><th>Compared With</th><th className="num">Their Miss</th><th className="num">Gressen&apos;s Miss</th>
+          <th className="num hide-mobile">Gressen Was Closer</th>
         </tr></thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={`${r.event}-${r.source}`}>
               <td>{i === 0 || rows[i - 1].event !== r.event ? <b>{eventName(r.event)}</b> : ""}</td>
-              <td>{r.label}<div className="muted small show-mobile">App closer: {r.app_closer} of {r.races}</div></td>
+              <td>{r.label}<div className="muted small show-mobile">Gressen closer: <span className="nowrap">{r.app_closer} of {r.races}</span></div></td>
               <td className="num nowrap">{better(r.other_miss, r.app_miss, secs(r.other_miss))}</td>
               <td className="num nowrap">{better(r.app_miss, r.other_miss, secs(r.app_miss))}</td>
               <td className="num nowrap hide-mobile">{r.app_closer} of {count(r.races, "race")}</td>
@@ -218,9 +218,9 @@ function Compare({ rows }: { rows: TrackCompare[] }) {
         </tbody>
       </table></div>
       <HowItWorks>
-        Past Year&apos;s Best guesses that the athlete will match their fastest time in the event from the past year. Your{" "}
+        Past Year&apos;s Best assumes the athlete will match their fastest time in the event from the past year. Your{" "}
         <Link href="/formulas">formulas</Link> and the times you lock in on an athlete&apos;s page or a meet are added here once
-        they have races to score. A race where both were equally close isn&apos;t counted as closer for the app.
+        they have races to score. A race where both were equally close isn&apos;t counted as closer for Gressen.
       </HowItWorks>
     </div>
   );

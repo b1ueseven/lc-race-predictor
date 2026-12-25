@@ -61,7 +61,7 @@ async def lifespan(_app):
     yield
 
 
-app = FastAPI(title="Coach app API", lifespan=lifespan)
+app = FastAPI(title="Gressen API", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(athletes.router)
 app.include_router(imports.router)

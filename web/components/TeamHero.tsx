@@ -115,7 +115,7 @@ export function TeamHero({ team, stats, seasonLabel, statsHead, meet, onChange, 
         {statsHead}
         <div className="hero-stats">
           <Stat label="Athletes" value={stats.athletes} />
-          <Stat label="Racing" value={stats.racing} hint={seasonLabel} />
+          <Stat label="Racing" value={stats.racing} hint={seasonLabel} wide />
           <Stat label="Races" value={stats.races} hint={seasonLabel} />
           <Stat label="New PRs" value={stats.recent_prs} hint="Last 30 days of racing" />
           <Stat label="Improving" value={stats.improving} tone="good" />
@@ -130,9 +130,10 @@ export function TeamHero({ team, stats, seasonLabel, statsHead, meet, onChange, 
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-function Stat({ label, value, hint, tone }: { label: string; value: number; hint?: string; tone?: "good" | "warn" | "bad" }) {
+/** wide: left out on phones, where the counts are three across. */
+function Stat({ label, value, hint, tone, wide }: { label: string; value: number; hint?: string; tone?: "good" | "warn" | "bad"; wide?: boolean }) {
   return (
-    <div className="stat" title={hint}>
+    <div className={`stat${wide ? " hide-mobile" : ""}`} title={hint}>
       <div className={`stat-value${tone ? ` ${tone}` : ""}`}>{value}</div>
       <div className="stat-label">{label}</div>
     </div>

@@ -195,7 +195,7 @@ def _bests_year(kind: str, year: int) -> int:
 def _event_for(code: str, kind: str) -> tuple[str | None, str | None]:
     """(event code the app stores, reason it's skipped)."""
     if kind == "xc":
-        return (code, None) if code in XC_EVENTS else (None, "cross country distance the app doesn't use yet")
+        return (code, None) if code in XC_EVENTS else (None, "cross country distance Gressen doesn't use yet")
     try:
         ev, relay = parse_event(code)
     except ValueError:

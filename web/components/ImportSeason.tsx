@@ -193,7 +193,7 @@ export default function ImportSeason({ handed = "" }: { handed?: string }) {
           </details>
 
           <div className="row">
-            <button disabled={busy || unanswered || preview.mark_count === 0} onClick={save}>Import {preview.mark_count} races</button>
+            <button disabled={busy || unanswered || preview.mark_count === 0} onClick={save}>Import {preview.mark_count} {preview.mark_count === 1 ? "Race" : "Races"}</button>
             {unanswered && <span className="muted small">Choose who each name is first.</span>}
           </div>
         </div>
@@ -209,7 +209,7 @@ export default function ImportSeason({ handed = "" }: { handed?: string }) {
             {result.athletes_added > 0 && `; ${result.athletes_added} athletes added to the roster`}.
           </p>
           {result.skipped_names.length > 0 && <p className="muted small">Skipped: {result.skipped_names.join(", ")}</p>}
-          <p><Link href="/roster">Go to roster</Link></p>
+          <p><Link href="/roster">Go to Roster</Link></p>
         </div>
       )}
     </div>

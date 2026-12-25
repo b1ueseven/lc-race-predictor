@@ -11,8 +11,9 @@ import { eventName, fmtTime, pctChange, timeDiff, usDate, windClass } from "@/li
  * grouped by season. In each slot: the app's range going into that race (shaded bar),
  * the app's prediction (short line) and the actual time (dot), joined by a thin line,
  * so prediction and result sit side by side. The last slot is Current Fitness today.
- * Faster is higher. The line's color is the season's trend (green improving, yellow flat,
- * red declining, grey too early to call); nothing else in the chart uses the theme color.
+ * Faster is higher. The line between races is always the same grey: it can drop inside an improving
+ * season, so a color on it would read wrong. The season's trend is a word under its name instead,
+ * and green in the plot is only the PR.
  */
 
 const KIND_WORD = { xc: "Cross Country", indoor: "Indoor", outdoor: "Outdoor" } as const;
@@ -124,9 +125,9 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
       {(anyHand || (ev.now && idle > 60)) && (
         <div className="progress-notes muted small">
           {ev.now && idle > 60 && (
-            <p>Current Fitness is the app&apos;s guess for racing the {eventName(ev.event)} today, {Math.round(idle / 30.4)} months after the last one, so it allows for time off. For next season, pick Next Season Potential on the Predictions tab.</p>
+            <p>Current Fitness is Gressen&apos;s prediction for racing the {eventName(ev.event)} today, {Math.round(idle / 30.4)} months after the last one, so it allows for time off. For next season, pick Next Season Potential on the Predictions tab.</p>
           )}
-          {anyHand && <p>Hand times are plotted with the usual FAT adjustment added, so they line up with the app.</p>}
+          {anyHand && <p>Hand times are plotted with the usual FAT adjustment added, so they line up with the predictions.</p>}
         </div>
       )}
 
@@ -138,7 +139,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
             <tr key={s.season_id}>
               <td><span className="hide-mobile">{s.label}</span><span className="show-mobile-inline">{shortSeason(s.label)}</span></td>
               <td className={`num ${windClass(ev.points.find((p) => p.id === s.best_id)?.wind) ?? ""}`}>{fmtTime(s.best)}</td>
-              <td className="nowrap" title={s.trend_from ? `Season best vs ${s.trend_from}` : undefined}>
+              <td className="nowrap" title={s.trend_from ? `Season best vs. ${s.trend_from}` : undefined}>
                 {s.trend ? <b className={`trend-text ${s.trend}`}>{TREND_WORD[s.trend]} {pctChange(s.trend_pct ?? 0).join(" ")}</b>
                   : <span className="muted">Too Early</span>}
               </td>
@@ -149,8 +150,8 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
         </tbody>
       </table></div>
       <p className="muted small" style={{ margin: 0 }}>
-        Trend sets the line&apos;s color: the season best against the best time before that season, indoor or outdoor
-        (or the season&apos;s first race, with nothing earlier).
+        Trend is the season best against the best time before that season, indoor or outdoor (or the season&apos;s
+        first race, with nothing earlier). One slow race doesn&apos;t change it.
       </p>
     </>
   );
@@ -158,17 +159,11 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
 
 /** The chart with its legend. idle: days since the last race. */
 export function RaceChart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
-  // Only the lines this chart draws: seasons with two or more races.
-  const drawn = ev.seasons.filter((s) => ev.points.filter((p) => p.season_id === s.season_id).length > 1).map((s) => s.trend ?? null);
-  const lines = (["improving", "flat", "declining", null] as const).filter((t) => drawn.includes(t));
   return (
     <>
       <div className="chart-legend" aria-hidden>
         <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" className="pc-dot" /></svg>Actual Race Time</span>
         {ev.points.length > 1 && <span><svg width="16" height="16"><circle cx="8" cy="8" r="7.5" className="pc-pr-ring" /><circle cx="8" cy="8" r="4.5" className="pc-dot pr" /></svg>PR</span>}
-        {lines.map((t) => (
-          <span key={t ?? "early"}><svg width="18" height="12"><line x1="2" y1="6" x2="16" y2="6" className={`pc-path ${t ?? ""}`} /></svg>{t ? TREND_WORD[t] : "Too Early to Call"}</span>
-        ))}
         {(ev.vs_app !== null || ev.now !== null) && <>
           <span><svg width="16" height="12"><line x1="1" y1="6" x2="15" y2="6" className="pc-tick" /></svg>Predicted</span>
           <span><svg width="12" height="14"><rect x="2" y="1" width="8" height="12" className="pc-range" /></svg>Likely Range</span>
@@ -209,8 +204,9 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
   if (ev.now) slots.push({ kind: "now", r: ev.now, i: slots.length });
 
   const narrow = box < 560;
-  const height = narrow ? 260 : 300;
-  const m = { top: 30, right: 12, bottom: 30, left: narrow ? 46 : 54 };
+  const trendRow = ev.seasons.some((s) => s.trend) ? 17 : 0; // a second line of labels: each season's trend
+  const height = (narrow ? 260 : 300) + trendRow;
+  const m = { top: 30 + trendRow, right: 12, bottom: 30, left: narrow ? 46 : 54 };
   const gap = 14; // extra room between seasons, and before Now
   const breaks = ev.points.reduce((n, p, i) => n + (i > 0 && p.season_id !== ev.points[i - 1].season_id ? 1 : 0), 0)
     + (ev.now ? 1 : 0);
@@ -270,11 +266,14 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
   const tickW = barW + 8;
 
   // Season groups for the background bands and labels.
-  const groups: { id: number; label: string; a: number; b: number }[] = [];
+  const groups: { id: number; label: string; trend: TrendName | null; a: number; b: number }[] = [];
   ev.points.forEach((p, i) => {
     const g = groups[groups.length - 1];
     if (g && g.id === p.season_id) g.b = xs[i];
-    else groups.push({ id: p.season_id, label: ev.seasons.find((s) => s.season_id === p.season_id)?.label ?? "", a: xs[i], b: xs[i] });
+    else {
+      const s = ev.seasons.find((x) => x.season_id === p.season_id);
+      groups.push({ id: p.season_id, label: s?.label ?? "", trend: s?.trend ?? null, a: xs[i], b: xs[i] });
+    }
   });
 
   // One style of season name for the whole chart: the longest that fits every season.
@@ -320,13 +319,17 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
             return (
               <g key={`${g.id}-${k}`}>
                 <rect x={g.a - slotW / 2 + 2} y={m.top - 4} width={w} height={H + 8} className="pc-season" />
-                <text x={g.a - slotW / 2 + 6} y={m.top - 12} className="pc-label">
+                <text x={g.a - slotW / 2 + 6} y={m.top - 12 - trendRow} className="pc-label">
                   {nameOf ? nameOf(g.label) : names.map((f) => f(g.label)).find((l) => w > l.length * 7.5 + 8) ?? ""}
                 </text>
+                {/* left out where it would run into the next season; the table under the chart has every one */}
+                {g.trend && w + gap > TREND_WORD[g.trend].length * 7.2 + 8 && (
+                  <text x={g.a - slotW / 2 + 6} y={m.top - 12} className={`pc-label pc-trend ${g.trend}`}>{TREND_WORD[g.trend]}</text>
+                )}
               </g>
             );
           })}
-          {ev.now && <text x={xs[xs.length - 1] + slotW / 2 - 2} y={m.top - 12} textAnchor="end" className="pc-label">{slotW + gap < 100 ? "Today" : "Predicted Today"}</text>}
+          {ev.now && <text x={xs[xs.length - 1] + slotW / 2 - 2} y={m.top - 12 - trendRow} textAnchor="end" className="pc-label">{slotW + gap < 100 ? "Today" : "Predicted Today"}</text>}
 
           {/* grid (the y-axis labels sit in their own layer, so they stay put when the chart scrolls) */}
           {ticks.map((t) => <line key={t} x1={m.left} x2={plotRight} y1={y(t)} y2={y(t)} className="pc-grid" />)}
@@ -335,7 +338,7 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
           {groups.map((g, k) => {
             const pts = ev.points.map((p, i) => ({ p, i })).filter(({ p }) => p.season_id === g.id);
             return pts.length > 1 && (
-              <polyline key={`l${k}`} points={pts.map(({ p, i }) => `${xs[i]},${y(p.time)}`).join(" ")} className={`pc-path ${ev.seasons.find((s) => s.season_id === g.id)?.trend ?? ""}`} />
+              <polyline key={`l${k}`} points={pts.map(({ p, i }) => `${xs[i]},${y(p.time)}`).join(" ")} className="pc-path" />
             );
           })}
 

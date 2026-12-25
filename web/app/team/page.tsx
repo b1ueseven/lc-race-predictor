@@ -124,8 +124,8 @@ function TeamPage() {
         </p>
         <HowItWorks>
         <p style={{ margin: "0 0 8px" }}>
-          The app stores each athlete&apos;s name, Boys/Girls, grad year, event group, and the races, workouts, and mileage that coaches log.
-          Coaches can also add a team athlete ID and notes. The app doesn&apos;t ask for birthdates, contact details, or school IDs.
+          Gressen stores each athlete&apos;s name, Boys/Girls, grad year, event group, and the races, workouts, and mileage that coaches log.
+          Coaches can also add a team athlete ID and notes. Gressen doesn&apos;t ask for birthdates, contact details, or school IDs.
         </p>
         <p style={{ margin: "0 0 8px" }}>
           If a family asks for an athlete&apos;s data or wants it removed, open the athlete&apos;s page, choose Edit Athlete, and use
@@ -138,15 +138,16 @@ function TeamPage() {
         </HowItWorks>
       </div>
       <div className="panel">
-        <h2>Better Models for Everyone</h2>
+        <h2>Better Predictions for Everyone</h2>
         <p className="small muted" style={{ margin: 0 }}>
-          Every team&apos;s races and workouts, with names removed, are included by default to improve the prediction models. New results are picked up every night.
+          Every team&apos;s races and workouts, with names removed, are included by default to improve Gressen&apos;s predictions. New
+          results are picked up every night.
           A head coach can turn this off for their team.
         </p>
         <HowItWorks>
           Names, athlete IDs, notes, meet names, and team names are removed first. What stays is each time and its date, workout
           details, Boys/Girls, and grad year, with a code in place of each athlete and team. Other teams never see your roster or your athletes. If you turn this off, what
-          your coaches add here is out of the models by the next morning. An update is kept only if it passes an accuracy check.
+          your coaches add here is left out by the next morning. An update is kept only if it passes an accuracy check.
         </HowItWorks>
         {isHead ? (
           <label className="check" style={{ marginTop: 12 }}>
@@ -177,7 +178,7 @@ function ModelStatus() {
       <p style={{ margin: 0 }}>Last checked {longDate(s.checked_at)}. {s.races.toLocaleString("en-US")} new {s.races === 1 ? "race" : "races"} learned from so far.</p>
       {waiting.length > 0 && (
         <p style={{ margin: "4px 0 0" }}>
-          After {waiting[0][1].needed} races that follow a logged workout, the app learns how much workouts should count. So
+          After {waiting[0][1].needed} races that follow a logged workout, Gressen learns how much workouts should count. So
           far: {waiting.map(([e, w]) => `${e} ${w.races}`).join(", ")}.
         </p>
       )}

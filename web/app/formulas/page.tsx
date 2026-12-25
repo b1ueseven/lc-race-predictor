@@ -53,7 +53,7 @@ function FormulasPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   async function remove(r: Formula) {
-    if (!window.confirm(`Delete "${r.name}"? Its numbers disappear from Track Record and Prediction vs Result.`)) return;
+    if (!window.confirm(`Delete "${r.name}"? Its numbers disappear from Track Record and Prediction vs. Result.`)) return;
     await api(`/formulas/${r.id}`, { method: "DELETE" }); load();
   }
   async function toggle(r: Formula) {
@@ -67,12 +67,12 @@ function FormulasPage() {
       <div>
         <p style={{ margin: 0 }}>
           Your own conversions between events, e.g. <b>400 = 200 season best × 2 + 4.5</b>. See how close each one
-          comes for the whole team on <Link href="/track-record">Track Record</Link>, or for one athlete under History &gt; Prediction vs Result.
+          comes for the whole team on <Link href="/track-record">Track Record</Link>, or for one athlete under History &gt; Prediction vs. Result.
         </p>
         <HowItWorks>
-          Formulas are shared by every coach on your team and never change the app&apos;s model. Season best uses races in the
+          Formulas are shared by every coach on your team and never change Gressen&apos;s predictions. Season best uses races in the
           current season (cross country, indoor or outdoor). PR uses the best race ever logged. Hand times get the usual sprint
-          conversion first, the same as the app&apos;s model.
+          conversion first, the same as in Gressen&apos;s predictions.
         </HowItWorks>
       </div>
 

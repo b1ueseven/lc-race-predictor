@@ -115,13 +115,13 @@ def create_pick(athlete_id: int, body: PickIn, ctx: Ctx = Depends(current), db: 
     a = get_athlete(db, ctx.team_id, athlete_id)
     marks, _ = engine_inputs(db, a.id)
     if body.race_date < C.today_local():
-        raise HTTPException(422, "Picks are for upcoming races. That race day has passed.")
+        raise HTTPException(422, "Predictions are for upcoming races. That race day has passed.")
     if db.scalar(select(CoachPick).where(CoachPick.athlete_id == a.id, CoachPick.event == body.event,
                                          CoachPick.race_date == body.race_date)):
-        raise HTTPException(409, "There is already a pick for this event on that day. Change that one instead.")
+        raise HTTPException(409, "There is already a prediction for this event on that day. Change that one instead.")
     p = CoachPick(athlete_id=a.id, entered_by=ctx.coach.id, **body.model_dump())
     if C.pick_locked(p, marks):
-        raise HTTPException(422, "A result in this event on that day is already logged, so the pick would be locked.")
+        raise HTTPException(422, "A result in this event on that day is already logged, so the prediction would be locked.")
     db.add(p)
     db.commit()
     return _pick_out(db, p, marks)
@@ -130,11 +130,11 @@ def create_pick(athlete_id: int, body: PickIn, ctx: Ctx = Depends(current), db: 
 def _own_pick(db: Session, ctx: Ctx, pick_id: int):
     p = db.get(CoachPick, pick_id)
     if p is None:
-        raise HTTPException(404, "Pick not found.")
+        raise HTTPException(404, "Prediction not found.")
     a = get_athlete(db, ctx.team_id, p.athlete_id)
     marks, _ = engine_inputs(db, a.id)
     if C.pick_locked(p, marks):
-        raise HTTPException(409, "This pick is locked: the race has happened.")
+        raise HTTPException(409, "This prediction is locked: the race has happened.")
     return p, a, marks
 
 
@@ -142,15 +142,15 @@ def _own_pick(db: Session, ctx: Ctx, pick_id: int):
 def update_pick(pick_id: int, body: PickIn, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
     p, a, marks = _own_pick(db, ctx, pick_id)
     if body.race_date < C.today_local():
-        raise HTTPException(422, "Picks are for upcoming races. That race day has passed.")
+        raise HTTPException(422, "Predictions are for upcoming races. That race day has passed.")
     clash = db.scalar(select(CoachPick).where(CoachPick.athlete_id == a.id, CoachPick.event == body.event,
                                               CoachPick.race_date == body.race_date, CoachPick.id != p.id))
     if clash:
-        raise HTTPException(409, "There is already a pick for this event on that day.")
+        raise HTTPException(409, "There is already a prediction for this event on that day.")
     for k, v in body.model_dump().items():
         setattr(p, k, v)
     if C.pick_locked(p, marks):
-        raise HTTPException(422, "A result in this event on that day is already logged, so the pick would be locked.")
+        raise HTTPException(422, "A result in this event on that day is already logged, so the prediction would be locked.")
     p.entered_by = ctx.coach.id
     p.updated_at = utcnow()
     db.commit()
