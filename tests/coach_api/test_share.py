@@ -1,6 +1,6 @@
 """Shareable athlete reports and their links."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 
@@ -27,22 +27,24 @@ def setup_athlete(c):
 
 def test_preview_contents(coach):
     a = setup_athlete(coach)
+    coach.post(f"/athletes/{a['id']}/marks", json={"date": d(15), "event": "300mH", "mark": 47.1})
     r = coach.get(f"/athletes/{a['id']}/report?projections=true")
     assert r.status_code == 200, r.text
     rep = r.json()
-    assert rep["athlete"]["name"] == "Jordan Lee"
+    assert rep["athlete"]["name"] == "Jordan L."  # the default
     assert rep["team"] == "Test HS"
     prs = {p["event"]: p for p in rep["personal_records"]}
     assert prs["400m"]["mark"] == 58.9 and prs["400m"]["meet"] == "Spring Invite"
     assert prs["200m"]["mark"] == 26.4
     assert rep["season_bests"] and rep["season_bests"][0]["bests"]
     assert {p["event"] for p in rep["projections"]} <= {"200m", "400m"}
+    assert rep["unpredicted"] == ["300m Hurdles"]
     assert rep["opportunity"] is None  # off by default
     text = r.text
     assert "S-0042" not in text and "private note" not in text
 
-    rep = coach.get(f"/athletes/{a['id']}/report?name=initial&meets=false&opportunity=true").json()
-    assert rep["athlete"]["name"] == "Jordan L."
+    rep = coach.get(f"/athletes/{a['id']}/report?name=full&meets=false&opportunity=true").json()
+    assert rep["athlete"]["name"] == "Jordan Lee"
     assert all(p["meet"] is None for p in rep["personal_records"])
     assert rep["projections"] is None  # off by default
 
@@ -85,8 +87,15 @@ def test_bad_tokens_and_expiry(coach, engine):
     assert coach.post(f"/athletes/{a['id']}/shares", json={"days": 9999}).status_code == 422
 
     link = coach.post(f"/athletes/{a['id']}/shares", json={}).json()
+    assert link["options"]["name"] == "initial"
+    assert 29 <= (datetime.fromisoformat(link["expires_at"]) - datetime.now(timezone.utc)).days <= 30
     from sqlalchemy.orm import Session
     from coach_api.models import ShareLink, utcnow
+    with Session(engine) as s:  # a link made when the full name was the default keeps showing it
+        row = s.get(ShareLink, link["id"])
+        row.options = {"name": "full", "meets": True, "projections": False, "opportunity": False}
+        s.commit()
+    assert public.get(f"/share/{link['token']}").json()["athlete"]["name"] == "Jordan Lee"
     with Session(engine) as s:
         row = s.get(ShareLink, link["id"])
         row.expires_at = utcnow() - timedelta(minutes=1)

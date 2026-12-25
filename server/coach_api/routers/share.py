@@ -31,7 +31,7 @@ from ..services import get_athlete
 router = APIRouter(tags=["share"])
 
 EXPIRY_DAYS = (7, 30, 90, 365)
-DEFAULT_DAYS = 90
+DEFAULT_DAYS = 30
 GONE = "This report link isn't available. It may have been turned off or expired. Ask the coach for a new one."
 
 
@@ -69,7 +69,7 @@ def _out(link: ShareLink, athlete: Athlete, db: Session, now: datetime | None = 
 
 
 class ReportOptions(BaseModel):
-    name: str = "full"
+    name: str = R.OPTIONS["name"]
     meets: bool = True
     projections: bool = False
     opportunity: bool = False
@@ -85,7 +85,7 @@ class ShareIn(BaseModel):
 # ---- coaches ----------------------------------------------------------------
 
 @router.get("/athletes/{athlete_id}/report")
-def preview(athlete_id: int, name: str = "full", meets: bool = True, projections: bool = False,
+def preview(athlete_id: int, name: str = R.OPTIONS["name"], meets: bool = True, projections: bool = False,
             opportunity: bool = False, note: str = "", ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
     a = get_athlete(db, ctx.team_id, athlete_id)
     return R.build(db, a, {"name": name, "meets": meets, "projections": projections,

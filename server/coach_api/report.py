@@ -14,7 +14,8 @@ Contents
                  latest SEASONS_SHOWN seasons with races)
 * Projections    optional, off unless the coach turns it on: today's Current Fitness and Championship/Tapered
                  predictions with the likely range, for the events the athlete
-                 has raced in the past year
+                 has raced in the past year. Events raced without a model (hurdles,
+                 3200) are named, so a missing one doesn't read as a judgment
 * Furthest behind  optional: the event furthest behind the athlete's other events.
                  Compares current marks; not a forecast of improvement
 * Coach's note   optional, written by the coach for this link
@@ -41,7 +42,7 @@ SEASONS_SHOWN = 6
 NOTE_MAX = 600
 # What a coach can choose to show. Defaults are the safer choice for a link that may be passed on.
 OPTIONS = {
-    "name": "full",          # "full" or "initial" (first name and last initial)
+    "name": "initial",       # "full" or "initial" (first name and last initial)
     "meets": True,           # meet names next to personal records
     "projections": False,    # today's predicted times and ranges (can be slower than the athlete's PR)
     "opportunity": False,    # Furthest Behind Other Events (some coaches keep this in-house)
@@ -127,13 +128,14 @@ def _season_bests(db: Session, marks: list[Mark]) -> list[dict]:
     return out
 
 
-def _projections(db: Session, a: Athlete, as_of: date) -> list[dict]:
+def _projections(db: Session, a: Athlete, as_of: date) -> tuple[list[dict], list[str]]:
+    """Predicted times, and the names of events raced in the past year that have no model."""
     marks, workouts = engine_inputs(db, a.id)
     try:
         now = P.predict_all(marks, workouts, a.sex, as_of, "Current Fitness")
         taper = P.predict_all(marks, workouts, a.sex, as_of, "Championship/Tapered")
     except InputError:
-        return []
+        return [], []
     tapered = {p["event"]: p for p in taper["predictions"]}
     rows = []
     for p in now["predictions"]:
@@ -144,7 +146,8 @@ def _projections(db: Session, a: Athlete, as_of: date) -> list[dict]:
                      "range_low": p["range_low"], "range_high": p["range_high"],
                      "tapered": t["prediction"] if t else None})
     order = list(P.PREDICTED_EVENTS)
-    return sorted(rows, key=lambda r: order.index(r["event"]) if r["event"] in order else 99)
+    return (sorted(rows, key=lambda r: order.index(r["event"]) if r["event"] in order else 99),
+            [event_name(e) for e in now["unpredicted"]])
 
 
 def _opportunity(db: Session, a: Athlete, as_of: date) -> dict | None:
@@ -167,6 +170,7 @@ def build(db: Session, a: Athlete, options: dict | None = None, note: str | None
     team = db.get(Team, a.team_id)
     races = db.scalars(select(Mark).where(Mark.athlete_id == a.id, Mark.kind == "race")
                        .order_by(Mark.date)).all()
+    projections, unpredicted = _projections(db, a, as_of) if opts["projections"] else (None, [])
     return {
         "athlete": {"name": display_name(a, opts["name"]), "sex": "Girls" if a.sex == "F" else "Boys",
                     "grad_year": a.grad_year, "event_group": groups.for_athlete(db, a).label},
@@ -177,7 +181,8 @@ def build(db: Session, a: Athlete, options: dict | None = None, note: str | None
         "first_race": races[0].date.isoformat() if races else None,
         "personal_records": _personal_records(races, opts["meets"]),
         "season_bests": _season_bests(db, races),
-        "projections": _projections(db, a, as_of) if opts["projections"] else None,
+        "projections": projections,
+        "unpredicted": unpredicted,
         "opportunity": _opportunity(db, a, as_of) if opts["opportunity"] else None,
         "note": (note or "").strip()[:NOTE_MAX] or None,
         "model_version": P.model_version(),

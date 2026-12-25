@@ -121,7 +121,7 @@ def test_shared_reports_still_open_during_the_demo(coach):
     family = TestClient(app)
     family.post("/demo/start")
     r = family.get(f"/share/{token}")
-    assert r.status_code == 200 and r.json()["athlete"]["name"] == "Ann Lee"
+    assert r.status_code == 200 and r.json()["athlete"]["name"] == "Ann L."
     assert r.json()["as_of"] == C.today_local().isoformat()  # today, not the demo's day
 
 
