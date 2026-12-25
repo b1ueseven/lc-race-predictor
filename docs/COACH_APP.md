@@ -607,6 +607,8 @@ After the season pages change, or the fits' inputs do, rerun the fits with `--we
 
 Someone who isn't logged in sees the front page at `/`; a logged-in coach gets
 their team page there. The front page is always reachable at `/welcome`.
+Its order is deliberate: what a coach would miss across a big roster comes first, then how little it takes to start,
+and accuracy is the proof further down. State a set-up or weekly time only once it has been measured.
 How a new team gets in is under "Founding teams and sign-up".
 
 "Try the Demo Team" opens the whole app on Demo High School: 40 made-up
