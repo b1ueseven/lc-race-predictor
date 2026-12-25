@@ -483,20 +483,23 @@ The landing page after login (`/`, `GET /team/home`, logic in
 `server/coach_api/team_home.py`). For the team's current season (or its
 latest season with races, when the current one has none yet):
 
-* **Improving**: season best in the athlete's main event (the event they
-  raced most this season; XC courses count as their own events) at least
-  0.5% faster than their best before the season (or than their first race,
-  with no earlier mark). With no new season best in the last 3 races, the row
-  says so.
-* **Declining**: 3+ races in the main event and at least 0.5% slower on that
-  same measure. When the latest race was the season best, the row says so.
-* **Flat**: 3+ races and in between. The percentage shown decides all three
-  lists, by one rule (`trends.py`).
+* **This Week**, first on the page (`this_week`, `components/ThisWeek.tsx`): New PRs from the last 7 days, Newly
+  Declining (this week's races turned the trend to Declining; anyone already declining is only under Trends) and Not
+  Raced Lately (raced this season, but not in the last 21 days). In a week with no races it shows the team's last week of
+  racing. After 21 days without a race it is one line, and the New PRs list for the last 30 days shows further down
+  instead. Races with estimated dates can't be placed in a week, so they're left out and counted.
+* **Improving, Flat, Declining** is which way an athlete is heading lately in their main event (the event they raced most
+  this season; XC courses count as their own events): the best of their last 3 races against their best before those,
+  this season. At least 0.5% faster is Improving, at least 0.5% slower is Declining, in between is Flat. Someone
+  slower whose latest race is the fastest of the 3 is coming back, so they are Flat too. It takes 3 races, and one bad day never makes anyone Declining. One rule (`trends.py`), checked on real seasons in
+  `reports/trend_rules_v1.md`. It describes recent races; it isn't a forecast, so don't word it as one.
+* **Ahead or Behind** is where the season best stands against the best before the season (or the first race, with nothing
+  earlier). It is shown beside the trend and never decides it: an athlete can be behind last year and improving.
 * **Trend colors**: green improving, yellow flat, red declining, always on or beside the word, never the theme color.
   The Progress chart uses the same rule for each event and season, as a colored word under the season's name. Its line
   between races is always grey, since it can drop inside an improving season, and green in the plot is only the PR.
-* **Team graph** (`components/TeamGraph.tsx`), first on the page: every athlete in those three lists as one mark, by the
-  same percentage, faster to the right. Clicking or tapping a mark (or the arrow keys) names the athlete. Names show beside
+* **Team graph** (`components/TeamGraph.tsx`), under This Week: every athlete in those three lists as one mark, placed by
+  how far ahead of or behind their pre-season best they are, faster to the right, and colored by their trend. Clicking or tapping a mark (or the arrow keys) names the athlete. Names show beside
   the marks on a computer; Hide Names turns them off for showing the page to the team, and the browser remembers it. With
   more than 60 athletes only the eight furthest each way are named. Marks past 12% sit at the edge.
 * On phones the three lists share one place with tabs, and each qualifying mark is one line until it's tapped.
@@ -517,12 +520,12 @@ latest season with races, when the current one has none yet):
 * **Qualifying Marks**: the team's own standards (`team_standards`); met =
   season best at or under the mark, close = predicted (or SB) within 4%.
 * **Next Meet**: the soonest meet from today on, with its entry and relay counts. It sits beside the team's name, or in a
-  strip under the numbers when there is a banner photo there.
+  strip under it when there is a banner photo there.
 
 Times on this page are compared and shown on a fully automatic basis, so a hand time never passes for a faster
 automatic one.
 
-Lists show five names, with See All for the rest.
+Lists show three names, with See All for the rest.
 
 Banner photo and logo: the browser resizes them (`web/lib/images.ts`), the
 API checks the bytes are PNG, JPEG or WebP (max 2.5 MB) and stores them in

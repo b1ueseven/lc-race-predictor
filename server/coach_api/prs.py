@@ -24,6 +24,11 @@ def fat(m) -> float:
     return round(P._fat(m), 2)
 
 
+def is_estimated(m) -> bool:
+    """Was this race imported without its date? (Its order in the season is right, the day is a guess.)"""
+    return (getattr(m, "notes", None) or "").startswith("Date estimated")
+
+
 def pr_races(marks: list) -> dict[int, dict]:
     """One athlete's marks -> {mark id: {event, previous, improvement, current}} for the races that were PRs.
 

@@ -389,16 +389,17 @@ table.races th:nth-child(4), table.races td:nth-child(4) { padding-left: 28px; }
 }
 
 /* ---------- Team home page ---------- */
-.page-top.team { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); height: 270px; }
-.team .top-name { min-width: 0; justify-content: space-between; padding: 28px 90px 30px var(--edge); }
+.page-top.team { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); min-height: 176px; }
+.team .top-name { min-width: 0; flex-direction: row; align-items: center; justify-content: flex-start; gap: 22px; padding: 22px 70px 22px var(--edge); }
+.team .top-name > :last-child { min-width: 0; }
 .hero-logo { flex: none; width: 62px; height: 62px; overflow: hidden; display: grid; place-items: center;
   background: var(--accent-ink); color: var(--accent); font-size: 24px; font-weight: 700; }
 .hero-logo img { width: 100%; height: 100%; object-fit: cover; }
-.team h1 { font-size: 54px; line-height: 1; }
-.team h1.long { font-size: 40px; }
-.top-meet { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 28px var(--edge) 30px 84px; min-width: 0; }
+.team h1 { font-size: 46px; line-height: 1; }
+.team h1.long { font-size: 34px; }
+.top-meet { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 20px var(--edge) 22px 62px; min-width: 0; }
 .top-meet .muted, .meet-strip .muted { font-size: 15.5px; }
-.top-meet h2 { font-size: 31px; font-stretch: 118%; letter-spacing: var(--h-letters); line-height: 1.1; margin: 6px 0; }
+.top-meet h2 { font-size: 26px; font-stretch: 118%; letter-spacing: var(--h-letters); line-height: 1.1; margin: 3px 0; }
 .top-meet .badge, .meet-strip .badge { color: inherit; }
 .top-meet button, .meet-strip button { background: var(--accent); color: var(--accent-ink); }
 :is(.top-meet, .meet-strip) button:hover:not(:disabled), .top-side button:not(.secondary):hover:not(:disabled) { background: color-mix(in oklab, var(--accent) 86%, white); }
@@ -406,12 +407,12 @@ table.races th:nth-child(4), table.races td:nth-child(4) { padding-left: 28px; }
 .founding-token { display: inline-flex; align-items: center; gap: 7px; margin-top: 10px; font-size: 14.5px; font-weight: 620; }
 .founding-mark { display: grid; place-items: center; width: 20px; height: 20px; background: var(--accent-ink); color: var(--accent); }
 .founding-mark svg { width: 13px; height: 12px; }
-.hero-edit { position: absolute; z-index: 2; right: var(--edge); bottom: 30px; }
-/* The team's photo, right of the cut. The block's edge crosses 43px either side of its corner at this height. */
-.hero-photo { position: absolute; z-index: -1; left: calc(59.2% - 44px); right: 0; top: 0; bottom: 0; overflow: hidden; background: var(--block); }
+.hero-edit { position: absolute; z-index: 2; right: var(--edge); bottom: 22px; }
+/* The team's photo, right of the cut. The block's edge crosses 28px either side of its corner at this height. */
+.hero-photo { position: absolute; z-index: -1; left: calc(59.2% - 29px); right: 0; top: 0; bottom: 0; overflow: hidden; background: var(--block); }
 .hero-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; will-change: transform; user-select: none; -webkit-user-drag: none; }
 .team.photo .hero-edit, .team.photo .hero-edit:hover:not(:disabled) { background: var(--block); border-color: var(--block); color: #fff; }
-.team.photo.adjusting .hero-photo { z-index: 1; clip-path: polygon(0 0, 100% 0, 100% 100%, 86px 100%); cursor: grab; touch-action: none; outline: 2px dashed #fff; outline-offset: -8px; }
+.team.photo.adjusting .hero-photo { z-index: 1; clip-path: polygon(0 0, 100% 0, 100% 100%, 57px 100%); cursor: grab; touch-action: none; outline: 2px dashed #fff; outline-offset: -8px; }
 .team.photo.adjusting .hero-photo:active { cursor: grabbing; }
 .hero-hint { position: absolute; left: 50%; top: 24px; transform: translateX(-50%); z-index: 1; pointer-events: none; white-space: nowrap;
   padding: 6px 12px; font-size: 14px; font-weight: 600; color: #fff; background: var(--block); }
@@ -452,6 +453,7 @@ input[type="range"] { padding: 0; border: none; accent-color: var(--accent); bac
 .improving { --trend: var(--good); --trend-ink: var(--good); }
 .flat { --trend: var(--flat-line); --trend-ink: var(--warn); }
 .declining { --trend: var(--bad); --trend-ink: var(--bad); }
+.quiet { --trend: var(--line-strong); --trend-ink: var(--text); }
 .trend-text { color: var(--trend-ink); font-weight: 650; }
 /* The three trends side by side, then the rest two across. */
 .home-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 44px 32px; }
@@ -463,6 +465,11 @@ input[type="range"] { padding: 0; border: none; accent-color: var(--accent); bac
 .trends { grid-column: 1 / -1; }
 .trends > .trend-tabs { display: none; }
 .trends > .trend-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 16px; }
+.week-note { margin: 8px 0 0; }
+/* One list across the page, two names to a row. */
+.home-grid > .across { grid-column: 1 / -1; }
+@media (min-width: 701px) { .across .home-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
+  .across .home-list li { border-top: 1px solid var(--line); } .across .home-list li:nth-child(-n+2) { border-top: 0; } }
 .only { color: var(--muted); margin-left: 8px; }
 .trend-card .card-count { color: var(--trend-ink); }
 .home-list { list-style: none; margin: 0; padding: 0; }
@@ -495,21 +502,22 @@ input[type="range"] { padding: 0; border: none; accent-color: var(--accent); bac
   .trends > .trend-grid { gap: 24px; }
   .hero-stats { grid-template-columns: repeat(4, 1fr); gap: 14px 12px; }
 }
-@media (max-width: 1000px) { .team h1 { font-size: 40px; } .team h1.long { font-size: 32px; } .top-meet { padding-left: 64px; } .top-meet h2 { font-size: 25px; } }
+@media (max-width: 1000px) { .team h1 { font-size: 36px; } .team h1.long { font-size: 28px; } .top-meet { padding-left: 48px; } .top-meet h2 { font-size: 23px; } }
 /* Tablets: Edit Team Page goes under the meet's button, since they don't fit side by side. */
-@media (min-width: 701px) and (max-width: 900px) { .page-top.team:not(.photo) { height: 312px; } .top-meet { padding: 24px var(--edge) 82px 56px; } }
+@media (min-width: 701px) and (max-width: 900px) { .top-meet { padding: 20px var(--edge) 74px 48px; } }
 @media (max-width: 700px) {
-  .page-top.team { display: block; height: auto; }
-  .team .top-name { gap: 20px; margin-right: 14px; padding: 20px 60px 22px 12px; }
+  .page-top.team { display: block; min-height: 0; }
+  .team .top-name { gap: 14px; margin-right: 14px; padding: 14px 40px 14px 12px; }
+  .week-dates { display: block; margin: 2px 0 0; }
   .hero-logo { width: 48px; height: 48px; font-size: 19px; }
-  .team h1 { font-size: 33px; }
-  .team h1.long { font-size: 27px; }
-  .top-meet { padding: 20px 12px 22px; }
-  .top-meet h2 { font-size: 26px; }
-  .hero-edit { right: 12px; bottom: 22px; }
+  .team h1 { font-size: 26px; }
+  .team h1.long { font-size: 22px; }
+  .top-meet { padding: 14px 12px 16px; }
+  .top-meet h2 { font-size: 23px; }
+  .hero-edit { right: 12px; bottom: 16px; }
   .meet-strip { margin: 0 -12px; padding: 18px 12px; }
   /* With a photo: the photo first, the color block under it. */
-  .team.photo .hero-photo { position: relative; left: 0; height: 150px; }
+  .team.photo .hero-photo { position: relative; left: 0; height: 120px; }
   .team.photo.adjusting .hero-photo { clip-path: none; }
   .team.photo .hero-edit { top: 12px; bottom: auto; }
   .stat-value { font-size: 26px; }

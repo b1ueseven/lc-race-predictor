@@ -318,7 +318,7 @@ type Who = { athlete_id: number; name: string; sex: "M" | "F" };
 /** Event groups on the home lists, so they can be narrowed to one group. */
 type Grouped = { groups: string[] };
 
-/** Which way a season is going (server/coach_api/trends.py). Every trend label and line color comes from it. */
+/** Which way the last few races are going (server/coach_api/trends.py). Every trend label and color comes from it. */
 export type TrendName = "improving" | "flat" | "declining";
 
 export type GroupSummary = {
@@ -329,10 +329,13 @@ export type GroupSummary = {
 
 export type TrendRow = Who & Grouped & {
   event: string; event_name: string; season_best: number; season_best_date: string; baseline: number;
-  baseline_label: string; change: number; pct: number; races: number; races_since_best: number;
-  last_race: string;
+  baseline_label: string; races: number; last_race: string;
+  /** Where the season best stands against the baseline (negative: ahead). */
+  pct: number;
+  /** The best of the last few races against earlier this season (negative: faster). It decides the list. */
+  trend_pct: number;
   /** Every race in the event this season, oldest first. */
-  times: number[]; note?: string;
+  times: number[];
 };
 
 export type PrRow = Who & Grouped & {
@@ -342,7 +345,18 @@ export type PrRow = Who & Grouped & {
   chance: "likely" | "possible" | null;
 };
 
-export type NewPr = Who & Grouped & { event: string; event_name: string; mark: number; wind: number | null; date: string; meet: string | null; improvement: number };
+export type NewPr = Who & Grouped & { event: string; event_name: string; mark: number; wind: number | null; date: string; meet: string | null; improvement: number; pct: number; estimated: boolean };
+
+/** What changed in the last week of racing. Null on Home when the team isn't racing. */
+export type Week = {
+  start: string; end: string;
+  /** False: no races this week, so it's the team's last week of racing. */
+  current: boolean;
+  new_prs: NewPr[]; declining: TrendRow[];
+  idle: (Who & { event_name: string; last_race: string; meet: string | null; days: number })[];
+  /** Athletes left out because their latest race has an estimated date. */
+  unknown_dates: number;
+};
 
 export type Standard = { id: number; name: string; event: string; sex: "M" | "F" | null; mark: number };
 
@@ -356,6 +370,8 @@ export type TeamHome = {
   team: TeamProfile;
   season: { id: number; label: string };
   season_note: string | null;
+  this_week: Week | null;
+  last_race: string | null;
   next_meet: { id: number; name: string; date: string; days: number; venue: "outdoor" | "indoor"; championship: boolean; entries: number; relays: number } | null;
   stats: { athletes: number; races: number; racing: number; improving: number; flat: number; declining: number; recent_prs: number };
   improving: TrendRow[];
@@ -369,7 +385,7 @@ export type TeamHome = {
   /** Athletes in a group but left out of its counts, with fewer than two races in their last year of racing. */
   few_races: number;
   standards: StandardView[];
-  definitions: { improving_pct: number; flat_races: number; pr_window_pct: number; standard_window_pct: number; recent_pr_days: number };
+  definitions: { trend_pct: number; trend_races: number; recent_races: number; idle_days: number; pr_window_pct: number; standard_window_pct: number; recent_pr_days: number };
 };
 
 /** GET /athletes/{id}/progress: races per event across seasons, season bests and the app's range over time. */
@@ -384,8 +400,10 @@ export type ProgressPoint = {
 export type VsApp = { races: number; faster: number; in_range: number; avg_miss: number; avg_diff: number };
 export type ProgressSeason = {
   season_id: number; label: string; kind: "xc" | "indoor" | "outdoor"; best: number; best_date: string; best_id: number; change: number | null;
-  /** This season's trend in the event; null when there are too few races to call it. */
-  trend: TrendName | null; trend_pct: number | null; trend_from: string | null;
+  /** Which way the season's last few races went; null when there are too few to call it. */
+  trend: TrendName | null; trend_pct: number | null;
+  /** The season best against the best before the season, or the first race (negative: ahead). */
+  standing_pct: number | null; standing_from: string | null;
   vs_app: VsApp | null;
 };
 export type ProgressEvent = {

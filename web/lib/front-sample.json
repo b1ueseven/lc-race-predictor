@@ -283,8 +283,9 @@
      "best_id": 1111,
      "change": null,
      "trend": "improving",
-     "trend_pct": -4.7,
-     "trend_from": "First Race",
+     "trend_pct": -2.2,
+     "standing_pct": -4.7,
+     "standing_from": "First Race",
      "vs_app": {
       "races": 5,
       "faster": 2,
@@ -301,9 +302,10 @@
      "best_date": "2025-04-26",
      "best_id": 1127,
      "change": -3.2,
-     "trend": "improving",
-     "trend_pct": -2.2,
-     "trend_from": "Pre-Season Best",
+     "trend": "flat",
+     "trend_pct": -0.3,
+     "standing_pct": -2.2,
+     "standing_from": "Pre-Season Best",
      "vs_app": {
       "races": 6,
       "faster": 4,
@@ -320,9 +322,10 @@
      "best_date": "2026-03-21",
      "best_id": 1134,
      "change": -1.44,
-     "trend": "improving",
-     "trend_pct": -1.0,
-     "trend_from": "Pre-Season Best",
+     "trend": "flat",
+     "trend_pct": 0.9,
+     "standing_pct": -1.0,
+     "standing_from": "Pre-Season Best",
      "vs_app": {
       "races": 5,
       "faster": 3,
@@ -477,78 +480,28 @@
  },
  "improving": [
   {
-   "athlete_id": 900000004,
-   "name": "Kellan Brightwater",
-   "sex": "M",
+   "athlete_id": 900000021,
+   "name": "Amara Winterbourne",
+   "sex": "F",
    "event": "100m",
    "event_name": "100m",
-   "season_best": 11.57,
-   "season_best_date": "2026-04-18",
-   "baseline": 12.13,
+   "season_best": 12.44,
+   "season_best_date": "2026-04-11",
+   "baseline": 12.5,
    "baseline_label": "Pre-Season Best",
-   "change": -0.56,
-   "pct": -4.6,
-   "races": 4,
-   "races_since_best": 0,
-   "last_race": "2026-04-18",
-   "times": [
-    12.24,
-    12.06,
-    11.8,
-    11.57
-   ],
-   "groups": [
-    "Sprints"
-   ]
-  },
-  {
-   "athlete_id": 900000009,
-   "name": "Emeka Oduyale",
-   "sex": "M",
-   "event": "400m",
-   "event_name": "400m",
-   "season_best": 51.57,
-   "season_best_date": "2026-04-18",
-   "baseline": 53.92,
-   "baseline_label": "Pre-Season Best",
-   "change": -2.35,
-   "pct": -4.4,
+   "pct": -0.5,
+   "trend_pct": -4.6,
    "races": 5,
-   "races_since_best": 0,
    "last_race": "2026-04-18",
    "times": [
-    52.89,
-    52.58,
-    53.31,
-    55.71,
-    51.57
+    13.14,
+    13.04,
+    13.0,
+    12.44,
+    12.5
    ],
    "groups": [
     "Sprints"
-   ]
-  },
-  {
-   "athlete_id": 900000020,
-   "name": "Gideon Marsh-Okoro",
-   "sex": "M",
-   "event": "110mH",
-   "event_name": "110m Hurdles",
-   "season_best": 16.46,
-   "season_best_date": "2026-03-28",
-   "baseline": 17.03,
-   "baseline_label": "Pre-Season Best",
-   "change": -0.57,
-   "pct": -3.4,
-   "races": 3,
-   "races_since_best": 1,
-   "last_race": "2026-04-11",
-   "times": [
-    16.75,
-    16.46,
-    17.12
-   ],
-   "groups": [
-    "Hurdles"
    ]
   },
   {
@@ -561,10 +514,9 @@
    "season_best_date": "2026-03-28",
    "baseline": 11.52,
    "baseline_label": "Pre-Season Best",
-   "change": -0.34,
    "pct": -3.0,
+   "trend_pct": -4.4,
    "races": 4,
-   "races_since_best": 2,
    "last_race": "2026-04-18",
    "times": [
     11.69,
@@ -575,162 +527,204 @@
    "groups": [
     "Sprints"
    ]
-  }
- ],
- "flat": [
+  },
   {
-   "athlete_id": 900000035,
-   "name": "Josie Hawkridge",
+   "athlete_id": 900000010,
+   "name": "Silas Wrenhaven",
+   "sex": "M",
+   "event": "800m",
+   "event_name": "800m",
+   "season_best": 116.56,
+   "season_best_date": "2026-04-18",
+   "baseline": 118.1,
+   "baseline_label": "Pre-Season Best",
+   "pct": -1.3,
+   "trend_pct": -4.2,
+   "races": 5,
+   "last_race": "2026-04-18",
+   "times": [
+    121.73,
+    124.33,
+    118.74,
+    118.91,
+    116.56
+   ],
+   "groups": [
+    "Mid Distance"
+   ]
+  },
+  {
+   "athlete_id": 900000037,
+   "name": "Wren Applethwaite",
    "sex": "F",
    "event": "1600m",
    "event_name": "1600m",
-   "season_best": 316.06,
-   "season_best_date": "2026-03-14",
-   "baseline": 316.09,
+   "season_best": 326.08,
+   "season_best_date": "2026-04-18",
+   "baseline": 336.26,
    "baseline_label": "Pre-Season Best",
-   "change": -0.03,
-   "pct": -0.0,
-   "races": 5,
-   "races_since_best": 4,
+   "pct": -3.0,
+   "trend_pct": -3.8,
+   "races": 4,
    "last_race": "2026-04-18",
    "times": [
-    316.06,
-    339.62,
-    319.01,
-    322.31,
-    325.9
+    339.01,
+    335.19,
+    351.57,
+    326.08
    ],
    "groups": [
     "Distance"
    ]
-  },
+  }
+ ],
+ "flat": [
   {
-   "athlete_id": 900000024,
-   "name": "Tessa Kingsolver-Ray",
+   "athlete_id": 900000025,
+   "name": "Noelle Hartsong",
    "sex": "F",
    "event": "100m",
    "event_name": "100m",
-   "season_best": 13.14,
+   "season_best": 13.54,
    "season_best_date": "2026-03-21",
-   "baseline": 13.15,
-   "baseline_label": "Pre-Season Best",
-   "change": -0.01,
-   "pct": -0.1,
-   "races": 4,
-   "races_since_best": 2,
+   "baseline": 14.94,
+   "baseline_label": "First Race",
+   "pct": -9.4,
+   "trend_pct": 1.3,
+   "races": 5,
    "last_race": "2026-04-18",
    "times": [
-    13.45,
-    13.14,
-    13.42,
-    13.2
+    14.94,
+    13.54,
+    13.86,
+    14.06,
+    13.71
    ],
    "groups": [
     "Sprints"
    ]
   },
   {
-   "athlete_id": 900000007,
-   "name": "Rafael Quintorro",
+   "athlete_id": 900000002,
+   "name": "Tobin Ashgrove",
    "sex": "M",
-   "event": "400m",
-   "event_name": "400m",
-   "season_best": 51.91,
-   "season_best_date": "2026-04-18",
-   "baseline": 51.97,
+   "event": "100m",
+   "event_name": "100m",
+   "season_best": 11.4,
+   "season_best_date": "2026-03-21",
+   "baseline": 11.45,
    "baseline_label": "Pre-Season Best",
-   "change": -0.06,
-   "pct": -0.1,
-   "races": 4,
-   "races_since_best": 0,
+   "pct": -0.4,
+   "trend_pct": 1.1,
+   "races": 3,
    "last_race": "2026-04-18",
    "times": [
-    53.32,
-    52.16,
-    52.52,
-    51.91
+    11.4,
+    11.8,
+    11.52
    ],
    "groups": [
     "Sprints"
+   ]
+  },
+  {
+   "athlete_id": 900000030,
+   "name": "Maya Okonvale",
+   "sex": "F",
+   "event": "800m",
+   "event_name": "800m",
+   "season_best": 137.63,
+   "season_best_date": "2026-03-21",
+   "baseline": 139.07,
+   "baseline_label": "Pre-Season Best",
+   "pct": -1.0,
+   "trend_pct": 0.9,
+   "races": 5,
+   "last_race": "2026-04-18",
+   "times": [
+    145.63,
+    137.63,
+    144.64,
+    141.52,
+    138.81
+   ],
+   "groups": [
+    "Mid Distance"
    ]
   }
  ],
  "declining": [
   {
-   "athlete_id": 900000017,
-   "name": "Bennett Rookwood",
-   "sex": "M",
-   "event": "1600m",
-   "event_name": "1600m",
-   "season_best": 280.98,
-   "season_best_date": "2026-03-14",
-   "baseline": 266.28,
-   "baseline_label": "Pre-Season Best",
-   "change": 14.7,
-   "pct": 5.5,
-   "races": 5,
-   "races_since_best": 4,
-   "last_race": "2026-04-18",
-   "times": [
-    280.98,
-    290.21,
-    288.65,
-    283.88,
-    285.04
-   ],
-   "groups": [
-    "Distance"
-   ]
-  },
-  {
-   "athlete_id": 900000036,
-   "name": "Leila Farrokhan",
+   "athlete_id": 900000040,
+   "name": "Kaia Moanalani",
    "sex": "F",
-   "event": "1600m",
-   "event_name": "1600m",
-   "season_best": 326.8,
-   "season_best_date": "2026-03-21",
-   "baseline": 316.12,
+   "event": "100mH",
+   "event_name": "100m Hurdles",
+   "season_best": 17.37,
+   "season_best_date": "2026-03-14",
+   "baseline": 17.43,
    "baseline_label": "Pre-Season Best",
-   "change": 10.68,
-   "pct": 3.4,
-   "races": 4,
-   "races_since_best": 2,
+   "pct": -0.3,
+   "trend_pct": 4.2,
+   "races": 3,
    "last_race": "2026-04-18",
    "times": [
-    331.33,
-    326.8,
-    326.87,
-    330.17
+    17.37,
+    18.1,
+    18.16
    ],
    "groups": [
-    "Distance"
+    "Hurdles"
    ]
   },
   {
-   "athlete_id": 900000012,
-   "name": "Marcus Delacorte-Hale",
-   "sex": "M",
+   "athlete_id": 900000031,
+   "name": "Elise Thackerby",
+   "sex": "F",
    "event": "800m",
    "event_name": "800m",
-   "season_best": 125.19,
+   "season_best": 138.16,
    "season_best_date": "2026-03-14",
-   "baseline": 121.56,
+   "baseline": 136.56,
    "baseline_label": "Pre-Season Best",
-   "change": 3.63,
-   "pct": 3.0,
+   "pct": 1.2,
+   "trend_pct": 3.8,
    "races": 5,
-   "races_since_best": 4,
    "last_race": "2026-04-18",
    "times": [
-    125.19,
-    127.93,
-    126.5,
-    128.27,
-    128.73
+    138.16,
+    142.59,
+    145.11,
+    143.37,
+    148.59
    ],
    "groups": [
     "Mid Distance"
+   ]
+  },
+  {
+   "athlete_id": 900000019,
+   "name": "Xavier Longmire-Boyd",
+   "sex": "M",
+   "event": "110mH",
+   "event_name": "110m Hurdles",
+   "season_best": 15.48,
+   "season_best_date": "2026-03-21",
+   "baseline": 15.28,
+   "baseline_label": "Pre-Season Best",
+   "pct": 1.3,
+   "trend_pct": 2.3,
+   "races": 5,
+   "last_race": "2026-04-18",
+   "times": [
+    15.55,
+    15.48,
+    16.09,
+    15.83,
+    15.93
+   ],
+   "groups": [
+    "Hurdles"
    ]
   }
  ],

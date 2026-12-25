@@ -27,9 +27,9 @@ const LINKS: NavLink[] = [
 
 /** Pages a coach opens now and then, kept in the Coaches menu so the bar holds only the everyday ones. */
 const COACH_LINKS: NavLink[] = [
-  { href: "/formulas", label: "Formulas" },
-  { href: "/track-record", label: "Track Record" },
   { href: "/import", label: "Import" },
+  { href: "/track-record", label: "Track Record" },
+  { href: "/formulas", label: "Formulas" },
   { href: "/team", label: "Team Settings" },
 ];
 

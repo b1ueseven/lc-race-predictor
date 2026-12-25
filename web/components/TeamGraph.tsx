@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { TrendName, TrendRow } from "@/lib/api";
 import { fmtTime, pctChange } from "@/lib/format";
+import { standing } from "@/components/Trend";
 import { useWidth } from "@/lib/useWidth";
 
 /*
  * The whole team on one line: how far each athlete's season best is from their best before the season, in
- * their main event. Faster is to the right of the line, slower to the left, each colored by their trend.
+ * their main event. Faster is to the right of the line, slower to the left. The color is something else: which way
+ * their last few races are going, so a green mark on the left is behind last year and improving.
  * Names sit beside the marks where there's room, and a coach can hide them before showing the page to the team.
  */
 
@@ -117,7 +119,7 @@ export function TeamGraph({ improving, flat, declining }: Record<TrendName, Tren
     setPicked(line[at < 0 ? (step > 0 ? 0 : line.length - 1) : Math.max(0, Math.min(line.length - 1, at + step))].athlete_id);
   }
 
-  const summary = `${rows.length} athletes against their pre-season best: ${improving.length} improving, ${flat.length} flat, ${declining.length} declining.`;
+  const summary = `${rows.length} athletes against their pre-season best. Lately, ${improving.length} are improving, ${flat.length} flat and ${declining.length} declining.`;
   return (
     <section className="team-graph" aria-label="Team Against Pre-Season Best">
       <div ref={box}>
@@ -146,7 +148,9 @@ export function TeamGraph({ improving, flat, declining }: Record<TrendName, Tren
       </div>
       <div className="tg-foot small">
         <span role="status">
-          {who ? <Who m={who} /> : <span className="muted">Each mark is an athlete&apos;s season best in their main event. {wide ? "Click" : "Tap"} one to see who it is.</span>}
+          {who ? <Who m={who} /> : <span className="muted">Each mark is an athlete&apos;s season best in their main event. Color is their last few races:{" "}
+            <span className="nowrap"><b className="good-text">improving</b>, <b className="warn-text">flat</b> or <b className="bad-text">declining</b>.</span>{" "}
+            {wide ? "Click" : "Tap"} one to see who it is.</span>}
         </span>
         {wide && <button type="button" className="link small nowrap" onClick={toggleNames}>{hidden ? "Show Names" : "Hide Names"}</button>}
       </div>
@@ -155,12 +159,12 @@ export function TeamGraph({ improving, flat, declining }: Record<TrendName, Tren
 }
 
 function Who({ m }: { m: Mark }) {
-  const [amount, way] = pctChange(m.pct);
+  const [amount, way] = pctChange(m.trend_pct);
   return (
     <span className={m.trend}>
       <Link prefetch={false} href={`/athletes/${m.athlete_id}`}><b>{m.name}</b></Link> · {m.event_name} · SB {fmtTime(m.season_best)} ·{" "}
-      <b className="trend-text">{way === "Same" ? "Same" : `${amount} ${way}`}</b>{" "}
-      <span className="muted">({m.baseline_label} {fmtTime(m.baseline)})</span>
+      <b className="trend-text">{way === "Same" ? "Same" : `${amount} ${way}`} Lately</b>{" "}
+      <span className="muted">({standing(m.pct, m.baseline_label)})</span>
     </span>
   );
 }

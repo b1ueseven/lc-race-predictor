@@ -105,7 +105,7 @@ export default function FrontPage() {
           <RaceChart ev={chart} idle={0} />
           <p className="muted small" style={{ margin: "8px 0 0" }}>
             The gray bar is the likely range going into the race, and the dot is what the athlete ran. Some races land outside it.
-            The word under each season says how its best time compares with earlier races.
+            The word under each season says which way its last few races went.
           </p>
         </section>
 
