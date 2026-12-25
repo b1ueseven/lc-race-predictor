@@ -499,9 +499,11 @@ export type TrackRecord = {
   overall: TrackSummary & { athletes: number; faster_pct: number | null };
   events: (TrackSummary & { event: string })[];
   moments: (TrackSummary & { moment: "later" | "opener" | "new" })[];
+  /** The same races split by athlete: grade "9"-"12", sex "M"/"F", speed "fast"/"middle"/"slow". */
+  groups: Record<"grade" | "sex" | "speed", (TrackSummary & { group: string })[]>;
   compare: TrackCompare[];
   saved_ahead: TrackSummary;
   estimated_dates: number;
   not_predicted: number;
-  races: { latest: TrackRace[]; biggest: TrackRace[] };
+  races: { latest: TrackRace[]; biggest: TrackRace[]; saved: TrackRace[] };
 };

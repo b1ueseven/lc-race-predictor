@@ -10,10 +10,16 @@ only the athletes who stayed.
 * **In range**: the result landed inside the predicted range, which is built to hold 80% of races.
 * **Moments**: how much the app had to go on. "opener" is the first race in the event that season,
   "later" any race after it, and "new" an event not raced in the past year, predicted from others.
+* **Groups**: the same races by grade that school year, by boys and girls, and by speed. Speed is thirds of
+  the team's races in each event and sex, by predicted time. Never by result: that would put an athlete's bad
+  days in the slow group and make it look badly predicted. racepred.validation.by_group is the same test on
+  ten high school teams.
 * **Compare**: the app against another way of predicting, on the same races only: repeating the
-  athlete's best of the past year, each coach formula, and the coach's locked predictions.
+  athlete's best of the past year, race results without the workouts, each coach formula, and the coach's
+  locked predictions. Races alone counts only the races where workouts changed the prediction.
 * **Saved ahead**: races where the app had stored a prediction before the race day
-  (prediction_snapshots). Everything else is today's model looking back.
+  (prediction_snapshots). Everything else is today's model looking back. These are listed with the stored
+  prediction, not today's.
 """
 
 from __future__ import annotations
@@ -28,12 +34,14 @@ from sqlalchemy.orm import Session
 from . import coach_inputs as C
 from . import predictions as P
 from .models import Athlete, CoachFormula, CoachPick, Mark, PredictionSnapshot, Season, Workout
-from .seasons import label
+from .seasons import label, school_year
 
 RANGE_PCT = 80      # share of races the predicted range is built to hold
 RACES_SHOWN = 25    # races in each list on the page
 CACHE_ATHLETES = 2000
 MOMENTS = ("later", "opener", "new")
+SPEEDS = ("fast", "middle", "slow")
+SPEED_RACES = 9     # races in an event and sex before they are split into thirds
 
 # Model replays by athlete, reused until that athlete's marks or workouts change. Only a speed-up:
 # a new server starts empty and works them out again.
@@ -64,6 +72,34 @@ def _moment(m: P.MarkIn, marks: list[P.MarkIn]) -> tuple[str, float | None]:
     if not year:
         return "new", None
     return ("later" if any(x.season_id == m.season_id for x in earlier) else "opener"), round(min(year), 2)
+
+
+def _grade(grad_year: int | None, day: date) -> int | None:
+    """Grade in the school year of `day`, or None when it isn't known or isn't high school."""
+    grade = 12 - (grad_year - (school_year(day) + 1)) if grad_year else None
+    return grade if grade in (9, 10, 11, 12) else None
+
+
+def _set_speed(races: list[dict]) -> None:
+    by = defaultdict(list)
+    for r in races:
+        by[r["event"], r["sex"]].append(r)
+    for rows in by.values():
+        if len(rows) >= SPEED_RACES:
+            for i, r in enumerate(sorted(rows, key=lambda r: r["predicted"])):
+                r["_speed"] = SPEEDS[i * 3 // len(rows)]
+
+
+def _races_alone(marks: list[P.MarkIn], workouts: list[P.WorkoutIn], sex: str, m: P.MarkIn, predicted: float) -> float | None:
+    """The prediction going into a race without any workouts, when workouts changed it."""
+    start = m.date - timedelta(days=P.WORKOUT_LOOKBACK_DAYS)
+    if not any(start <= w.date < m.date for w in workouts):
+        return None
+    cache = _model_cache(marks, [], sex)
+    if m.date not in cache:
+        cache[m.date] = C.model_before(marks, [], sex, m.date)
+    alone = cache[m.date].get(m.event)
+    return alone["prediction"] if alone and alone["prediction"] != predicted else None
 
 
 def _load(db: Session, team_id: int):
@@ -97,7 +133,10 @@ def _saved_ahead(db: Session, team_id: int, races: list[dict], marks: dict[int, 
         ahead = [s for s in snaps[r["athlete_id"]] if s.as_of < r["_date"] and _utc(s.created_at) < logged]
         got = ahead[-1].payload.get("predictions", {}).get(r["event"]) if ahead else None
         if got:
-            r["_saved"] = {"error": round(r["actual"] - got[0], 2), "in_range": got[1] <= r["actual"] <= got[2]}
+            error = round(r["actual"] - got[0], 2)
+            r["_saved"] = {"predicted": got[0], "range_low": got[1], "range_high": got[2], "error": error,
+                           "in_range": got[1] <= r["actual"] <= got[2],
+                           "miss_pct": round(abs(error) / r["actual"] * 100, 1)}
 
 
 def _summary(rows: list[dict]) -> dict:
@@ -130,13 +169,15 @@ def _comparisons(rows: list[dict], names: dict[int, str]) -> list[dict]:
                 continue
             if r["_best"] is not None:
                 found["best"].append((r["error"], r["actual"] - r["_best"]))
+            if r["_alone"] is not None:
+                found["no_workouts"].append((r["error"], r["actual"] - r["_alone"]))
             for f in r["_formulas"]:
                 found[f"formula:{f['formula_id']}"].append((r["error"], f["error"]))
             if r["_pick"]:
                 found["pick"].append((r["error"], r["_pick"]["error"]))
-        labels = {"best": "Past Year's Best", "pick": "Your Predictions",
+        labels = {"best": "Past Year's Best", "no_workouts": "Race Results Alone", "pick": "Your Predictions",
                   **{f"formula:{i}": n for i, n in names.items()}}
-        order = ["best", *(f"formula:{i}" for i in names), "pick"]
+        order = ["best", "no_workouts", *(f"formula:{i}" for i in names), "pick"]
         out += [_compare(event, k, labels[k], found[k]) for k in order if found[k]]
     return out
 
@@ -169,11 +210,14 @@ def build(db: Session, team_id: int, today: date, season_id: int | None = None, 
                           "range_high": r["range_high"], "error": r["error"], "in_range": r["in_range"],
                           "miss_pct": round(abs(r["error"]) / r["actual"] * 100, 1),
                           "_date": m.date, "_season": m.season_id, "_moment": moment, "_best": best,
-                          "_formulas": r["formulas"], "_pick": r["pick"], "_saved": None})
+                          "_formulas": r["formulas"], "_pick": r["pick"], "_saved": None, "_speed": None,
+                          "_grade": _grade(a.grad_year, m.date),
+                          "_alone": _races_alone(marks, workouts, a.sex, engine[m.id], r["predicted"])})
         unpredicted += [{"event": m.event, "sex": a.sex, "_season": m.season_id} for m in rows
                         if m.kind == "race" and m.venue != "xc" and m.event in P.PREDICTED_EVENTS
                         and m.id not in checked]
     _saved_ahead(db, team_id, races, marks_by_id)
+    _set_speed(races)
 
     with_races = {r["_season"] for r in races}
     seasons = [{"id": s.id, "label": label(s)} for s in db.scalars(
@@ -185,9 +229,12 @@ def build(db: Session, team_id: int, today: date, season_id: int | None = None, 
 
     every_event = [r for r in races if keep(r, any_event=True)]
     rows = [r for r in every_event if keep(r)]
-    saved = [{"actual": r["actual"], **r["_saved"]} for r in rows if r["_saved"]]
+    saved = [{**r, **r["_saved"]} for r in rows if r["_saved"]]
     latest = sorted(rows, key=lambda r: (r["_date"], r["id"]), reverse=True)
     biggest = sorted(rows, key=lambda r: abs(r["error"]) / r["actual"], reverse=True)
+
+    def split(key: str, order: tuple) -> list[dict]:
+        return [{"group": str(k), **_summary(got)} for k in order if (got := [r for r in rows if r[key] == k])]
 
     def public(items: list[dict]) -> list[dict]:
         return [{k: v for k, v in r.items() if not k.startswith("_")} for r in items[:RACES_SHOWN]]
@@ -201,9 +248,12 @@ def build(db: Session, team_id: int, today: date, season_id: int | None = None, 
         "events": [{"event": e, **_summary(got)} for e in P.PREDICTED_EVENTS
                    if (got := [r for r in every_event if r["event"] == e])],
         "moments": [{"moment": k, **_summary(got)} for k in MOMENTS if (got := [r for r in rows if r["_moment"] == k])],
+        "groups": {"grade": split("_grade", (9, 10, 11, 12)), "sex": split("sex", ("M", "F")),
+                   "speed": split("_speed", SPEEDS)},
         "compare": _comparisons(rows, {f.id: f.name for f in formulas}),
         "saved_ahead": _summary(saved),
         "estimated_dates": sum(r["estimated"] for r in rows),
         "not_predicted": sum(keep(r) for r in unpredicted),
-        "races": {"latest": public(latest), "biggest": public(biggest)},
+        "races": {"latest": public(latest), "biggest": public(biggest),
+                  "saved": public(sorted(saved, key=lambda r: (r["_date"], r["id"]), reverse=True))},
     }

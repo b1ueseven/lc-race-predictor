@@ -36,7 +36,7 @@ def test_empty_team(c):
     d = get(c)
     assert d["overall"]["races"] == 0 and d["overall"]["avg_miss"] is None
     assert d["events"] == d["moments"] == d["compare"] == d["seasons"] == []
-    assert d["races"] == {"latest": [], "biggest": []}
+    assert d["races"] == {"latest": [], "biggest": [], "saved": []}
 
 
 def test_matches_the_athlete_page_and_adds_up(c):
@@ -88,6 +88,37 @@ def test_formulas_and_locked_predictions_are_scored_on_the_same_races(c, engine)
     assert set(got) == {"best", "formula", "pick"}
     assert got["formula"]["label"] == "Double" and got["formula"]["other_miss"] == 0.4 and got["formula"]["races"] == 1
     assert got["pick"]["other_miss"] == 0.1
+
+
+def test_groups_by_grade_sex_and_speed(c):
+    senior = add_athlete(c, grad_year=2026)["id"]
+    unknown = add_athlete(c, first_name="Ava", sex="F", grad_year=None)["id"]
+    for aid, base in ((senior, 53.0), (unknown, 60.0)):
+        for i, day in enumerate(["2025-04-10", "2025-04-20", "2026-04-10", "2026-04-20"]):
+            race(c, aid, day, "400m", base - i / 10)
+    g = get(c)["groups"]
+    assert {x["group"]: x["races"] for x in g["grade"]} == {"11": 1, "12": 2}  # no grade without a graduation year
+    assert {x["group"]: x["races"] for x in g["sex"]} == {"M": 3, "F": 3}
+    assert g["speed"] == []  # three races in an event and sex are too few to split
+    fast = [add_athlete(c, first_name=f"R{i}")["id"] for i in range(9)]
+    for i, aid in enumerate(fast):
+        race(c, aid, "2026-04-10", "100m", 11 + i / 5)
+        race(c, aid, "2026-04-20", "100m", 11 + i / 5)
+    speed = get(c, event="100m")["groups"]["speed"]
+    assert [(x["group"], x["races"]) for x in speed] == [("fast", 3), ("middle", 3), ("slow", 3)]
+
+
+def test_workouts_are_compared_with_race_results_alone(c):
+    a = add_athlete(c)["id"]
+    race(c, a, "2026-03-20", "100m", 11.60)
+    race(c, a, "2026-04-03", "100m", 11.60)  # before any workout: not compared
+    r = c.post(f"/athletes/{a}/workouts", json={"date": "2026-04-07", "workout_type": "Flying 30 test", "distance_m": 30,
+                                                "rep_times": [2.8]})
+    assert r.status_code == 200, r.text
+    race(c, a, "2026-04-10", "100m", 11.40)
+    got = [x for x in get(c)["compare"] if x["source"] == "no_workouts"]
+    assert [(x["label"], x["event"], x["races"]) for x in got] == [("Race Results Alone", "100m", 1)]
+    assert got[0]["app_miss"] < got[0]["other_miss"]  # the fast flying 30 pointed the right way
 
 
 def test_filters(c):
@@ -144,6 +175,8 @@ def test_saved_ahead_needs_a_prediction_from_before_race_day(c, engine):
     snapshot(date(2026, 4, 28), 53.4)
     s = get(c)["saved_ahead"]
     assert (s["races"], s["avg_miss"], s["in_range_pct"]) == (1, 0.4, 100)
+    listed = get(c)["races"]["saved"]  # with the time stored then, not today's
+    assert [(r["predicted"], r["range_low"], r["error"]) for r in listed] == [(53.4, 52.4, -0.4)]
     with Session(engine) as db:
         db.execute(update(Mark).where(Mark.id == m).values(notes="Date estimated: x"))
         db.commit()
