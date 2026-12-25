@@ -47,6 +47,28 @@ class Signup(BaseModel):
     invite_code: str = Field(default="", max_length=200)
 
 
+class FoundingAsk(BaseModel):
+    team_name: str = Field(min_length=2, max_length=200)
+    name: str = Field(min_length=1, max_length=200)
+    email: EmailStr
+
+
+class FoundingLink(BaseModel):
+    token: str = Field(min_length=1, max_length=64)
+
+
+class FoundingSetup(FoundingLink):
+    team_name: str = Field(min_length=2, max_length=200)
+    name: str = Field(min_length=1, max_length=200)
+    password: str = Field(min_length=10, max_length=200)
+
+
+class FoundingPatch(BaseModel):
+    open: bool | None = None
+    spots: int | None = Field(default=None, ge=0, le=1000)
+    free_months: int | None = Field(default=None, ge=1, le=120)
+
+
 class Login(BaseModel):
     email: EmailStr
     password: str
@@ -89,6 +111,10 @@ class Me(BaseModel):
     team_logo: int | None = None
     # A head coach set this password: the app asks for a new one before anything else.
     temporary_password: bool = False
+    # Runs Gressen (OWNER_EMAIL): gets the Founding Teams page.
+    owner: bool = False
+    # A founding team: the day its free time ends.
+    founding_until: Date | None = None
     # Set only for someone looking at the demo team (demo.py): the day the demo is set on.
     demo_today: Date | None = None
 

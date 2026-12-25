@@ -12,6 +12,8 @@ CRON_SECRET    When set, the weekly calendar check only answers a scheduler that
                sends it (Vercel does so by itself).
 MODEL_OWNER_EMAIL  The one head coach who can download every included team's
                de-identified results to update the models (unset: nobody).
+OWNER_EMAIL    The login email of whoever runs Gressen. That coach alone gets the
+               Founding Teams page (unset: nobody).
 COOKIE_SECURE  "1" in production so the login cookie is only sent over HTTPS
                (the default on Vercel).
 """
@@ -37,6 +39,7 @@ class Settings:
     team_timezone: str = field(default_factory=lambda: os.environ.get("TEAM_TIMEZONE", "America/Los_Angeles"))
     cron_secret: str = field(default_factory=lambda: os.environ.get("CRON_SECRET", "").strip())
     model_owner_email: str = field(default_factory=lambda: os.environ.get("MODEL_OWNER_EMAIL", "").strip().lower())
+    owner_email: str = field(default_factory=lambda: os.environ.get("OWNER_EMAIL", "").strip().lower())
     token_hours: int = field(default_factory=lambda: int(os.environ.get("TOKEN_HOURS", "12")))
 
 

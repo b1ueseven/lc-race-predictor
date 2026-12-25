@@ -40,7 +40,11 @@ your own team's trial; switch the team to Pro before selling the app.
      Model Data to your Team Settings, used to update the models with every
      team's results. Nobody else gets it.
    - `SIGNUP_CODE` (optional): an invite code needed to set up a new team.
-     Leave it out to let anyone with the address set up a team.
+     Leave it out to let anyone with the address set up a team. Keep it set
+     after opening founding team requests: they replace it while they're on.
+   - `OWNER_EMAIL`: the email you log in with. It gives you, and nobody else, the
+     Founding Teams page, where you open sign-up and approve teams. Use an
+     email that already has your account.
    - `CRON_SECRET` (optional): a random string of at least 16 letters and
      numbers. With it, only Vercel can start the weekly calendar check.
 5. **Deploy**. When it finishes, open the URL it shows and add `/health`

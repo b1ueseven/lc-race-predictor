@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { FoundingToken } from "@/components/Brand";
 import { initials, useMe } from "@/components/Shell";
 import { api, TeamHome, TeamProfile } from "@/lib/api";
+import { longDate } from "@/lib/format";
 import { ImageKind, imageUrl, prepareImage } from "@/lib/images";
 
 type Stats = TeamHome["stats"];
@@ -24,6 +26,7 @@ export function bannerStyle(v: BannerView): React.CSSProperties {
 export function TeamHero({ team, stats, seasonLabel, statsHead, meet, onChange, children }: {
   team: TeamProfile; stats: Stats; seasonLabel: string; statsHead: React.ReactNode; meet: React.ReactNode; onChange: (t: TeamProfile) => void; children: React.ReactNode;
 }) {
+  const foundingUntil = useMe()?.founding_until;
   const [editing, setEditing] = useState(false);
   const [view, setView] = useState<BannerView>(viewOf(team));
   const banner = useRef<HTMLDivElement>(null);
@@ -103,6 +106,7 @@ export function TeamHero({ team, stats, seasonLabel, statsHead, meet, onChange, 
             <div className="top-sub">
               {[team.tagline, team.location].filter(Boolean).join(" · ") || "Add a tagline and your banner photo with Edit Team Page."}
             </div>
+            {foundingUntil && <FoundingToken until={longDate(foundingUntil)} />}
           </div>
         </div>
         {!team.has_banner && <div className="top-meet">{meet}</div>}

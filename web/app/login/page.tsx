@@ -5,15 +5,22 @@ import { useEffect, useState } from "react";
 import { Wordmark } from "@/components/Brand";
 import { DemoButton } from "@/components/Demo";
 import { api, Me } from "@/lib/api";
+import { SignupInfo } from "@/lib/founding";
 import { syncAccountTheme, ThemePicker } from "@/components/Theme";
 
 export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [form, setForm] = useState({ email: "", password: "", name: "", team_name: "", invite_code: "" });
   const [inviteRequired, setInviteRequired] = useState(false);
+  const [bySpot, setBySpot] = useState(false);  // new teams request a spot on /join instead
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has("signup")) setMode("signup");  // from the front page
-    api<{ invite_required: boolean }>("/auth/signup-info").then((r) => setInviteRequired(r.invite_required)).catch(() => {});
+    const signup = new URLSearchParams(window.location.search).has("signup");  // from the front page
+    if (signup) setMode("signup");
+    api<SignupInfo>("/auth/signup-info").then((r) => {
+      setInviteRequired(r.invite_required);
+      setBySpot(!!r.founding);
+      if (r.founding && signup) window.location.replace("/join");
+    }).catch(() => {});
   }, []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -88,7 +95,7 @@ export default function LoginPage() {
       )}
       <p className="small" style={{ marginTop: 16 }}>
         {mode === "login" ? (
-          <>New here? <button className="link" onClick={() => setMode("signup")}>Set Up a Team</button></>
+          <>New here? {bySpot ? <Link href="/join">Request a Spot</Link> : <button className="link" onClick={() => setMode("signup")}>Set Up a Team</button>}</>
         ) : (
           <>Have an account? <button className="link" onClick={() => setMode("login")}>Login</button></>
         )}

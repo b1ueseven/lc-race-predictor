@@ -53,6 +53,10 @@ export type Me = { coach_id: number; name: string; email: string; team_id: numbe
   theme?: { accent: string | null; mode: "system" | "light" | "dark" } | null; team_logo?: number | null;
   /** A head coach set this password: choose a new one before using the app. */
   temporary_password?: boolean;
+  /** Runs Gressen: gets the Founding Teams page. */
+  owner?: boolean;
+  /** A founding team: the day its free time ends. */
+  founding_until?: string | null;
   /** Looking at the demo team: the day it is set on. */
   demo_today?: string | null };
 
