@@ -192,7 +192,8 @@ function AthletePage() {
           {!longList && yours}
         </div>
         <div className="stack">
-          {preds && <OpportunityPanel profile={preds.profile} />}
+          {preds && <OpportunityPanel profile={preds.profile}
+            today={type === "Current Fitness" && fatigue === 3 ? Object.fromEntries(preds.predictions.map((p) => [p.event, p.prediction])) : undefined} />}
           {longList && yours}
         </div>
       </div>}

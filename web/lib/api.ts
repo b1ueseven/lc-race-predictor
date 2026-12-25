@@ -172,6 +172,10 @@ export type Predictions = {
   profile: Profile;
   errors: { event: string; message: string }[];
   notes?: string[];
+  /** Track events raced in the past year that Gressen has no predictions for yet. */
+  unpredicted?: string[];
+  /** Workouts moved a prediction, by amounts that are still guesses. */
+  workouts_estimated?: boolean;
 };
 
 export type Mark = {
@@ -475,6 +479,8 @@ export type Report = {
   personal_records: { event: string; label: string; mark: number; hand_timed: boolean; wind: number | null; indoor: boolean; date: string; meet: string | null }[];
   season_bests: { season: string; kind: string; races: number; bests: { event: string; label: string; mark: number; hand_timed: boolean; wind: number | null }[] }[];
   projections: { event: string; label: string; prediction: number; range_low: number; range_high: number; tapered: number | null }[] | null;
+  /** Names of events raced in the past year that have no predictions; only with projections. */
+  unpredicted: string[];
   opportunity: { limiter: string; event: string | null; behind: string | null } | null;
   note: string | null;
   expires_at?: string | null;
@@ -517,9 +523,11 @@ export type TrackRecord = {
   overall: TrackSummary & { athletes: number; faster_pct: number | null };
   events: (TrackSummary & { event: string })[];
   moments: (TrackSummary & { moment: "later" | "opener" | "new" })[];
+  /** The same races split by athlete: grade "9"-"12", sex "M"/"F", speed "fast"/"middle"/"slow". */
+  groups: Record<"grade" | "sex" | "speed", (TrackSummary & { group: string })[]>;
   compare: TrackCompare[];
   saved_ahead: TrackSummary;
   estimated_dates: number;
   not_predicted: number;
-  races: { latest: TrackRace[]; biggest: TrackRace[] };
+  races: { latest: TrackRace[]; biggest: TrackRace[]; saved: TrackRace[] };
 };

@@ -14,12 +14,12 @@ const EXPIRY = [{ days: 7, label: "1 Week" }, { days: 30, label: "30 Days" }, { 
 
 function ReportPage() {
   const { id } = useParams<{ id: string }>();
-  const [opts, setOpts] = useState<ReportOptions>({ name: "full", meets: true, projections: false, opportunity: false });
+  const [opts, setOpts] = useState<ReportOptions>({ name: "initial", meets: true, projections: false, opportunity: false });
   const [note, setNote] = useState("");
   const [report, setReport] = useState<Report | null>(null);
   const [links, setLinks] = useState<ShareLink[]>([]);
   const [label, setLabel] = useState("");
-  const [days, setDays] = useState(90);
+  const [days, setDays] = useState(30);
   const [made, setMade] = useState<ShareLink | null>(null);
   const [copied, setCopied] = useState<number | null>(null);
   const [settings, setSettings] = useState(false); // phones: folded so the report shows first
@@ -79,13 +79,14 @@ function ReportPage() {
               <div className="stack" style={{ gap: 8 }}>
                 <label>Name
                   <select value={opts.name} onChange={(e) => set({ name: e.target.value as ReportOptions["name"] })}>
-                    <option value="full">Full Name</option>
                     <option value="initial">First Name and Last Initial</option>
+                    <option value="full">Full Name</option>
                   </select>
                 </label>
+                <p className="muted small" style={{ margin: 0 }}>College coaches need the full name. For most others the initial is enough.</p>
                 <label className="check"><input type="checkbox" checked={opts.meets} onChange={(e) => set({ meets: e.target.checked })} />Meet Names</label>
                 <label className="check"><input type="checkbox" checked={opts.projections} onChange={(e) => set({ projections: e.target.checked })} />Predicted Times</label>
-                {opts.projections && <p className="muted small" style={{ margin: 0 }}>These are today&apos;s fitness, so they can be slower than a PR. Check them before sending to recruiters.</p>}
+                {opts.projections && <p className="muted small" style={{ margin: 0 }}>These are estimates of today&apos;s fitness, so they can be slower than a PR. Check them before you share.</p>}
                 <label className="check"><input type="checkbox" checked={opts.opportunity} onChange={(e) => set({ opportunity: e.target.checked })} />Furthest Behind Other Events</label>
                 <label>Note from the Coach (Optional)
                   <textarea rows={4} maxLength={600} value={note} onChange={(e) => setNote(e.target.value)}

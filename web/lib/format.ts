@@ -34,6 +34,13 @@ export function eventName(code: string): string {
   return EVENT_NAMES[code] ?? code.replace(/mH$/, "m Hurdles").replace(/mSC$/, "m Steeple");
 }
 
+/** The events Gressen predicts, shortest first. */
+export const PREDICTED_EVENTS = ["100m", "200m", "400m", "800m", "1600m"];
+
+/** "a", "a or b", "a, b or c". */
+export const listOf = (items: string[], word = "or") =>
+  items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} ${word} ${items[items.length - 1]}`;
+
 export const sexLabel = (s: string) => (s === "F" ? "Girls" : "Boys");
 
 // The demo team is set on its own day (Shell sets it), so forms there start from that day too.

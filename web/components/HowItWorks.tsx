@@ -1,8 +1,8 @@
 /** Longer explanations, tucked behind a link so pages lead with the numbers. */
-export function HowItWorks({ children }: { children: React.ReactNode }) {
+export function HowItWorks({ title = "How This Works", children }: { title?: string; children: React.ReactNode }) {
   return (
     <details className="how">
-      <summary>How This Works</summary>
+      <summary>{title}</summary>
       <div className="muted small">{children}</div>
     </details>
   );

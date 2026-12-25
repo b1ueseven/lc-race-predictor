@@ -4,7 +4,7 @@
 
 import { Wordmark } from "@/components/Brand";
 import { Report } from "@/lib/api";
-import { fmtTime, longDate, windClass } from "@/lib/format";
+import { fmtTime, listOf, longDate, windClass } from "@/lib/format";
 
 function mark(t: number, hand: boolean) {
   return `${fmtTime(t)}${hand ? "h" : ""}`;
@@ -15,6 +15,7 @@ const BEHIND: Record<string, string> = { longer: "longer", shorter: "shorter" };
 export function AthleteReport({ r }: { r: Report }) {
   const a = r.athlete;
   const meta = [a.sex, a.grad_year ? `Class of ${a.grad_year}` : null, a.event_group].filter(Boolean).join(" · ");
+  const first = a.name.split(" ")[0];
   const showMeets = r.options.meets && r.personal_records.some((p) => p.meet);
   return (
     <article className="report">
@@ -74,7 +75,7 @@ export function AthleteReport({ r }: { r: Report }) {
         <section>
           <h2>Predicted Times</h2>
           <table className="report-table">
-            <thead><tr><th>Event</th><th className="num">Today</th><th className="num">Likely Range</th><th className="num">Championship/Tapered</th></tr></thead>
+            <thead><tr><th>Event</th><th className="num">Today</th><th className="num">Likely Range</th><th className="num">Championship/<wbr />Tapered</th></tr></thead>
             <tbody>
               {r.projections.map((p) => (
                 <tr key={p.event}>
@@ -87,8 +88,10 @@ export function AthleteReport({ r }: { r: Report }) {
             </tbody>
           </table>
           <p className="report-fine">
-            Estimates from this athlete&apos;s races in the past year. About 80% of real races landed inside the likely range when these
-            predictions were tested. Championship assumes a rested, peaked race.
+            These are estimates from {first}&apos;s races in the past year, not a limit on what {first} can run, and coaches decide entries and
+            relays, not these times. About 80% of real races landed inside the likely range when these predictions were tested.
+            Championship assumes a rested, peaked race, and how much that helps is an estimate too.
+            {r.unpredicted.length > 0 && <> There are no predictions yet for the {listOf(r.unpredicted)}.</>}
           </p>
         </section>
       )}
@@ -99,9 +102,9 @@ export function AthleteReport({ r }: { r: Report }) {
           <p className="report-callout">
             <b>{r.opportunity.limiter}.</b>{" "}
             {r.opportunity.event
-              ? <>The {r.opportunity.event} is the furthest behind what {a.name.split(" ")[0]}&apos;s {BEHIND[r.opportunity.behind ?? ""] ?? "other"} events suggest.</>
-              : <>{a.name.split(" ")[0]}&apos;s events line up with each other.</>}
-            {" "}This compares marks today. It doesn&apos;t forecast which event will improve most.
+              ? <>The {r.opportunity.event} is the furthest behind what {first}&apos;s {BEHIND[r.opportunity.behind ?? ""] ?? "other"} events suggest.</>
+              : <>{first}&apos;s events line up with each other.</>}
+            {" "}This compares marks today. It isn&apos;t a limit, and it doesn&apos;t forecast which event will improve most.
           </p>
         </section>
       )}

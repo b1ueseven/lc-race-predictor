@@ -146,7 +146,7 @@ def predict_100(
         estimates.append((label, value, WEIGHTS["Recent 100"]))
     for name, w in (("100 PR", pr_100_wind), ("Recent 100", recent_100_wind)):
         if w is not None and w > LEGAL_WIND:
-            warnings.append(f"{name} was wind-aided ({w:+.1f} m/s). It's counted after adjusting to still air.")
+            warnings.append(f"{name} was wind-aided ({w:+.1f} m/s).")
     for label, key, value in (("200 Conversion", "200", pr_200), ("60 Conversion", "60", pr_60),
                               ("400 Conversion", "400", pr_400)):
         if value is not None:
