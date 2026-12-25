@@ -393,6 +393,24 @@ Step-by-step account setup: docs/DEPLOY.md. In short:
   then move to Supabase's client.
 * Web: `API_URL` points the Next.js `/api` proxy at the API server.
 
+### When something doesn't load
+
+Vercel can turn requests away before they reach Gressen (429, or a browser
+check) when one address sends many at once, and a school's coaches often share
+one address. So:
+
+- Links to a single athlete or meet use `prefetch={false}`. Without it, a page
+  quietly loads every athlete it lists: scrolling the demo's Home once sent 34
+  extra requests.
+- `web/lib/api.ts` asks again up to twice, after about 1 and 3 seconds, when
+  loading is turned away or the connection drops. Saves are never sent twice.
+- After that the coach sees a plain message and, for something that didn't
+  load, a Try Again button (`components/LoadError.tsx`). Errors Gressen itself
+  sends keep their own words.
+
+To see what Vercel turned away, open **Firewall** in both `coach-web` and
+`coach-api`.
+
 ## Pasting a season from Athletic.net
 
 Import > **A Season from Athletic.net** (`/import?from=athletic`) takes a team's season results page copied

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { LoadError } from "@/components/LoadError";
 import { api, Progress, ProgressEvent, ProgressPoint, ProgressSeason, RangePoint, TrendName } from "@/lib/api";
 import { eventName, fmtTime, pctChange, timeDiff, usDate, windClass } from "@/lib/format";
 
@@ -64,7 +65,7 @@ export function ProgressPanel({ athleteId, version }: { athleteId: number; versi
     }).catch((e) => setError(e.message));
   }, [athleteId, version]);
 
-  if (error) return <div className="panel"><h2>Progress</h2><div className="err">{error}</div></div>;
+  if (error) return <div className="panel"><h2>Progress</h2><LoadError error={error} /></div>;
   if (!data) return null;
   const ev = data.events.find((e) => e.event === event) ?? null;
 

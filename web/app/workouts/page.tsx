@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LoadError } from "@/components/LoadError";
 import { HowItWorks } from "@/components/HowItWorks";
 import { PageTop } from "@/components/PageTop";
 import Shell, { useMe } from "@/components/Shell";
@@ -165,7 +166,7 @@ function WorkoutsPage() {
     } catch (e) { setError((e as Error).message); }
   }
 
-  if (!data) return error ? <p className="err">{error}</p> : <p className="muted">Loading…</p>;
+  if (!data) return error ? <LoadError error={error} /> : <p className="muted">Loading…</p>;
   const recent = data.recent;
   return (
     <div className="stack practice">

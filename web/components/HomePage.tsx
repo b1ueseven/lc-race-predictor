@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { LoadError } from "@/components/LoadError";
 import { HowItWorks } from "@/components/HowItWorks";
 import CalendarNotice from "@/components/CalendarNotice";
 import FoundingNotice from "@/components/FoundingNotice";
@@ -24,7 +25,7 @@ function Home() {
   const load = () => api<TeamHome>("/team/home").then(setData).catch((e) => setError(e.message));
   useEffect(() => { load(); }, []);
 
-  if (error) return <div className="err">{error}</div>;
+  if (error) return <LoadError error={error} />;
   if (!data) return <div className="muted">Loading…</div>;
   const d = data.definitions;
   const empty = data.stats.athletes === 0;
@@ -99,7 +100,7 @@ function Home() {
               empty={`${who} has a predicted time near their PR yet.`}>
               {closest.map((r) => (
                 <li key={r.athlete_id}>
-                  <Link href={`/athletes/${r.athlete_id}`} className="home-item">
+                  <Link prefetch={false} href={`/athletes/${r.athlete_id}`} className="home-item">
                     <div className="home-item-main">
                       <b>{r.name}</b>
                       <span className="muted small">{r.event_name} · PR {fmtTime(r.pr)} · Predicted {fmtTime(r.predicted)}</span>
@@ -116,7 +117,7 @@ function Home() {
               empty={`No new PRs${group ? ` in ${group}` : ""} in the last month of racing.`}>
               {newPrs.map((r, i) => (
                 <li key={`${r.athlete_id}-${r.event}-${i}`}>
-                  <Link href={`/athletes/${r.athlete_id}`} className="home-item">
+                  <Link prefetch={false} href={`/athletes/${r.athlete_id}`} className="home-item">
                     <div className="home-item-main">
                       <b>{r.name}</b>
                       <span className="muted small">{r.event_name} · {shortDate(r.date)}{r.meet ? ` · ${r.meet}` : ""}</span>
@@ -246,7 +247,7 @@ function NextMeet({ meet }: { meet: TeamHome["next_meet"] }) {
           {longDate(meet.date)} · {meet.venue === "indoor" ? "Indoor" : "Outdoor"} · {meet.entries} {meet.entries === 1 ? "Entry" : "Entries"} · {meet.relays} {meet.relays === 1 ? "Relay" : "Relays"}
         </div>
       </div>
-      <Link href={`/meets/${meet.id}`}><button>{meet.entries || meet.relays ? "Open Meet" : "Plan Entries"}</button></Link>
+      <Link prefetch={false} href={`/meets/${meet.id}`}><button>{meet.entries || meet.relays ? "Open Meet" : "Plan Entries"}</button></Link>
     </>
   );
 }
@@ -273,7 +274,7 @@ function Card({ title, only, count, hint, how, empty, trend, off, children }: {
 function TrendItem({ r }: { r: TrendRow }) {
   return (
     <li>
-      <Link href={`/athletes/${r.athlete_id}`} className="home-item">
+      <Link prefetch={false} href={`/athletes/${r.athlete_id}`} className="home-item">
         <div className="home-item-main">
           <b>{r.name}</b>
           <span className="item-time">{r.event_name} SB <b>{fmtTime(r.season_best)}</b></span>
@@ -373,7 +374,7 @@ function Standards({ views, windowPct, onChange }: { views: StandardView[]; wind
             {s.met.length > 0 && (
               <div className="chips">
                 {(allMet.has(s.id) ? s.met : s.met.slice(0, LIST_SHOWN)).map((m) => (
-                  <Link key={m.athlete_id} href={`/athletes/${m.athlete_id}`} className="chip met" title="Season Best">
+                  <Link key={m.athlete_id} prefetch={false} href={`/athletes/${m.athlete_id}`} className="chip met" title="Season Best">
                     ✓ {m.name} {fmtTime(m.season_best)}
                   </Link>
                 ))}
@@ -387,7 +388,7 @@ function Standards({ views, windowPct, onChange }: { views: StandardView[]; wind
             {s.close.length > 0 ? (
               <SeeAll noun=" Close" items={s.close.map((c) => (
                   <li key={c.athlete_id}>
-                    <Link href={`/athletes/${c.athlete_id}`} className="home-item">
+                    <Link prefetch={false} href={`/athletes/${c.athlete_id}`} className="home-item">
                       <div className="home-item-main">
                         <b>{c.name}</b>
                         <span className="muted small">

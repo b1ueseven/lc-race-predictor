@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { LoadError } from "@/components/LoadError";
 import { LetterMark, Wordmark } from "@/components/Brand";
 import { DemoBar } from "@/components/Demo";
-import { api, Me } from "@/lib/api";
+import { api, ApiError, Me } from "@/lib/api";
 import { syncAccountTheme, ThemePicker } from "@/components/Theme";
 import { setDemoDay } from "@/lib/format";
 import { imageUrl } from "@/lib/images";
@@ -85,12 +86,16 @@ export function initials(name: string) {
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
+  const [error, setError] = useState("");
   const path = usePathname() ?? "";
 
   useEffect(() => {
     api<Me>("/auth/me")
       .then((m) => { setDemoDay(m.demo_today ?? null); setMe(m); if (!m.demo_today) syncAccountTheme(m.theme); })
-      .catch(() => (window.location.href = "/login"));
+      .catch((e) => {
+        if (e instanceof ApiError && e.status === 401) window.location.href = "/login";
+        else setError((e as Error).message); // still logged in, so say so instead of asking for the password
+      });
     // The home page's editor announces a new logo or team name.
     const reload = () => api<Me>("/auth/me").then(setMe).catch(() => {});
     window.addEventListener("team-logo", reload);
@@ -103,6 +108,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     window.location.href = demo ? "/" : "/login";
   }
 
+  if (!me && error) return <div className="page"><LoadError error={error} /></div>;
   if (!me) return <div className="page muted">Loading…</div>;
   if (me.temporary_password) {
     return (

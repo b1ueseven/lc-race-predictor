@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { LoadError } from "@/components/LoadError";
 import { HowItWorks } from "@/components/HowItWorks";
 import { PageTop } from "@/components/PageTop";
 import Shell from "@/components/Shell";
@@ -102,7 +103,7 @@ function EntryPicker({ plan, meta, onAdded }: { plan: MeetPlan; meta: Meta; onAd
   const [q, setQ] = useState("");
 
   const load = useCallback(() => {
-    setRows(null);
+    setRows(null); setError("");
     api<Candidate[]>(`/meets/${plan.id}/candidates?event=${encodeURIComponent(event)}&sex=${sex}`)
       .then(setRows).catch((e) => setError(e.message));
   }, [plan.id, event, sex]);
@@ -141,7 +142,7 @@ function EntryPicker({ plan, meta, onAdded }: { plan: MeetPlan; meta: Meta; onAd
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Athletes" style={{ width: 180 }} />
       </div>
       <p className="muted small">Fastest predicted first. Events Gressen doesn&apos;t predict yet are ranked by season best.</p>
-      {!rows ? <p className="muted">Loading…</p> : (
+      {!rows ? (error ? <LoadError error={error} onRetry={load} /> : <p className="muted">Loading…</p>) : (
         <div className="table-scroll" style={{ maxHeight: 380, overflowY: "auto" }}><table>
           <thead><tr><th></th><th>Athlete</th><th className="num">Predicted</th><th className="num">Season Best</th><th className="num hide-mobile">Best (Past Year)</th></tr></thead>
           <tbody>
@@ -164,7 +165,7 @@ function EntryPicker({ plan, meta, onAdded }: { plan: MeetPlan; meta: Meta; onAd
       <div className="row" style={{ marginTop: 12 }}>
         <button disabled={!picked.size} onClick={add}>Add {picked.size || ""} to {eventName(event)}</button>
       </div>
-      {error && <p className="err">{error}</p>}
+      {error && rows && <p className="err">{error}</p>}
     </>
   );
 }
@@ -307,7 +308,7 @@ function MeetPrs({ rows }: { rows: MeetEntryRow[] }) {
       <ul>
         {(all ? ranked : ranked.slice(0, PRS_SHOWN)).map((r) => (
           <li key={r.id}>
-            <Link href={`/athletes/${r.athlete_id}`}>
+            <Link prefetch={false} href={`/athletes/${r.athlete_id}`}>
               <span className="meet-pr-who"><b>{r.name}</b><span className="muted small">{eventName(r.event)}</span></span>
               <span className="meet-pr-time"><b className={windClass(r.result_wind)}>{fmtTime(r.result)}</b><span className="good-text small">{prGain(r.pr_gain ?? 0)} faster</span></span>
             </Link>
@@ -388,7 +389,7 @@ function Entries({ plan, reload, open, setOpen }: {
                 <tr key={r.id} className={raced && r.pr ? "pr-row" : undefined}>
                   <td className={`muted${raced ? " hide-mobile" : ""}`}>{i + 1}</td>
                   <td className="lead">
-                    <Link href={`/athletes/${r.athlete_id}`}>{r.name}</Link>{!raced && <EventsBadge n={r.events_at_meet} limit={plan.event_limit} />}
+                    <Link prefetch={false} href={`/athletes/${r.athlete_id}`}>{r.name}</Link>{!raced && <EventsBadge n={r.events_at_meet} limit={plan.event_limit} />}
                     {raced && (
                       <div className="show-mobile small muted">
                         {r.predicted !== null && <>Predicted {fmtTime(r.predicted)}{plan.upcoming && r.error !== null && ` · ${timeDiff(r.error)}`}</>}
@@ -539,6 +540,7 @@ function Relays({ plan, reload, open, setOpen }: {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [options, setOptions] = useState<Record<string, Candidate[]>>({});
+  const [legsError, setLegsError] = useState(""); // the leg menus didn't load
 
   const needed = useMemo(() => Array.from(new Set(plan.relay_teams.map((t) => `${t.leg_event}|${t.sex}`))), [plan.relay_teams]);
   const neededKey = needed.join(",");
@@ -547,7 +549,7 @@ function Relays({ plan, reload, open, setOpen }: {
     Promise.all(needed.map((k) => {
       const [ev, s] = k.split("|");
       return api<Candidate[]>(`/meets/${plan.id}/candidates?event=${ev}&sex=${s}`).then((rows) => [k, rows] as const);
-    })).then((pairs) => setOptions(Object.fromEntries(pairs))).catch((e) => setError(e.message));
+    })).then((pairs) => { setOptions(Object.fromEntries(pairs)); setLegsError(""); }).catch((e) => setLegsError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan.id, neededKey]);
 
@@ -582,6 +584,7 @@ function Relays({ plan, reload, open, setOpen }: {
           <button>Add and Fill Fastest</button>
         </div>
         {error && <p className="err">{error}</p>}
+        {legsError && <LoadError error={legsError} />}
         {note && <p className="small">{note}</p>}
         <p className="muted small" style={{ margin: "10px 0 0" }}>Fills the four fastest predicted legs. The order is yours to change.</p>
         <HowItWorks>
@@ -624,7 +627,7 @@ function MeetPage() {
   const [error, setError] = useState("");
 
   const load = useCallback(() => api<MeetPlan>(`/meets/${id}`).then(setPlan).catch((e) => setError(e.message)), [id]);
-  useEffect(() => { load(); api<Meta>("/meta").then(setMeta); }, [load]);
+  useEffect(() => { load(); api<Meta>("/meta").then(setMeta).catch((e) => setError(e.message)); }, [load]);
 
   async function save(e: React.FormEvent) {
     e.preventDefault(); if (!editing) return; setError("");
@@ -641,7 +644,7 @@ function MeetPage() {
     router.push("/meets");
   }
 
-  if (!plan || !meta) return error ? <p className="err">{error}</p> : <p className="muted">Loading…</p>;
+  if (!plan || !meta) return error ? <LoadError error={error} /> : <p className="muted">Loading…</p>;
   const relayCount = plan.relay_teams.length;
   const raced = plan.date <= plan.today;
   const addEntries = <AddEntries plan={plan} meta={meta} onAdded={(key) => { setOpenEvents((s) => new Set(s).add(key)); load(); }} />;

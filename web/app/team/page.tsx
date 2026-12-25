@@ -231,7 +231,7 @@ function SharedReports() {
           <tbody>
             {links.map((l) => (
               <tr key={l.id} className={l.status === "on" ? undefined : "dim"}>
-                <td><Link href={`/athletes/${l.athlete_id}/report`}>{l.athlete_name}</Link>
+                <td><Link prefetch={false} href={`/athletes/${l.athlete_id}/report`}>{l.athlete_name}</Link>
                   <div className="show-mobile small muted">{[l.label, SHARE_STATUS[l.status]].filter(Boolean).join(" · ")}</div></td>
                 <td className="small hide-mobile">{l.label ?? ""}</td>
                 <td className="small nowrap hide-mobile">{l.created_at ? longDate(l.created_at) : ""}{l.created_by ? ` · ${l.created_by}` : ""}</td>

@@ -2,6 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { LoadError } from "@/components/LoadError";
 import { GroupFields, groupLabel } from "@/components/EventGroups";
 import { PageTop } from "@/components/PageTop";
 import Shell from "@/components/Shell";
@@ -98,7 +99,7 @@ function AthletePage() {
   const loadCoach = useCallback(() => api<CoachView>(`/athletes/${id}/coach`).then(setCoachView)
     .catch((e) => setError(e.message)), [id]);
 
-  useEffect(() => { loadInfo(); loadCoach(); api<Meta>("/meta").then(setMeta); }, [loadInfo, loadCoach]);
+  useEffect(() => { loadInfo(); loadCoach(); api<Meta>("/meta").then(setMeta).catch((e) => setError(e.message)); }, [loadInfo, loadCoach]);
   useEffect(() => { loadPreds(); }, [loadPreds]);
   useEffect(() => { loadHist(); }, [loadHist]);
 
@@ -122,7 +123,7 @@ function AthletePage() {
     afterChange(r.predictions);
   }
 
-  if (error) return <div className="err">{error}</div>;
+  if (error) return <LoadError error={error} />;
   if (!info || !meta) return <div className="muted">Loading…</div>;
   const a = info.athlete;
   const isCurrent = seasonId === info.current_season_id;
