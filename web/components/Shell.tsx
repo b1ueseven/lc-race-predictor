@@ -10,6 +10,7 @@ import { syncAccountTheme, ThemePicker } from "@/components/Theme";
 import { setDemoDay } from "@/lib/format";
 import { imageUrl } from "@/lib/images";
 import { PasswordForm } from "@/components/PasswordForm";
+import { AgreeForm } from "@/components/Terms";
 
 const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext);
@@ -115,6 +116,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
+  if (me.must_agree) return <AgreeForm me={me} onDone={setMe} logout={logout} />;
   return (
     <MeContext.Provider value={me}>
       {me.demo_today && <DemoBar today={me.demo_today} />}

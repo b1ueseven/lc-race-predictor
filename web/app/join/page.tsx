@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Wordmark } from "@/components/Brand";
 import { DemoButton } from "@/components/Demo";
+import { AgreeBox } from "@/components/Terms";
 import { ThemePicker } from "@/components/Theme";
 import { api } from "@/lib/api";
-import { freeLength, FoundingOffer, SignupInfo } from "@/lib/founding";
+import { freeLength, FoundingOffer, SignupInfo, useSignupInfo } from "@/lib/founding";
 
 type Spot = { team_name: string; name: string; email: string; free_months: number };
 
@@ -98,6 +99,7 @@ function Ask({ offer }: { offer: FoundingOffer }) {
 }
 
 function SetUp({ token, spot }: { token: string; spot: Spot }) {
+  const terms = useSignupInfo()?.terms_version;
   const [form, setForm] = useState({ team_name: spot.team_name, name: spot.name, password: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -107,7 +109,7 @@ function SetUp({ token, spot }: { token: string; spot: Spot }) {
     e.preventDefault();
     setBusy(true); setError("");
     try {
-      await api("/founding/setup", { method: "POST", json: { ...form, token } });
+      await api("/founding/setup", { method: "POST", json: { ...form, token, terms_version: terms ?? "" } });
       window.location.href = "/";
     } catch (err) { setError((err as Error).message); setBusy(false); }
   }
@@ -126,10 +128,10 @@ function SetUp({ token, spot }: { token: string; spot: Spot }) {
         <label>Password (at least 10 characters)
           <input type="password" value={form.password} onChange={set("password")} required minLength={10} maxLength={200} autoComplete="new-password" />
         </label>
-        <p className="muted small" style={{ margin: 0 }}>
+        {terms ? <AgreeBox head /> : <p className="muted small" style={{ margin: 0 }}>
           Creating a team includes its races and workouts, with names removed, in the data that improves everyone&apos;s
           predictions. Other teams never see your athletes. You can turn this off anytime in Team Settings.
-        </p>
+        </p>}
         {error && <div className="err" role="alert">{error}</div>}
         <button type="submit" disabled={busy} style={{ marginTop: 4 }}>Create Team</button>
       </form>

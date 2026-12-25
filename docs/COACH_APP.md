@@ -517,6 +517,21 @@ on wide screens and phones, and it can be changed later without
 uploading again. Any coach
 on the team can edit the page; renaming the team stays head coach only.
 
+## Terms of Use and Privacy Policy
+
+Switched off until an attorney has checked the wording and Britt approves it (`server/coach_api/terms.py`). To switch it
+on, add the approved wording as `server/coach_api/legal/terms.md` and `privacy.md` (headings, paragraphs, lists, bold and
+links only) and set `terms.VERSION` to the day it takes effect. A test fails while the wording still has [brackets]. Then:
+
+* `/terms` and `/privacy` open for anyone, linked from the front page, Your Account and Team Settings.
+* Creating a team, by invite code or a founding team link, needs a ticked box. The server refuses without it.
+* Coaches who already have an account are asked once, before any page opens, and again whenever `VERSION` changes. A
+  head coach who doesn't agree can still download or delete the team from there.
+* Each agreement is a row in `terms_agreements`: coach, role, team, version, time, and a hash of the exact wording. It's in
+  the team's download and is deleted with the team. It stays, with the name, when a coach is removed.
+* Every team's data is in the models, so Team Settings has no switch. A team that had opted out is included once its head
+  coach agrees, and the page they agree on says so.
+
 ## How the models learn from every team
 
 Every night (`/models/nightly` in `vercel.json`, 2-3 AM Pacific) the server looks for new or changed races and

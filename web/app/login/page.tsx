@@ -6,6 +6,7 @@ import { Wordmark } from "@/components/Brand";
 import { DemoButton } from "@/components/Demo";
 import { api, Me } from "@/lib/api";
 import { SignupInfo } from "@/lib/founding";
+import { AgreeBox } from "@/components/Terms";
 import { syncAccountTheme, ThemePicker } from "@/components/Theme";
 
 export default function LoginPage() {
@@ -14,12 +15,14 @@ export default function LoginPage() {
   const [inviteRequired, setInviteRequired] = useState(false);
   const [bySpot, setBySpot] = useState(false);  // new teams request a spot on /join instead
   const [emailReset, setEmailReset] = useState(false);
+  const [terms, setTerms] = useState<string | null>(null);
   useEffect(() => {
     const signup = new URLSearchParams(window.location.search).has("signup");  // from the front page
     if (signup) setMode("signup");
     api<SignupInfo>("/auth/signup-info").then((r) => {
       setInviteRequired(r.invite_required);
       setEmailReset(r.email_reset);
+      setTerms(r.terms_version);
       setBySpot(!!r.founding);
       if (r.founding && signup) window.location.replace("/join");
     }).catch(() => {});
@@ -38,7 +41,7 @@ export default function LoginPage() {
         const me = await api<Me>("/auth/login", { method: "POST", json: { email: form.email, password: form.password } });
         if (me.theme) syncAccountTheme(me.theme);  // the coach's own color, before the next page paints
       } else {
-        await api("/auth/signup", { method: "POST", json: form });
+        await api("/auth/signup", { method: "POST", json: { ...form, terms_version: terms ?? "" } });
       }
       window.location.href = "/";
     } catch (err) {
@@ -81,12 +84,12 @@ export default function LoginPage() {
             minLength={mode === "signup" ? 10 : undefined}
             autoComplete={mode === "login" ? "current-password" : "new-password"} />
         </label>
-        {mode === "signup" && (
+        {mode === "signup" && (terms ? <AgreeBox head /> : (
           <p className="muted small" style={{ margin: 0 }}>
             Creating a team includes its races and workouts, with names removed, in the data that improves everyone&apos;s
             predictions. Other teams never see your athletes. You can turn this off anytime in Team Settings.
           </p>
-        )}
+        ))}
         {error && <div className="err">{error}</div>}
         <button type="submit" disabled={busy} style={{ marginTop: 4 }}>{mode === "login" ? "Login" : "Create Team"}</button>
       </form>

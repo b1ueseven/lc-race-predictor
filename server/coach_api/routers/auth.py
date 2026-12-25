@@ -11,17 +11,18 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import founding, login_limit, mailer
+from .. import founding, login_limit, mailer, terms
 from ..config import settings
 from ..db import get_app_db, get_db
 from ..demo import DEMO_COOKIE, demo_today
 from ..models import Coach, CoachSecurity, CoachSettings, Membership, Team, TeamProfile
 from ..schemas import (
-    CoachIn, ForgotPassword, Login, Me, PasswordChange, PasswordReset, ResetByEmail, Signup, TeamPatch, ThemeIn,
+    Agree, CoachIn, ForgotPassword, Login, Me, PasswordChange, PasswordReset, ResetByEmail, Signup, TeamPatch, ThemeIn,
 )
 from ..security import (
     COOKIE, DEVICE_COOKIE, DEVICE_DAYS, NO_ACCOUNT_HASH, RESET_MINUTES, Ctx, coach_from_reset_token, current,
-    hash_password, head_coach, known_device, make_device_token, make_reset_token, make_token, set_password, signed_in, verify_password,
+    hash_password, head_coach, known_device, make_device_token, make_reset_token, make_token, own_password, set_password, signed_in,
+    verify_password,
 )
 from ..team_data import forget_coaches
 
@@ -55,6 +56,8 @@ def _me(ctx: Ctx, db: Session | None = None) -> Me:
               team_name=ctx.membership.team.name, role=ctx.membership.role,
               share_for_models=ctx.membership.team.share_for_models, theme=_theme(db, ctx.coach.id),
               team_logo=_logo(db, ctx.team_id), temporary_password=ctx.temporary_password,
+              terms_version=terms.VERSION,
+              must_agree=db is not None and not ctx.demo and not terms.agreed(db, ctx.coach.id, ctx.team_id),
               owner=founding.is_owner(ctx), founding_until=founding.free_until(db, ctx.team_id),
               demo_today=demo_today() if ctx.demo else None)
 
@@ -71,8 +74,9 @@ def _local_only():
         raise HTTPException(400, "Accounts are managed by the sign-in provider.")
 
 
-def new_team(db: Session, team_name: str, name: str, email: str, password: str) -> Membership:
-    """A new team with its head coach. The caller commits."""
+def new_team(db: Session, team_name: str, name: str, email: str, password: str, terms_version: str) -> Membership:
+    """A new team with its head coach, who agreed to terms_version. The caller commits."""
+    terms.check(terms_version)
     if db.scalar(select(Coach).where(Coach.email == email)):
         raise HTTPException(409, "An account with that email already exists.")
     team = Team(name=team_name.strip())
@@ -80,6 +84,7 @@ def new_team(db: Session, team_name: str, name: str, email: str, password: str) 
     m = Membership(team=team, coach=coach, role="head")
     db.add(m)
     db.flush()
+    terms.record(db, coach, m)
     return m
 
 
@@ -97,7 +102,7 @@ def signup(body: Signup, request: Request, response: Response, db: Session = Dep
         raise HTTPException(403, "New teams start by requesting a spot.")
     if settings.signup_code and not hmac.compare_digest(body.invite_code.strip(), settings.signup_code):
         raise HTTPException(403, "That invite code isn't right. Ask whoever invited you for a new one.")
-    m = new_team(db, body.team_name, body.name, body.email, body.password)
+    m = new_team(db, body.team_name, body.name, body.email, body.password, body.terms_version)
     db.commit()
     return start_session(request, response, m, db)
 
@@ -155,7 +160,7 @@ def signup_info(db: Session = Depends(get_app_db)):
     o = founding.offer(db)
     offer = {"spots": o.spots, "free_months": o.free_months, "full": founding.taken(db) >= o.spots} if o.open else None
     return {"invite_required": bool(settings.signup_code), "founding": offer,
-            "email_reset": _reset_ready()}
+            "email_reset": _reset_ready(), "terms_version": terms.VERSION}
 
 
 FORGOT_SECONDS = 2.0
@@ -214,6 +219,15 @@ def me(ctx: Ctx = Depends(signed_in), db: Session = Depends(get_db)):
     return _me(ctx, db)
 
 
+@router.post("/agree", response_model=Me)
+def agree(body: Agree, ctx: Ctx = Depends(own_password), db: Session = Depends(get_db)):
+    """A coach who already has an account agrees to the terms in use now."""
+    terms.check(body.terms_version)
+    terms.record(db, ctx.coach, ctx.membership)
+    db.commit()
+    return _me(ctx, db)
+
+
 @router.put("/theme", response_model=ThemeIn)
 def save_theme(body: ThemeIn, ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
     """The coach's accent color and light/dark mode, saved to their account so it follows them."""
@@ -229,6 +243,8 @@ def save_theme(body: ThemeIn, ctx: Ctx = Depends(current), db: Session = Depends
 
 @router.patch("/team", response_model=Me)
 def update_team(body: TeamPatch, ctx: Ctx = Depends(head_coach), db: Session = Depends(get_db)):
+    if terms.VERSION is not None and body.share_for_models is False:
+        raise HTTPException(409, "Every team's races and workouts are included. It's part of the Terms of Use.")
     team = db.get(Team, ctx.team_id)
     for k, v in body.model_dump(exclude_unset=True).items():
         if v is not None:

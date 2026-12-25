@@ -8,6 +8,7 @@ import { RaceChart } from "@/components/ProgressChart";
 import { ThemePicker } from "@/components/Theme";
 import { TrendPct } from "@/components/Trend";
 import { Profile, ProgressEvent, TrendName, TrendRow } from "@/lib/api";
+import { TermsLinks } from "@/components/Terms";
 import { freeLength, useSignupInfo } from "@/lib/founding";
 import { eventName, fmtTime } from "@/lib/format";
 import { DATA, VERSUS } from "@/lib/front-numbers";
@@ -242,6 +243,7 @@ export default function FrontPage() {
         Athletes shown here are made up. College club results: {" "}
         <a href="https://zenodo.org/records/17917357">National Running Club Database</a> (Karr, Darden and Pell, 2026),{" "}
         <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+        {info?.terms_version && <> <TermsLinks /></>}
       </footer>
       <div className="front-sign"><div><Wordmark decorative /></div></div>
     </div>

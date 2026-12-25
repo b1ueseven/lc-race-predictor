@@ -1111,3 +1111,13 @@ button.chip { background: none; font-weight: 500; }
 .founding-who { display: flex; flex-direction: column; min-width: 0; }
 .founding-who b { font-size: 17.5px; font-weight: 700; line-height: 1.35; }
 @media (max-width: 700px) { .founding-list li { flex-direction: column; align-items: stretch; } }
+
+/* Terms of Use and Privacy Policy. */
+label.agree { align-items: flex-start; gap: 10px; }
+label.agree input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; }
+label.agree a, .legal a:not(.auth-brand) { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.page.legal { --page: 760px; padding-top: 32px; }
+.legal h1 { font-size: 36px; margin: 36px 0 12px; }
+.legal h2 { margin: 36px 0 8px; }
+.legal :is(p, ul, ol) { margin: 0 0 14px; line-height: 1.6; }
+.legal li { margin-bottom: 8px; }

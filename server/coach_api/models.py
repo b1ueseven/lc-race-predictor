@@ -435,6 +435,22 @@ class ModelUpdate(Base):
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class TermsAgreement(Base):
+    """One coach agreeing to one version of the Terms of Use and Privacy Policy (terms.py).
+
+    The name is kept as it was, so the team still has its record after that coach is removed.
+    """
+    __tablename__ = "terms_agreements"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
+    coach_id: Mapped[int | None] = mapped_column(ForeignKey("coaches.id", ondelete="SET NULL"), index=True)
+    coach_name: Mapped[str] = mapped_column(String(200))
+    role: Mapped[str] = mapped_column(String(20))
+    version: Mapped[str] = mapped_column(String(40))
+    digest: Mapped[str] = mapped_column(String(64))  # of the exact wording
+    agreed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class KeptTotals(Base):
     """The influence of every deleted team on the models, as one set of totals (learning.keep). No rows, names or teams."""
     __tablename__ = "kept_totals"

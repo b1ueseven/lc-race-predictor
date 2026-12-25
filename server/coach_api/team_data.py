@@ -25,7 +25,7 @@ SKIP_TABLES = {"memberships"}  # in coaches.csv, with names
 SKIP_COLUMNS = {("share_links", "token")}
 # File names in the app's words, where the table's own name isn't.
 FILES = {"marks": "races", "coach_picks": "coach-predictions", "team_standards": "qualifying-marks",
-         "prediction_snapshots": "saved-predictions", "share_links": "shared-reports", "workout_efforts": "workout-effort"}
+         "prediction_snapshots": "saved-predictions", "share_links": "shared-reports", "terms_agreements": "agreements", "workout_efforts": "workout-effort"}
 
 README = """{team}: everything stored in Gressen on {day}
 
