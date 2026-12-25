@@ -3,8 +3,8 @@
 Splits the races behind reports/public_numbers.md by boys and girls, grade, speed, and how much the athlete had
 raced the event before. Two things make it a fairer test than one overall number:
 
-* **Left-out teams.** Each team is predicted with the high school correction and the first-race range and shift
-  refitted on the other nine, so no team is scored by a fit that saw it. The general models under them come from
+* **Left-out teams.** Each team is predicted with the high school correction, the likely ranges and the first-race
+  shift refitted on the other nine, so no team is scored by a fit that saw it. The general models under them come from
   college club results and never saw a high school race.
 * **Known beforehand.** Every group is decided from what was known before the race. Speed goes by the predicted
   time, never the result: sorting by results would put each athlete's good days in the fast group and their bad
@@ -39,9 +39,9 @@ import numpy as np
 
 from racepred.db import connect
 from racepred.models import hs_middle, live
-from racepred.validation import hs_seasons, season_openers
+from racepred.validation import hs_seasons, likely_range as range_fit, season_openers
 from racepred.validation.hs_seasons import EVENTS, _fat
-from server.coach_api.predictions import LOOKBACK_DAYS, MODEL_VERSION, predict_all
+from server.coach_api.predictions import LOOKBACK_DAYS, MODEL_VERSION, Inputs, predict_all, range_case
 
 SEXES = {"M": "Boys", "F": "Girls"}
 SPEEDS = ("Fastest tenth", "Rest of the fastest third", "Middle third", "Slowest third")
@@ -68,6 +68,8 @@ class Race:
     n_year: int         # races in the event in the year before
     this_season: bool   # already raced it this season
     speed: str = ""
+    case: str = ""      # which range the app uses (predictions.range_case)
+    n_case: int = 0
 
     @property
     def miss(self) -> float:
@@ -113,11 +115,12 @@ def predict_team(job) -> tuple[list[Race], int]:
             if p is None:
                 unpredicted += 1
                 continue
+            case, n_case = range_case(t.event, Inputs(prior, [], t.date))
             same = [m for m in prior if m.venue != "xc" and m.event == t.event]
             year = [_fat(m) for m in same if (t.date - m.date).days <= LOOKBACK_DAYS]
             out.append(Race(aid, team, sex, grade_of.get((aid, t.date.year)), t.event, t.date.year, t.mark,
                             p["prediction"], p["range_low"], p["range_high"], min(year, default=None), len(year),
-                            any(m.date.year == t.date.year for m in same)))
+                            any(m.date.year == t.date.year for m in same), case=case, n_case=n_case))
     return out, unpredicted
 
 
@@ -133,7 +136,8 @@ def weights_without(cases: list[hs_seasons.Case], team: str) -> dict:
                                             hs_seasons._opener_features, hs_seasons.opener_base)
         middle[event] = {k: [float(x) for x in w] for k, w in fits.items() if w is not None}
     hs_seasons.cross_validate(rest)  # the opener fit is made on races its own 800/1600 correction never saw
-    return {"hs_middle": middle, "season_opener": season_openers.fit(season_openers.build(rest))}
+    return {"hs_middle": middle, "season_opener": season_openers.fit(season_openers.build(rest)),
+            "likely_range": {}}  # the general models' ranges for now; run() fits this one on the predictions
 
 
 def _cases(job) -> list[hs_seasons.Case]:
@@ -144,8 +148,11 @@ def _refit(job) -> dict:
     return weights_without(*job)
 
 
-def run(conn, shipped: bool = False) -> tuple[list[Race], int]:
-    """(every race predicted, races with nothing earlier to predict from)."""
+def run(conn, shipped: bool = False, ranges: bool = True) -> tuple[list[Race], int]:
+    """(every race predicted, races with nothing earlier to predict from).
+
+    shipped: with the app's weights instead of leaving each team out. ranges=False: without likely_range.
+    """
     hist, info = hs_seasons.load(conn)
     grade_of = grades(conn)
     teams = sorted({t for t, sex in info.values()})
@@ -159,6 +166,8 @@ def run(conn, shipped: bool = False) -> tuple[list[Race], int]:
         jobs = [(*parts[t], grade_of, w) for t, w in zip(teams, weights)]
         done = pool.map(predict_team, jobs, chunksize=1)
     races = [r for got, _ in done for r in got]
+    if ranges and not shipped:
+        races = range_fit.leave_one_team_out(races)
     set_speed(races)
     return races, sum(n for _, n in done)
 

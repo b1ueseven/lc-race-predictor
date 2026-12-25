@@ -213,7 +213,11 @@ app over the whole team: every logged 100/200/400/800/1600 against the Current F
 from the same replay as "Prediction vs result". Filters: season, event, boys or girls. Inactive and graduated athletes count.
 
 * **Average miss** is in seconds within one event and a share of the race time when events are mixed.
-* **In range** should be near 80%, which is what the range is built to hold.
+* **In range** should be near 80%, which is what the range is built to hold. How wide it is depends on event, sex, the
+  athlete's speed and whether they've raced the event more than once (`racepred/models/likely_range.py`), or on the
+  first-race-of-the-season fit until the event is raced that season. Refit after the models change with
+  `python -m racepred.validation.likely_range --hs data/hs_athletic.db --out reports/likely_range_v1.md --weights-out racepred/models/likely_range_weights.json`,
+  then rerun the two reports below. The nightly learning never changes these ranges.
 * **By Athlete** splits the same races four ways, one at a time: when they last ran the event (earlier this season, a
   previous season within the past year, never or over a year ago, so predicted from other events), grade that school year
   (needs a graduation year), boys and girls, and speed (thirds of the team's races in each event and sex, by predicted

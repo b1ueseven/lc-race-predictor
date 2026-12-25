@@ -136,10 +136,10 @@ RATIOS: dict[str, dict[str, dict[str, float]]] = {
           "hurdles": {"100mH": 1, "300mH": 2.98, "200m": 1.71}},
 }
 # How much races vary, set so the app does about as well on the demo as it does on real high school results
-# (reports/public_numbers.md: average miss 2.1%, 82% in range). Tidier races would flatter it.
-FORM = .010
-SPRINT_SPREAD = .013
-DISTANCE_SPREAD = .019
+# (reports/public_numbers.md: average miss 2.1%, 80% in range). Tidier races would flatter it.
+FORM = .008
+SPRINT_SPREAD = .012
+DISTANCE_SPREAD = .017
 OFF_DAYS = .12
 
 INDOOR = {"100m": ("60m", {"M": .643, "F": .642})}  # indoors the 100 is a 60
