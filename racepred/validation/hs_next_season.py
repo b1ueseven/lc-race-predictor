@@ -45,6 +45,7 @@ class Case:
     sb: float
     prev: float | None
     xc: float | None
+    athlete: str = ""
 
 
 def build_cases(hist, info) -> list[Case]:
@@ -64,7 +65,7 @@ def build_cases(hist, info) -> list[Case]:
             prev, xc5 = ns.inputs(event, track, xc, season, ns.dt.date(season, 2, 28))
             if prev is None and xc5 is None:
                 continue
-            cases.append(Case(team, sex, event, season, min(times), prev, xc5))
+            cases.append(Case(team, sex, event, season, min(times), prev, xc5, aid))
     return cases
 
 
@@ -85,16 +86,20 @@ def fit(cases, case) -> np.ndarray:
     return w
 
 
-def held_out(cases, case) -> np.ndarray:
-    """Actual minus predicted for every case, each team predicted by a fit on the others."""
+def held_out_cases(cases, case) -> list[tuple[Case, float]]:
+    """(case, actual minus predicted), each team predicted by a fit on the others."""
     out = []
     for team in sorted({c.team for c in cases}):
         train = [c for c in cases if c.team != team]
         if len(train) < 30:
             continue
         w = fit(train, case)
-        out += [c.sb - float(np.array(FEATURES[case](c)) @ w) for c in cases if c.team == team]
-    return np.array(out)
+        out += [(c, c.sb - float(np.array(FEATURES[case](c)) @ w)) for c in cases if c.team == team]
+    return out
+
+
+def held_out(cases, case) -> np.ndarray:
+    return np.array([miss for _, miss in held_out_cases(cases, case)])
 
 
 def run(cases):
@@ -170,6 +175,12 @@ def report(rows, n_teams, n_cases) -> str:
     return "\n".join(out)
 
 
+def export_weights(weights: dict, cases: list[Case], path: Path) -> None:
+    note = (f"Fitted on {len({c.team for c in cases})} high school teams' de-identified results "
+            f"({len(cases)} spring season bests); see reports/hs_next_season_v1.md.")
+    path.write_text(json.dumps({**weights, "_note": note}, indent=1) + "\n")
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--db", type=Path, required=True)
@@ -184,9 +195,7 @@ def main(argv=None) -> None:
     if a.out:
         a.out.write_text(text)
     if a.weights_out:
-        weights["_note"] = (f"Fitted on {len({c.team for c in cases})} high school teams' de-identified season "
-                            f"pages ({len(cases)} spring season bests); see reports/hs_next_season_v1.md.")
-        a.weights_out.write_text(json.dumps(weights, indent=1) + "\n")
+        export_weights(weights, cases, a.weights_out)
 
 
 if __name__ == "__main__":

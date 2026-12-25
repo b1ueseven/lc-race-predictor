@@ -145,8 +145,8 @@ function TeamPage() {
         </p>
         <HowItWorks>
           Names, athlete IDs, notes, meet names, and team names are removed first. What stays is each time and its date, workout
-          details, Boys/Girls, and grad year. Other teams never see your roster or your athletes. If you turn this off, your
-          team is left out of every model update after that. Models already in use don&apos;t change until their next update.
+          details, Boys/Girls, and grad year, with a code in place of each athlete and team. Other teams never see your roster or your athletes. If you turn this off, what
+          your coaches add here is left out of every model update after that. Models already in use don&apos;t change until their next update.
         </HowItWorks>
         {isHead ? (
           <label className="check" style={{ marginTop: 12 }}>
@@ -155,6 +155,10 @@ function TeamPage() {
           </label>
         ) : (
           <p className="small" style={{ margin: "12px 0 0" }}>This team&apos;s data is {share ? "included" : "not included"}.</p>
+        )}
+        {me?.model_owner && (
+          <p style={{ margin: "14px 0 0" }}><a href="/api/training/export" download>Download Model Data</a>{" "}
+            <span className="small muted">Every included team, names removed. Only you see this.</span></p>
         )}
         {shareMsg && <p className="ok" role="status">{shareMsg}</p>}
         {shareError && <p className="err">{shareError}</p>}
