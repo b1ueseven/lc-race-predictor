@@ -59,7 +59,7 @@ function PickForm({ athleteId, meta, onSaved, picks }: { athleteId: number; meta
           <div className="form two">
             <label>Event
               <select value={f.event} onChange={(e) => setF({ ...f, event: e.target.value })}>
-                {meta.events.map((ev) => <option key={ev.code} value={ev.code}>{ev.name}</option>)}
+                {meta.events.map((ev) => <option key={ev.code} value={ev.code}>{eventName(ev.code)}</option>)}
               </select>
             </label>
             <label>Your Time<input value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} placeholder="51.80" required /></label>

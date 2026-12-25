@@ -10,7 +10,7 @@ import { TeamGraph } from "@/components/TeamGraph";
 import { TeamHero } from "@/components/TeamHero";
 import { TrendPct } from "@/components/Trend";
 import { api, GroupSummary, Meta, Standard, StandardView, TeamHome, TrendName, TrendRow } from "@/lib/api";
-import { fmtTime, longDate, parseTime, sexLabel, shortDate, timeDiff, windClass } from "@/lib/format";
+import { eventName, fmtTime, longDate, parseTime, sexLabel, shortDate, timeDiff, windClass } from "@/lib/format";
 
 const TRENDS: { key: TrendName; title: string }[] = [
   { key: "improving", title: "Improving" }, { key: "flat", title: "Flat" }, { key: "declining", title: "Declining" },
@@ -335,7 +335,7 @@ function Standards({ views, windowPct, onChange }: { views: StandardView[]; wind
           <label className="wide">Name<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="District Qualifier" required maxLength={80} /></label>
           <label>Event
             <select value={f.event} onChange={(e) => setF({ ...f, event: e.target.value })}>
-              {events.map((ev) => <option key={ev.code} value={ev.code}>{ev.name}</option>)}
+              {events.map((ev) => <option key={ev.code} value={ev.code}>{eventName(ev.code)}</option>)}
             </select>
           </label>
           <label>Boys / Girls

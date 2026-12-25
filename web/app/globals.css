@@ -323,8 +323,11 @@ hr { border: none; border-top: 1px solid var(--line); margin: 16px 0; }
   th { font-size: 12.5px; }
   h1 { font-size: 24px; }
   .big { font-size: 25px; }
-  .pred-picks { width: 100%; flex-wrap: nowrap; }
-  .pred-picks select { flex: 1 1 0; padding-left: 9px; padding-right: 27px; background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%; }
+  /* Side by side only where the longest choice in both menus fits; otherwise one above the other. */
+  .pred-picks { width: 100%; }
+  .pred-picks select { flex: 1 1 auto; }
+  /* The arrow sits closer to the edge, so a half-width menu has room for its longest choice. */
+  select { padding-right: 27px; background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%; }
   .form { grid-template-columns: 1fr 1fr; }
   .form .wide { grid-column: 1 / -1; }
   .season-bar label.inline { flex-direction: column; align-items: stretch; width: 100%; }
@@ -858,6 +861,7 @@ button.import-kind[aria-pressed="true"] { border: 2px solid var(--text); padding
   .filters > input { grid-column: auto; width: 100%; }
   .filters:not(.open) { grid-template-columns: 1fr auto; }
   .filters:not(.open) > select, .filters:not(.open) > label, .filters:not(.open) > .filter-season { display: none; }
+  .filters > select.show-mobile { grid-column: 1 / -1; }
   .filter-season { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 12px; }
   .settings-open { margin-top: 14px; }
 
@@ -1075,6 +1079,8 @@ button.chip { background: none; font-weight: 500; }
   .paste-line { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 @media (max-width: 360px) { .nav-links { gap: 0; } .nav-links > a, .nav-menu > button { padding: 8px 4px; } }
+/* Too narrow for two fields side by side. */
+@media (max-width: 350px) { .form, .form.two, .practice-plan, .filters.open, .track-filters { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 340px) { .nav-links { margin: 0 4px; } .nav-links > a, .nav-menu > button { padding: 8px 2px; } }
 @media (max-width: 400px) { .who { grid-template-columns: 1fr 1fr; } }
 
