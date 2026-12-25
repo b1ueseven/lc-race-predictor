@@ -296,10 +296,10 @@ Code: `server/coach_api/calendar_import.py`, `routers/calendar.py` (tables `team
 
 * Coaches only; athletes have no logins. Every query is filtered by team,
   so a coach sees only the rosters of teams they belong to.
-* Model training pools every team's data, de-identified
+* Model training pools every team's data by default, de-identified
   (`server/coach_api/training.py`): no names, athlete IDs, notes, meet
-  names or team; each athlete is a keyed hash. A head coach can switch
-  their team out on Team Settings (on by default).
+  names or team names; each athlete and team is a keyed hash. A head coach can switch
+  their team out on Team Settings, and the sign-up form says so.
 * Stored per athlete: name, Boys/Girls, grad year, event group, optional
   team athlete ID and notes, and what coaches log. No birthdates, contact
   details or school IDs.
@@ -476,6 +476,26 @@ to choose what shows; the focal point and zoom are saved in
 on wide screens and phones, and it can be changed later without
 uploading again. Any coach
 on the team can edit the page; renaming the team stays head coach only.
+
+## Updating the models with every team's results
+
+1. The head coach named in `MODEL_OWNER_EMAIL` opens Team Settings and chooses Download Model Data
+   (`GET /training/export`; needs `TRAINING_KEY`). Teams that opted out are not in the file.
+2. Refit, and see whether it held up:
+
+```
+python -m racepred.ingest.athletic_season --raw <season pages> --db data/hs_athletic.db
+python -m racepred.validation.update_models --db data/hs_athletic.db --export gressen-model-data.zip
+```
+
+   It lists what each team added, then scores each model with and without the app's teams on the same races, own
+   school left out. `--write` saves only the models that are no worse.
+3. After saving: raise `MODEL_VERSION` in `predictions.py`, run the tests and redo the public numbers (below).
+
+A school that is in both the season pages and the app is recognized by its results, and each race counts once
+(`racepred/ingest/app_export.py`). This refits the 800/1600 correction, the Next Season 800/1600 formulas and the
+first-race-of-the-season range (100 to 1600). The general sprint formulas are not refitted, and workouts are exported but
+not used in a fit yet. The download holds student results: keep it out of the repository.
 
 ## Front page and demo team
 

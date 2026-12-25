@@ -20,9 +20,18 @@ function TeamPage() {
   useEffect(() => { load(); }, []);
   const isHead = me?.role === "head";
   const [share, setShare] = useState(me?.share_for_models ?? true);
+  const [shareMsg, setShareMsg] = useState("");
+  const [shareError, setShareError] = useState("");
+  const [shareSaving, setShareSaving] = useState(false);
   async function toggleShare(value: boolean) {
-    const r = await api<{ share_for_models: boolean }>("/auth/team", { method: "PATCH", json: { share_for_models: value } });
-    setShare(r.share_for_models);
+    setShareMsg(""); setShareError(""); setShareSaving(true);
+    try {
+      const r = await api<{ share_for_models: boolean }>("/auth/team", { method: "PATCH", json: { share_for_models: value } });
+      setShare(r.share_for_models);
+      setShareMsg(r.share_for_models
+        ? "Saved. Your team's data will be included in model updates."
+        : "Saved. Your team's data will be left out of future model updates.");
+    } catch (err) { setShareError((err as Error).message); } finally { setShareSaving(false); }
   }
 
   async function add(e: React.FormEvent) {
@@ -131,18 +140,28 @@ function TeamPage() {
       <div className="panel">
         <h2>Better Models for Everyone</h2>
         <p className="small muted" style={{ margin: 0 }}>
-          Races and workouts from participating teams, with names removed, are combined to improve the prediction models.
+          Every team&apos;s races and workouts, with names removed, are included by default to improve the prediction models.
+          A head coach can turn this off for their team.
         </p>
         <HowItWorks>
-          Names, athlete IDs, notes, meet names, and
-          team names are removed first. Other teams never see your roster or your athletes. A head coach can opt the team out at any time.
+          Names, athlete IDs, notes, meet names, and team names are removed first. What stays is each time and its date, workout
+          details, Boys/Girls, and grad year, with a code in place of each athlete and team. Other teams never see your roster or your athletes. If you turn this off, what
+          your coaches add here is left out of every model update after that. Models already in use don&apos;t change until their next update.
         </HowItWorks>
-        {isHead && me && (
+        {isHead ? (
           <label className="check" style={{ marginTop: 12 }}>
-            <input type="checkbox" checked={share} onChange={(e) => toggleShare(e.target.checked)} />
+            <input type="checkbox" checked={share} disabled={shareSaving} onChange={(e) => toggleShare(e.target.checked)} />
             Include This Team&apos;s Data in Model Training
           </label>
+        ) : (
+          <p className="small" style={{ margin: "12px 0 0" }}>This team&apos;s data is {share ? "included" : "not included"}.</p>
         )}
+        {me?.model_owner && (
+          <p style={{ margin: "14px 0 0" }}><a href="/api/training/export" download>Download Model Data</a>{" "}
+            <span className="small muted">Every included team, names removed. Only you see this.</span></p>
+        )}
+        {shareMsg && <p className="ok" role="status">{shareMsg}</p>}
+        {shareError && <p className="err">{shareError}</p>}
       </div>
     </div>
   );

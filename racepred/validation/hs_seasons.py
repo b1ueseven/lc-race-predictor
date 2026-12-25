@@ -83,6 +83,19 @@ class Case:
     extra: dict = field(default_factory=dict)
 
 
+def usable(code: str, mark: float) -> bool:
+    """A believable time in an event the fits can use. Cross country codes start with "xc:"."""
+    if code.startswith("xc:"):
+        if code not in XC_EVENTS:
+            return False  # short frosh/JV courses: not comparable yet
+        lo, hi = XC_EVENTS[code][1]
+    elif code in SANE:
+        lo, hi = SANE[code]
+    else:
+        return False
+    return lo <= mark <= hi
+
+
 def load(conn):
     rows = conn.execute(
         """
@@ -97,13 +110,7 @@ def load(conn):
     info = {}
     for r in rows:
         code = r["event_code"]
-        if code.startswith("xc:"):
-            if code not in XC_EVENTS:
-                continue  # short frosh/JV courses: not comparable yet
-            lo, hi = XC_EVENTS[code][1]
-        else:
-            lo, hi = SANE.get(code, (0, 1e9))
-        if not lo <= r["mark"] <= hi:
+        if not usable(code, r["mark"]):
             continue
         info.setdefault(r["athlete"], (r["team"], r["sex"]))
         m = MarkIn(dt.date.fromisoformat(r["event_date"]), code.removeprefix("xc:"), r["mark"],
@@ -346,7 +353,7 @@ def export_weights(cases: list[Case], path: Path) -> None:
         w_op = fit([c for c in cases if c.event == event and _is_opener(c)], _opener_features, opener_base)
         out[event] = {k: [round(float(x), 6) for x in w]
                       for k, w in (("in_season", w_in), ("opener", w_op)) if w is not None}
-    out["_note"] = (f"Fitted on {len({c.team for c in cases})} high school teams' de-identified season pages "
+    out["_note"] = (f"Fitted on {len({c.team for c in cases})} high school teams' de-identified results "
                     f"({len(cases)} races); see reports/hs_seasons_v1.md.")
     path.write_text(json.dumps(out, indent=1) + "\n")
 
