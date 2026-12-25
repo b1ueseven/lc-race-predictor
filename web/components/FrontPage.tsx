@@ -15,7 +15,8 @@ import { DATA, VERSUS } from "@/lib/front-numbers";
 import sample from "@/lib/front-sample.json";
 
 /*
- * What someone sees before they log in: what the app does, how close it has come, and a way in. Every
+ * What someone sees before they log in: what the app does, how close it has come, and a way in. Accuracy
+ * is the proof, not the pitch: the page leads with what a coach would miss across a big roster. Every
  * example is the demo team's own screen, drawn with the app's components from numbers the app worked out
  * (lib/front-sample.json, made by server/coach_api/demo.py), so it follows the visitor's color and theme.
  */
@@ -85,36 +86,47 @@ export default function FrontPage() {
         <div className="front-hero">
           <h1>What are your athletes capable of becoming?</h1>
           <p>
-            {APP_NAME} turns your team&apos;s race results and sprint workout data into predicted times from the 100m to the
-            1600m, and shows where each athlete and the whole team can improve.
+            On a big roster, it&apos;s easy to miss who&apos;s slipping, who&apos;s close to a PR and who has a faster event in
+            them. {APP_NAME} checks every athlete from the 100m to the 1600m, using the races and sprint workouts you log, and
+            shows you where to look first.
           </p>
           <div className="front-cta">
             <DemoButton className="front-go">Try the Demo Team</DemoButton>
             {offer && <Link href="/join" className="front-second">{offer.full ? "Join the Waitlist" : "Request a Spot"}</Link>}
-            <span className="small">The demo needs no account. It&apos;s the whole app, with made-up athletes.</span>
+            <span className="small">
+              {offer && !offer.full && <b>The first {offer.spots} teams are free for {freeLength(offer.free_months)}. </b>}
+              The demo needs no account. It&apos;s the whole app, with made-up athletes.
+            </span>
           </div>
         </div>
       </div>
 
       <main className="front-main">
-        <section className="panel front-chart">
-          <div className="front-chart-head">
-            <h2>Predicted. <span className="nowrap">Then raced.</span></h2>
-            <span className="muted small">{sample.chart.name}, {eventName(chart.event)}. Faster is higher.</span>
+        <section>
+          <h2>Start with what you already have</h2>
+          <div className="front-facts">
+            <div>
+              <h3 className="part">Bring in past results</h3>
+              <p>Paste a season from Athletic.net or upload a spreadsheet. New athletes are added to your roster as it goes.</p>
+            </div>
+            <div>
+              <h3 className="part">Log a whole practice at once</h3>
+              <p>Enter one workout, tick who ran it and type their times, on a phone or a computer.</p>
+            </div>
+            <div>
+              <h3 className="part">No athlete accounts</h3>
+              <p>Only coaches log in, so there&apos;s nothing for athletes or parents to set up.</p>
+            </div>
           </div>
-          <RaceChart ev={chart} idle={0} />
-          <p className="muted small" style={{ margin: "8px 0 0" }}>
-            The gray bar is the likely range going into the race, and the dot is what the athlete ran. Some races land outside it.
-            The word under each season says how its best time compares with earlier races.
-          </p>
         </section>
 
         <section className="front-split wide">
           <div className="front-words">
             <h2>See who&apos;s improving and who isn&apos;t</h2>
             <p>
-              Log a meet and the team page sorts itself: who is ahead of last season, who has stalled or slipped, who is close to a PR and
-              how each event group is doing.
+              You probably know how your top athletes are doing. After each meet you log, the team page shows you the rest of the
+              roster too: who is faster than before the season, who has stalled or slipped, who is close to a PR and how each
+              event group is doing.
             </p>
           </div>
           <div className="front-trends">
@@ -129,7 +141,7 @@ export default function FrontPage() {
             <h2>Find where an athlete can improve</h2>
             <p>
               Each event is measured against what the athlete&apos;s other events point to. When one is well behind, Gressen
-              flags it, so you know where to look first. What to do about it stays your call.
+              flags it, whether that athlete is your fastest or your newest. What to do about it stays your call.
             </p>
           </div>
           <div>
@@ -142,7 +154,7 @@ export default function FrontPage() {
             <h2>Plan a meet around predicted times</h2>
             <p>
               Rank the team in every event, fill relays with the fastest four, and lock in your own predictions to see how they
-              compare with Gressen&apos;s.
+              compare with Gressen&apos;s. Hurdles and field events don&apos;t have predictions yet.
             </p>
           </div>
           <div className="panel">
@@ -161,6 +173,18 @@ export default function FrontPage() {
               </tbody>
             </table>
           </div>
+        </section>
+
+        <section className="panel front-chart">
+          <div className="front-chart-head">
+            <h2>Predicted. <span className="nowrap">Then raced.</span></h2>
+            <span className="muted small">{sample.chart.name}, {eventName(chart.event)}. Faster is higher.</span>
+          </div>
+          <RaceChart ev={chart} idle={0} />
+          <p className="muted small" style={{ margin: "8px 0 0" }}>
+            The gray bar is the likely range going into the race, and the dot is what the athlete ran. Some races land outside it.
+            The word under each season says how its best time compares with earlier races.
+          </p>
         </section>
 
         <section className="front-data" id="accuracy">
@@ -210,8 +234,8 @@ export default function FrontPage() {
           <h2>Made to fit your team</h2>
           <div className="front-facts">
           <div>
-            <h3 className="part">Works next to Athletic.net</h3>
-            <p>Paste in results you already have, or use a spreadsheet. Bring in your meet calendar with its link.</p>
+            <h3 className="part">Your coaching stays yours</h3>
+            <p>Gressen doesn&apos;t write workouts or pick your lineup. Its times are estimates, never a limit on an athlete.</p>
           </div>
           <div>
             <h3 className="part">Your numbers count too</h3>
