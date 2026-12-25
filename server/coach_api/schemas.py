@@ -79,6 +79,11 @@ class PasswordChange(BaseModel):
     new_password: str = Field(min_length=10, max_length=200)
 
 
+class TeamDelete(BaseModel):
+    team_name: str = Field(max_length=200)
+    password: str = Field(max_length=200)
+
+
 class PasswordReset(BaseModel):
     password: str = Field(min_length=10, max_length=200)
 

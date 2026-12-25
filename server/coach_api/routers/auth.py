@@ -23,6 +23,7 @@ from ..security import (
     COOKIE, DEVICE_COOKIE, DEVICE_DAYS, NO_ACCOUNT_HASH, RESET_MINUTES, Ctx, coach_from_reset_token, current,
     hash_password, head_coach, known_device, make_device_token, make_reset_token, make_token, set_password, signed_in, verify_password,
 )
+from ..team_data import forget_coaches
 from ..training import is_model_owner
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -260,7 +261,7 @@ def add_coach(body: CoachIn, ctx: Ctx = Depends(head_coach), db: Session = Depen
         if teams:
             # Someone else set that account's password, so joining it to this team could let them in.
             raise HTTPException(409, "That email already has an account with another team. Use a different email.")
-        # Removed from a team earlier: the temporary password just typed has to be the one that works.
+        # Removed from a team before accounts were deleted with that: the temporary password just typed has to be the one that works.
         coach.name = body.name.strip()
     set_password(db, coach, body.password, temporary=True)
     login_limit.clear(db, login_limit.key("email", coach.email))
@@ -286,6 +287,7 @@ def reset_password(coach_id: int, body: PasswordReset, ctx: Ctx = Depends(head_c
 
 @router.delete("/coaches/{coach_id}")
 def remove_coach(coach_id: int, ctx: Ctx = Depends(head_coach), db: Session = Depends(get_db)):
+    """Take a coach off the team and delete their account. What they logged stays."""
     if coach_id == ctx.coach.id:
         raise HTTPException(400, "You can't remove yourself.")
     m = db.scalar(select(Membership).where(Membership.coach_id == coach_id,
@@ -293,5 +295,7 @@ def remove_coach(coach_id: int, ctx: Ctx = Depends(head_coach), db: Session = De
     if m is None:
         raise HTTPException(404, "Coach not found.")
     db.delete(m)
+    db.flush()
+    forget_coaches(db)
     db.commit()
     return {"ok": True}
