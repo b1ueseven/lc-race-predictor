@@ -7,6 +7,7 @@ import { HowItWorks } from "@/components/HowItWorks";
 import { PageTop } from "@/components/PageTop";
 import Shell, { useMe } from "@/components/Shell";
 import { api, TrackCompare, TrackRace, TrackRecord } from "@/lib/api";
+import { BY_ATHLETE, DATA } from "@/lib/front-numbers";
 import { eventName, fmtTime, shortDate, timeDiff, windClass } from "@/lib/format";
 
 const EVENTS = ["100m", "200m", "400m", "800m", "1600m"];
@@ -15,6 +16,11 @@ const LAST_RACED = {
   opener: "In a Previous Season",
   new: "Never, or Over a Year Ago",
 } as const;
+
+const GRADES: Record<string, string> = { "9": "Freshmen", "10": "Sophomores", "11": "Juniors", "12": "Seniors" };
+const SEXES: Record<string, string> = { M: "Boys", F: "Girls" };
+const SPEEDS: Record<string, string> = { fast: "Fastest Third", middle: "Middle Third", slow: "Slowest Third" };
+const FEW = 30;  // races; fewer than this and one odd race moves the numbers
 
 const count = (n: number, word: string) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
 const secs = (n: number | null) => (n === null ? "–" : `${n.toFixed(2)} s`);
@@ -64,8 +70,8 @@ function TrackRecordPage() {
           <p style={{ margin: 0 }}>
             <b>Looking back:</b> past races are checked with today&apos;s version of Gressen. It was tuned on
             ten high school teams&apos; results from 2023 to 2026 and keeps learning from races logged here, so past races can look
-            slightly better than new ones will. Predictions saved before race day don&apos;t have that advantage, so they&apos;re also counted on their own
-            once there are some.
+            slightly better than new ones will. Predictions saved before race day don&apos;t have that advantage, so they come first
+            on this page.
           </p>
         </HowItWorks>
       </div>
@@ -93,16 +99,19 @@ function TrackRecordPage() {
             <>
               <p style={{ marginTop: 0 }}>Nothing to check yet. The record starts with an athlete&apos;s second logged race.</p>
               <Link href="/import"><button>Import Results</button></Link>
+              <TenTeams />
             </>
           )}
         </div>
       ) : (
         <div className="stack" style={{ opacity: loading ? 0.55 : 1 }} aria-busy={loading}>
+          <SavedAhead data={data} event={f.event} />
           <Overall data={data} event={f.event} />
           <div className="grid2 even">
             <ByEvent data={data} />
-            <ByLastRaced data={data} event={f.event} />
+            <ByAthlete data={data} event={f.event} />
           </div>
+          <TenTeams />
           {data.compare.length > 0 && <Compare rows={data.compare} />}
           <Races races={data.races} />
         </div>
@@ -111,19 +120,58 @@ function TrackRecordPage() {
   );
 }
 
-function Overall({ data, event }: { data: TrackRecord; event: string }) {
-  const o = data.overall, s = data.saved_ahead;
-  const miss = (x: { avg_miss: number | null; avg_miss_pct: number | null }) => (event ? secs(x.avg_miss) : pct(x.avg_miss_pct, 1));
+const missOf = (x: { avg_miss: number | null; avg_miss_pct: number | null }, event: string) => (event ? secs(x.avg_miss) : pct(x.avg_miss_pct, 1));
+
+/** The real test: predictions stored before the race was run. */
+function SavedAhead({ data, event }: { data: TrackRecord; event: string }) {
+  const s = data.saved_ahead;
   return (
     <div className="panel">
-      <h2 style={{ marginBottom: 6 }}>Overall</h2>
+      <h2 style={{ marginBottom: 6 }}>Saved Before Race Day</h2>
+      {s.races === 0 ? (
+        <p style={{ margin: 0 }}>
+          None here yet. Gressen saves its predictions every time you log a race or workout, then scores them when the next race is logged.
+          {data.estimated_dates > 0 && " Races with estimated dates can’t count, because there’s no proof the prediction came first."}
+        </p>
+      ) : (
+        <>
+          <p style={{ margin: "0 0 14px" }}>The real test: these times were already saved when the athletes raced.</p>
+          <div className="progress-stats">
+            <div className="stat-block">
+              <div className="stat-label">Races</div>
+              <div className="stat-value">{s.races.toLocaleString("en-US")}</div>
+              {s.races < FEW && <div className="stat-sub">Too few to judge yet</div>}
+            </div>
+            <div className="stat-block">
+              <div className="stat-label">Average Miss</div>
+              <div className="stat-value">{missOf(s, event)}</div>
+              <div className="stat-sub">{event ? `${pct(s.avg_miss_pct, 1)} of the race time` : "Of the race time, faster or slower"}</div>
+            </div>
+            <div className="stat-block">
+              <div className="stat-label">In Range</div>
+              <div className="stat-value">{pct(s.in_range_pct)}</div>
+              <div className="stat-sub">Ran inside the likely range. The aim is about {data.range_pct}%</div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Overall({ data, event }: { data: TrackRecord; event: string }) {
+  const o = data.overall;
+  return (
+    <div className="panel">
+      <h2 style={{ marginBottom: 6 }}>Looking Back</h2>
       <p style={{ margin: "0 0 14px" }}>
-        Based on <b>{count(o.races, "race")}</b> by <b>{count(o.athletes, "athlete")}</b>.
+        What today&apos;s version of Gressen would have predicted for <b>{count(o.races, "race")}</b> by <b>{count(o.athletes, "athlete")}</b>,
+        from earlier results only.
       </p>
       <div className="progress-stats">
         <div className="stat-block">
           <div className="stat-label">Average Miss</div>
-          <div className="stat-value">{miss(o)}</div>
+          <div className="stat-value">{missOf(o, event)}</div>
           <div className="stat-sub">{event ? `${pct(o.avg_miss_pct, 1)} of the race time` : "Of the race time, faster or slower"}</div>
         </div>
         <div className="stat-block">
@@ -137,12 +185,6 @@ function Overall({ data, event }: { data: TrackRecord; event: string }) {
           <div className="stat-sub">About half is ideal</div>
         </div>
       </div>
-      {s.races > 0 && (
-        <p className="small" style={{ margin: "12px 0 0" }}>
-          {s.races === o.races ? "All of these races" : `${s.races.toLocaleString("en-US")} of these races`} had a prediction saved before
-          race day. On those, the average miss was {miss(s)} and {pct(s.in_range_pct)} were in range.
-        </p>
-      )}
       {data.estimated_dates > 0 && (
         <p className="muted small" style={{ margin: "4px 0 0" }}>
           {data.estimated_dates === o.races ? "These races all have" : `${count(data.estimated_dates, "race")} ${data.estimated_dates === 1 ? "has" : "have"}`} estimated
@@ -174,24 +216,76 @@ function ByEvent({ data }: { data: TrackRecord }) {
   );
 }
 
-function ByLastRaced({ data, event }: { data: TrackRecord; event: string }) {
+type Split = "last" | "grade" | "sex" | "speed";
+
+function ByAthlete({ data, event }: { data: TrackRecord; event: string }) {
+  const [split, setSplit] = useState<Split>("last");
+  const rows = {
+    last: data.moments.map((m) => ({ ...m, label: LAST_RACED[m.moment] })),
+    grade: data.groups.grade.map((g) => ({ ...g, label: GRADES[g.group] })),
+    sex: data.groups.sex.map((g) => ({ ...g, label: SEXES[g.group] })),
+    speed: data.groups.speed.map((g) => ({ ...g, label: SPEEDS[g.group] })),
+  };
+  const tabs: [Split, string, string][] = [["last", "Last Ran It", "Last Ran It"], ["grade", "Grade", "Grade"],
+    ["sex", "Boys and Girls", "Team"], ["speed", "Speed", "Predicted Time"]];
+  const shown = rows[split];
   return (
     <div className="panel">
-      <h2>By When They Last Ran the Event</h2>
-      <div className="table-scroll"><table className="accuracy">
-        <thead><tr><th>Last Ran It</th><th className="num">Races</th><th className="num">Average Miss</th><th className="num">In Range</th></tr></thead>
-        <tbody>
-          {data.moments.map((m) => (
-            <tr key={m.moment}>
-              <td><b>{LAST_RACED[m.moment]}</b></td>
-              <td className="num">{m.races.toLocaleString("en-US")}</td>
-              <td className="num nowrap"><b>{event ? secs(m.avg_miss) : pct(m.avg_miss_pct, 1)}</b></td>
-              <td className="num">{pct(m.in_range_pct)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table></div>
+      <h2>By Athlete</h2>
+      <div className="tabs">
+        {tabs.map(([k, name]) => (
+          <button key={k} className={split === k ? "active" : ""} aria-pressed={split === k} onClick={() => setSplit(k)}>{name}</button>
+        ))}
+      </div>
+      {shown.length === 0 ? (
+        <p className="muted small" style={{ margin: 0 }}>
+          {split === "grade" ? "Add graduation years on the Roster to see this." : "Not enough races yet."}
+        </p>
+      ) : (
+        <div className="table-scroll"><table className="accuracy">
+          <thead><tr><th>{tabs.find(([k]) => k === split)![2]}</th><th className="num">Races</th><th className="num">Average Miss</th><th className="num">In Range</th></tr></thead>
+          <tbody>
+            {shown.map((m) => (
+              <tr key={m.label}>
+                <td><b>{m.label}</b></td>
+                <td className="num">{m.races.toLocaleString("en-US")}</td>
+                <td className="num nowrap"><b>{missOf(m, event)}</b></td>
+                <td className="num">{pct(m.in_range_pct)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
+      )}
+      {shown.some((m) => m.races < FEW) && <p className="muted small" style={{ margin: "8px 0 0" }}>Rows with fewer than {FEW} races can swing a lot.</p>}
     </div>
+  );
+}
+
+/** Real results for comparison, closed until asked for. Never names a school. */
+function TenTeams() {
+  return (
+    <HowItWorks title="Results From Ten High School Teams">
+      <p style={{ margin: "0 0 8px" }}>
+        {DATA.checked.toLocaleString("en-US")} real races from 2023 to 2026, each team scored by a version of Gressen that never saw it. Slower athletes and athletes new
+        to an event are the hardest to predict, and more of them land outside the likely range.
+      </p>
+      <div className="table-scroll"><table className="accuracy">
+        <thead><tr><th>Athletes</th><th className="num">Races</th><th className="num">Average Miss</th><th className="num">In Range</th></tr></thead>
+        {BY_ATHLETE.map((g) => (
+          <tbody key={g.title}>
+            <tr><th colSpan={4} scope="rowgroup">{g.title}</th></tr>
+            {g.rows.map((r) => (
+              <tr key={r.label}>
+                <td>{r.label}</td>
+                <td className="num">{r.races.toLocaleString("en-US")}</td>
+                <td className="num">{pct(r.missPct, 1)}</td>
+                <td className="num">{pct(r.inRangePct)}</td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </table></div>
+    </HowItWorks>
   );
 }
 
@@ -219,7 +313,9 @@ function Compare({ rows }: { rows: TrackCompare[] }) {
         </tbody>
       </table></div>
       <HowItWorks>
-        Past Year&apos;s Best assumes the athlete will match their fastest time in the event from the past year. Your{" "}
+        Past Year&apos;s Best assumes the athlete will match their fastest time in the event from the past year. Race Results
+        Alone is Gressen without your workouts, on the races where they changed the prediction. How much workouts count is still an estimate, so this
+        shows whether logging them is helping. Your{" "}
         <Link href="/formulas">formulas</Link> and the times you lock in on an athlete&apos;s page or a meet are added here once
         they have races to score. A race where both were equally close isn&apos;t counted as closer for Gressen.
       </HowItWorks>
@@ -230,15 +326,19 @@ function Compare({ rows }: { rows: TrackCompare[] }) {
 const SHOWN = 8;
 
 function Races({ races }: { races: TrackRecord["races"] }) {
-  const [tab, setTab] = useState<"latest" | "biggest">("latest");
+  const [tab, setTab] = useState<"latest" | "biggest" | "saved">("latest");
   const [all, setAll] = useState(false);
-  const list = all ? races[tab] : races[tab].slice(0, SHOWN);
+  const from = tab === "saved" && races.saved.length === 0 ? "latest" : tab;  // a filter can empty the saved list
+  const list = all ? races[from] : races[from].slice(0, SHOWN);
   return (
     <div className="panel">
       <h2>Individual Races</h2>
       <div className="tabs">
-        <button className={tab === "latest" ? "active" : ""} aria-pressed={tab === "latest"} onClick={() => setTab("latest")}>Latest</button>
+        <button className={from === "latest" ? "active" : ""} aria-pressed={from === "latest"} onClick={() => setTab("latest")}>Latest</button>
         <button className={tab === "biggest" ? "active" : ""} aria-pressed={tab === "biggest"} onClick={() => setTab("biggest")}>Biggest Misses</button>
+        {races.saved.length > 0 && (
+          <button className={tab === "saved" ? "active" : ""} aria-pressed={tab === "saved"} onClick={() => setTab("saved")}>Saved Before Race Day</button>
+        )}
       </div>
       <div className="table-scroll"><table className="accuracy">
         <thead><tr>
@@ -262,9 +362,9 @@ function Races({ races }: { races: TrackRecord["races"] }) {
           })}
         </tbody>
       </table></div>
-      {races[tab].length > SHOWN && (
+      {races[from].length > SHOWN && (
         <button type="button" className="link small see-all" aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? "Show Fewer" : `Show ${races[tab].length}`}
+          {all ? "Show Fewer" : `Show ${races[from].length}`}
         </button>
       )}
     </div>
