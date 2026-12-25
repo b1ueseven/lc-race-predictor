@@ -11,13 +11,14 @@ import { PrBadge, PrCount, prGain } from "@/components/Pr";
 import { ResultStrip } from "@/components/ResultStrip";
 import { MeetFields, MeetForm } from "@/components/MeetFields";
 import { api, Candidate, MeetEntryRow, MeetPlan, Meta, RelayTeam } from "@/lib/api";
-import { eventName, fmtTime, parseTime, sexLabel, timeDiff, usDate, WIND_EVENTS, windClass } from "@/lib/format";
+import { tooClose } from "@/lib/close";
+import { eventName, fmtTime, listOf, parseTime, PREDICTED_EVENTS, sexLabel, timeDiff, usDate, WIND_EVENTS, windClass } from "@/lib/format";
 
 const RELAYS = ["4x100", "4x200", "4x400", "4x800"];
 type Sex = "M" | "F";
 
 /** The app's time. A past race leaves the range out, since Vs Predicted gives it when the result fell outside. */
-function Predicted({ r, range = true }: { r: Candidate; range?: boolean }) {
+function Predicted({ r, event, range = true }: { r: Candidate; event: string; range?: boolean }) {
   if (r.predicted !== null) {
     return (
       <>
@@ -26,7 +27,7 @@ function Predicted({ r, range = true }: { r: Candidate; range?: boolean }) {
       </>
     );
   }
-  return <span className="small muted">No Prediction Yet</span>;
+  return <span className="small muted">{PREDICTED_EVENTS.includes(event) ? "No Prediction Yet" : "–"}</span>;
 }
 
 function EventsBadge({ n, limit }: { n: number; limit: number | null }) {
@@ -141,7 +142,9 @@ function EntryPicker({ plan, meta, onAdded }: { plan: MeetPlan; meta: Meta; onAd
         </div>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Athletes" style={{ width: 180 }} />
       </div>
-      <p className="muted small">Fastest predicted first. Events Gressen doesn&apos;t predict yet are ranked by season best.</p>
+      <p className="muted small">{PREDICTED_EVENTS.includes(event)
+        ? "Fastest predicted first. The times are estimates, so a close order can flip on race day."
+        : `Gressen doesn't predict the ${eventName(event)} yet, so these are ranked by season best.`}</p>
       {!rows ? (error ? <LoadError error={error} onRetry={load} /> : <p className="muted">Loading…</p>) : (
         <div className="table-scroll" style={{ maxHeight: 380, overflowY: "auto" }}><table>
           <thead><tr><th></th><th>Athlete</th><th className="num">Predicted</th><th className="num">Season Best</th><th className="num hide-mobile">Best (Past Year)</th></tr></thead>
@@ -154,7 +157,7 @@ function EntryPicker({ plan, meta, onAdded }: { plan: MeetPlan; meta: Meta; onAd
                 <td>{r.name}{r.entered && <span className="badge grey sb">Entered</span>}
                   {!r.entered && atLimit(r.athlete_id) && <span className="badge warn sb">Already in {inEvents.get(r.athlete_id)} {inEvents.get(r.athlete_id) === 1 ? "Event" : "Events"}</span>}
                   {r.event_group && <div className="small muted">{r.event_group}{r.grad_year ? ` · ${r.grad_year}` : ""}</div>}</td>
-                <td className="num"><Predicted r={r} /></td>
+                <td className="num"><Predicted r={r} event={event} /></td>
                 <td className="num">{fmtTime(r.season_best)}</td>
                 <td className="num hide-mobile">{fmtTime(r.year_best)}</td>
               </tr>
@@ -362,6 +365,12 @@ function Entries({ plan, reload, open, setOpen }: {
           {allOpen ? "Close All" : "Open All"}
         </button>
       </div>
+      {!raced && (
+        <p className="muted small" style={{ margin: "6px 0 0" }}>
+          Predicted times are estimates to plan with. Who runs is your call.
+          {plan.championship && <> The 100m, 200m and 400m assume a rested, peaked race, and how much that helps is an estimate too.</>}
+        </p>
+      )}
       {groups.map((g) => (
         <section className="event-group" key={g.key}>
           <button className="collapse-head" aria-expanded={open.has(g.key)} onClick={() => toggle(g.key)}>
@@ -376,7 +385,12 @@ function Entries({ plan, reload, open, setOpen }: {
           </button>
           {raced && <ResultStrip rows={g.rows} />}
           {/* Hidden, not removed, so a time being typed survives closing the event. */}
-          <div className="table-scroll" hidden={!open.has(g.key)} style={{ marginTop: 6 }}><table>
+          <div hidden={!open.has(g.key)}>
+          {!PREDICTED_EVENTS.includes(g.event) && <p className="muted small" style={{ margin: "6px 0 0" }}>Gressen doesn&apos;t predict the {eventName(g.event)} yet{raced ? "" : ", so these are ranked by season best"}.</p>}
+          {!raced && g.rows.some((r, i) => i > 0 && tooClose(g.rows[i - 1], r)) && (
+            <p className="muted small close-key"><span className="close-link" aria-hidden />Too close to call: joined athletes could easily finish the other way around.</p>
+          )}
+          <div className="table-scroll" style={{ marginTop: 6 }}><table>
             <thead><tr>
               <th className={raced ? "hide-mobile" : undefined}>#</th><th>Athlete</th>
               {raced && <><th className="num">Result</th><th className={`num${plan.upcoming ? " hide-mobile" : ""}`}>Vs. Predicted</th></>}
@@ -387,7 +401,9 @@ function Entries({ plan, reload, open, setOpen }: {
             <tbody>
               {g.rows.map((r, i) => (
                 <tr key={r.id} className={raced && r.pr ? "pr-row" : undefined}>
-                  <td className={`muted${raced ? " hide-mobile" : ""}`}>{i + 1}</td>
+                  <td className={`muted rank${raced ? " hide-mobile" : ""}`}>{i + 1}
+                    {!raced && i > 0 && tooClose(g.rows[i - 1], r) && <span className="close-link" role="img" aria-label={`Too close to call with ${g.rows[i - 1].name}`} />}
+                  </td>
                   <td className="lead">
                     <Link prefetch={false} href={`/athletes/${r.athlete_id}`}>{r.name}</Link>{!raced && <EventsBadge n={r.events_at_meet} limit={plan.event_limit} />}
                     {raced && (
@@ -404,7 +420,7 @@ function Entries({ plan, reload, open, setOpen }: {
                       {r.in_range === false && <div className="small muted">Outside {fmtTime(r.range_low)}–{fmtTime(r.range_high)}</div>}
                     </td>
                   </>}
-                  <td className={`num${raced ? " hide-mobile" : ""}`}><Predicted r={r} range={!raced} /></td>
+                  <td className={`num${raced ? " hide-mobile" : ""}`}><Predicted r={r} event={g.event} range={!raced} /></td>
                   <td className={`num${raced && !plan.upcoming ? " hide-mobile" : ""}`}><PickCell key={`${r.id}-${r.pick?.mark}`} plan={plan} r={r} onSaved={reload} /></td>
                   {!raced && <><td className="num hide-mobile">{fmtTime(r.season_best)}</td><td className="num hide-mobile">{fmtTime(r.year_best)}</td></>}
                   <td><button className="link small" onClick={() => remove(r)} aria-label={`Remove ${r.name}`}>
@@ -414,6 +430,7 @@ function Entries({ plan, reload, open, setOpen }: {
               ))}
             </tbody>
           </table></div>
+          </div>
         </section>
       ))}
     </div>
@@ -421,6 +438,20 @@ function Entries({ plan, reload, open, setOpen }: {
 }
 
 // ---- relays --------------------------------------------------------------------
+
+const CLOSE_SHOWN = 3;
+
+/** Athletes left off a full relay who have raced the leg distance and whose predicted time is too close to its slowest leg's to call. */
+function closeToLegs(plan: MeetPlan, team: RelayTeam, options: Candidate[]) {
+  const legs = team.legs.filter((l) => l !== null && l.predicted !== null) as Candidate[];
+  if (!plan.upcoming || legs.length < 4) return null;
+  const last = legs.reduce((a, b) => (b.predicted! > a.predicted! ? b : a));
+  const running = new Set(plan.relay_teams.filter((t) => t.relay === team.relay && t.sex === team.sex)
+    .flatMap((t) => t.legs.map((l) => l?.athlete_id)));
+  const names = options.filter((o) => !running.has(o.athlete_id) && o.has_own_mark && tooClose(o, last))
+    .map((o) => o.name);
+  return names.length ? { last: last.name, names } : null;
+}
 
 function RelayCard({ plan, team, options, reload, open, onToggle }: {
   plan: MeetPlan; team: RelayTeam; options: Candidate[]; reload: () => void; open: boolean; onToggle: () => void;
@@ -465,6 +496,8 @@ function RelayCard({ plan, team, options, reload, open, onToggle }: {
   const usable: Candidate[] = options.filter((o) => o.predicted !== null || o.season_best !== null || o.year_best !== null);
   for (const l of team.legs) if (l && !usable.some((o) => o.athlete_id === l.athlete_id)) usable.push(l);
 
+  const close = closeToLegs(plan, team, options);
+
   return (
     <section className="event-group">
       <button className="collapse-head" aria-expanded={open} onClick={onToggle}>
@@ -503,6 +536,12 @@ function RelayCard({ plan, team, options, reload, open, onToggle }: {
           ))}
         </tbody>
       </table></div>
+      {close && (
+        <p className="small" style={{ margin: "10px 0 0" }}>
+          <b>Too close to call:</b> {listOf([...close.names.slice(0, CLOSE_SHOWN), ...(close.names.length > CLOSE_SHOWN ? [`${close.names.length - CLOSE_SHOWN} more`] : [])], "and")}{" "}
+          could run as fast as {close.last}, the slowest leg here. Who runs is your call.
+        </p>
+      )}
       <div className="row" style={{ marginTop: 12 }}>
         <button className="secondary" onClick={fill}>
           Fill Fastest 4
@@ -586,7 +625,7 @@ function Relays({ plan, reload, open, setOpen }: {
         {error && <p className="err">{error}</p>}
         {legsError && <LoadError error={legsError} />}
         {note && <p className="small">{note}</p>}
-        <p className="muted small" style={{ margin: "10px 0 0" }}>Fills the four fastest predicted legs. The order is yours to change.</p>
+        <p className="muted small" style={{ margin: "10px 0 0" }}>Fills the four fastest predicted legs. Who runs and the order are yours to change.</p>
         <HowItWorks>
           Legs are filled with the fastest predicted athletes in the leg distance, fastest first, skipping anyone already on
           another team in the same relay{plan.event_limit !== null && ` or already in ${plan.event_limit} other ${plan.event_limit === 1 ? "event" : "events"}`}. Change any leg or move it up and down. The estimate takes

@@ -62,7 +62,10 @@ The athlete page shows what workouts changed under each event, such as
 same races give with no workouts, and the workout behind most of it.
 The Fatigue menu on the athlete page is the original 400 model's setting: each
 step from 3 moves the 400 by 0.25 s, the 200 by 0.12 s and the 100 by 0.06 s.
-It is a what-if and isn't saved. The fatigue logged with a workout is stored
+It is a what-if and isn't saved. Picking a fatigue level, Championship/Tapered or Next Season Potential
+shows a line saying how much it moves each event and that the amount is an estimate (`predictions._setting_notes`; only
+the 800/1600 next season formulas are fitted on results). Track events with no model, such as hurdles and the 3200, are
+named under the predictions (`unpredicted`). The fatigue logged with a workout is stored
 but not used yet. The sizes start as guesses and are
 learned once enough races follow logged workouts (see "How the models learn from every team"). Training reps only count when they are faster than
 the other marks suggest, because a controlled rep says little about top
@@ -275,6 +278,10 @@ The **Meets** page lists upcoming and past meets. On a meet:
   every earlier logged race in the event, so a first race isn't one. PRs are listed by name under the summary, counted
   on each event's line and tagged in green in the table. Events with two or more results also get a strip with
   every result to scale. On past meets the range shows only for a result outside it. Add Entries moves to the bottom after meet day.
+* **Too close to call.** On an upcoming meet, two entries next to each other are joined by a bracket when the gap between
+  their predicted times is under 0.2 of their two range widths combined (`web/lib/close.ts`). For teammates that close, the
+  faster predicted one ran faster only 63% of the time, against 96% for the rest (`python -m racepred.validation.close_calls`,
+  `reports/close_calls_v1.md`). A full relay names anyone left off who has raced the leg distance and is that close to its slowest leg.
 * **Championship meet.** Uses Championship/Tapered for 100/200/400 and Current Fitness for 800/1600.
 * **Relays.** 4x100, 4x200, 4x400 and 4x800, teams A to D. Each is one line with its names and estimated time; tap it
   to change legs. "Fill Fastest 4" puts the four fastest predicted athletes
@@ -356,7 +363,7 @@ only for events raced in the past year), optional Furthest Behind Other Events (
 current marks, not a forecast of improvement)
 and an optional coach's note. **Print / Save PDF** prints it on one US Letter page.
 
-The coach chooses what it shows: full name or first name and last initial, meet
+The coach chooses what it shows: first name and last initial (default) or full name, meet
 names, projected times (off by default, since they can be slower than a PR), Furthest
 Behind Other Events (off by default). It never
 shows the athlete ID, notes, workouts, mileage or coach picks.
@@ -365,7 +372,7 @@ shows the athlete ID, notes, workouts, mileage or coach picks.
 `/r/<token>` without a login. The token is 32 random URL-safe characters. A link:
 
 * keeps the options and note it was made with, and shows live marks;
-* expires after 1 week, 30 days, 90 days (default) or 1 year;
+* expires after 1 week, 30 days (default), 90 days or 1 year;
 * stops working at once when a coach turns it off, when the athlete is made
   inactive, or when the athlete is deleted (the link is deleted with them);
 * counts views, so coaches can see whether it was opened;
@@ -629,8 +636,9 @@ refreshes the made-up athletes pictured on the front page.
   heavy rule and times are the biggest thing on the page. Every page opens with the coach's color as one solid block beside
   black (`components/PageTop.tsx`, `TeamHero.tsx` on Home). The block's right edge and the selected menu item are cut at the
   angle of the E's in the lettering (`--slant`, 17.7 degrees). Keep the angle to those two places.
-* **Words**: Gressen's time is always "Predicted". "Expected" is only for Furthest Behind, where it means what the
-  athlete's other events suggest. Differences read "1.26 faster" or "slower" (`timeDiff`), never plus or minus.
+* **Words**: Gressen's time is always "Predicted". On Furthest Behind, "To Match" is the time that would put an event level
+  with the athlete's other events; it is never called expected or predicted, since it says nothing about the next race.
+  Predictions are estimates, never a limit or a decision about who runs. Differences read "1.26 faster" or "slower" (`timeDiff`), never plus or minus.
   Say "Gressen", not "the app", "the model" or "our guess", when it's what predicts, stores or checks something. A coach's
   locked-in time is "Your Prediction", never a "pick". A shared athlete report names Gressen only in "Made with Gressen" at the bottom, since families may not know it.
 * **Gaps on phones** (the last block of `globals.css`): 28px before a section's rule and 18px after it on every page, 6px from a

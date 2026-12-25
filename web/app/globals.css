@@ -805,6 +805,12 @@ button.import-kind[aria-pressed="true"] { border: 2px solid var(--text); padding
 .event-group { border-top: 1px solid var(--line); padding: 14px 0; }
 .event-group:first-of-type { margin-top: 12px; }
 .event-group:last-child { padding-bottom: 0; }
+/* Joins two entries whose predicted times are too close to call: a bracket between their numbers. */
+.rank { position: relative; }
+.close-link { display: block; width: 7px; border: solid var(--text); border-width: 2px 0 2px 2px; }
+.rank .close-link { position: absolute; left: 0; top: -1.4em; height: 1.75em; }
+.close-key { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; }
+.close-key .close-link { flex: none; height: 16px; }
 /* In the preview the times stand out from the names. */
 .event-group .collapse-head h2 { min-width: 262px; }
 .event-preview b:not(.wind-aided) { color: var(--text); font-size: 15.5px; font-weight: 650; margin-left: 2px; }

@@ -38,7 +38,7 @@ def test_xc_only_athlete_gets_800_and_1600():
         assert p["warnings"]  # cross country alone: wider range
     assert 240 < _p(res, "1600m")["prediction"] < 300  # a 15:50 5K boy runs about 4:20-4:40
     assert not res["errors"]
-    assert "100m or 200m" in res["notes"][0]
+    assert "100m or 200m" in res["notes"][-1]
 
 
 def test_last_spring_and_xc_are_both_used_and_6k_converts():
@@ -62,4 +62,22 @@ def test_unsupported_types_are_notes_not_errors():
     res = predict_all(marks, [], "M", dt.date(2026, 6, 1), "Championship/Tapered")
     assert not res["errors"]
     assert _p(res, "100m") and _p(res, "800m") is None
-    assert "800m or 1600m" in res["notes"][0]
+    assert "800m or 1600m" in res["notes"][-1]
+
+
+def test_settings_say_which_amounts_are_estimates():
+    marks = [MarkIn(dt.date(2026, 5, 1), "200m", 23.5), MarkIn(dt.date(2026, 5, 2), "400m", 52.0)]
+    notes = lambda *a: " ".join(predict_all(marks, [], "M", dt.date(2026, 5, 10), *a)["notes"])  # noqa: E731
+    assert notes() == ""  # nothing added, nothing to explain
+    taper, tired, spring = notes("Championship/Tapered"), notes("Current Fitness", 5), notes("Next Season Potential")
+    assert "0.15 in the 200m and 0.30 in the 400m" in taper and "estimates" in taper
+    assert "slower by" in tired and "0.24 in the 200m and 0.50 in the 400m" in tired and "estimates" in tired
+    assert "not a limit" in spring and "estimate" in spring and "800m and 1600m come" not in spring
+    assert "takes 0.90 seconds off" in spring  # balanced: profile.NEXT_SEASON_GAIN_400
+
+
+def test_events_without_a_model_are_named():
+    marks = [MarkIn(dt.date(2026, 5, 1), "300mH", 40.5), MarkIn(dt.date(2026, 5, 1), "110mH", 15.8),
+             MarkIn(dt.date(2026, 5, 2), "mile", 290.0), MarkIn(dt.date(2026, 4, 2), "200m", 23.9),
+             MarkIn(dt.date(2025, 10, 1), "5000m", 1000.0, venue="xc"), MarkIn(dt.date(2024, 5, 1), "3200m", 640.0)]
+    assert predict_all(marks, [], "M", dt.date(2026, 5, 10))["unpredicted"] == ["110mH", "300mH"]

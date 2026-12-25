@@ -34,10 +34,14 @@ from datetime import date, timedelta
 from functools import cache
 
 from racepred.insight.profile import EVENT_LABELS, NEXT_SEASON_GAIN_400, event_profile
-from racepred.models import hs_middle, hs_next_season, live, model_100, model_200, model_middle, season_opener, sprint_reps
+from racepred.models import (
+    baseline_400, hs_middle, hs_next_season, live, model_100, model_200, model_middle, season_opener, sprint_reps,
+)
 from racepred.models.model_middle import fmt_time
 from racepred.models.baseline_400 import SPEED_CONVERSIONS, InputError, predict_400
 from racepred.models.fitted_middle import FAMILY_OF
+
+from .events import EVENTS
 
 MODEL_VERSION = "2026-12-25"
 
@@ -60,6 +64,15 @@ SUPPORTED_TYPES = {
     "800m": ("Current Fitness", "Next Season Potential"),
     "1600m": ("Current Fitness", "Next Season Potential"),
 }
+# Events that count toward the 1600 rather than having a prediction of their own.
+MILE_EVENTS = ("1500m", "1600m", "mile")
+# How far Championship/Tapered and each step of fatigue move a sprint, in seconds. Starting guesses, not fitted.
+ADJUSTMENTS = {
+    "100m": (model_100.TAPER_GAIN, model_100.FATIGUE_PER_POINT),
+    "200m": (model_200.TAPER_GAIN, model_200.FATIGUE_PER_POINT),
+    "400m": (baseline_400.TAPER_GAIN, baseline_400.FATIGUE_PER_POINT),
+}
+UNCHECKED = "Those amounts are estimates, not yet checked against results."
 SEASON_OPENER_NOTE = "First race of the season in this event, so the range is wider"
 SPECIAL_DISTANCES = (150, 200, 300)
 # Workout types (from the workout log sheet) that count as special endurance reps.
@@ -186,8 +199,13 @@ class Inputs:
 
     def has_own_mark(self, event) -> bool:
         if event == "1600m":
-            return any(m.event in ("1500m", "1600m", "mile") for m in self.races)
+            return any(m.event in MILE_EVENTS for m in self.races)
         return self.count(event) > 0
+
+    def unpredicted(self) -> list[str]:
+        """Track events raced in the past year that have no model yet, such as the hurdles and the 3200."""
+        raced = {m.event for m in self.races} - {*PREDICTED_EVENTS, *MILE_EVENTS}
+        return [e for e in EVENTS if e in raced]
 
 
 def _profile(inp: Inputs, sex: str) -> dict | None:
@@ -252,7 +270,7 @@ def _season_opener(event: str, res: dict, inp: Inputs, sex: str) -> dict:
     """Use the first-race-of-the-season range (and 100/200 shift) until the event is raced this season."""
     if sex not in ("M", "F"):
         return res
-    same = ("1500m", "1600m", "mile") if event == "1600m" else (event,)
+    same = MILE_EVENTS if event == "1600m" else (event,)
     races = [m for m in inp.races if m.event in same]
     this_season = hs_middle.season_of(inp.as_of + timedelta(days=1))
     if not races or any(hs_middle.season_of(m.date) == this_season for m in races):
@@ -276,7 +294,7 @@ def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of:
     inp = Inputs(marks, workouts, as_of)
     out: dict = {"as_of": as_of.isoformat(), "prediction_type": prediction_type,
                  "model_version": model_version(), "predictions": [], "profile": None, "errors": [],
-                 "notes": []}
+                 "notes": [], "unpredicted": inp.unpredicted()}
     skipped = [e for e in PREDICTED_EVENTS if prediction_type not in SUPPORTED_TYPES[e]]
     if skipped:
         out["notes"].append(f"{prediction_type} isn't available for the {_join(skipped)} yet.")
@@ -434,7 +452,32 @@ def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of:
             res = _next_season_middle(event, marks, sex, as_of)
             if res is not None:
                 out["predictions"].append(_pack(event, res, res["inputs_used"], inp))
+    out["notes"] = _setting_notes(prediction_type, fatigue, [p["event"] for p in out["predictions"]], gain) + out["notes"]
     return out
+
+
+def _setting_notes(prediction_type: str, fatigue: int, events: list[str], gain_400: float | None) -> list[str]:
+    """Where the chosen settings' numbers come from, and which are only estimates, for the events shown."""
+    sprints = [e for e in PREDICTED_EVENTS if e in ADJUSTMENTS and e in events]
+    amounts = lambda i, times=1: _join(  # noqa: E731
+        (f"{ADJUSTMENTS[e][i] * times:.2f}{'' if n else ' seconds'} in the {e}" for n, e in enumerate(sprints)), "and")
+    notes = []
+    if prediction_type == "Championship/Tapered" and sprints:
+        notes.append(f"Assumes a rested, peaked race, faster by {amounts(0)}. {UNCHECKED}")
+    if prediction_type == "Next Season Potential" and events:
+        text = "Next spring's likely season best, not a limit."
+        if "800m" in events or "1600m" in events:
+            text += (" The 800m and 1600m come from last spring and this fall's cross country, with formulas fitted on"
+                     " high school results.")
+        if "400m" in events and gain_400 is not None:
+            text += (f" The 400m takes {gain_400:.2f} seconds off what the athlete's marks point to now. That amount is an estimate,"
+                     " not yet checked against results.")
+        notes.append(text)
+    if fatigue != 3 and sprints:
+        way = "slower" if fatigue > 3 else "faster"
+        notes.append(f"Fatigue {fatigue} makes times {way} by {amounts(1, abs(fatigue - 3))}. {UNCHECKED}"
+                     " It isn't saved or used on other pages.")
+    return notes
 
 
 def add_workout_effects(result: dict, marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of: date,
@@ -470,12 +513,14 @@ def add_workout_effects(result: dict, marks: list[MarkIn], workouts: list[Workou
         main = max(sources, key=lambda w: (alone[id(w)][event] - without[event]) * (1 if shift > 0 else -1))
         p["workouts"] = {"shift": shift, "date": main.date.isoformat(), "distance_m": int(main.distance_m),
                          "count": len(sources)}
+    # Until the sizes have been learned from logged workouts, they are guesses, and the page says so.
+    result["workouts_estimated"] = not live.get("workouts") and any(p["workouts"] for p in result["predictions"])
     return result
 
 
-def _join(events) -> str:
-    events = list(events)
-    return events[0] if len(events) == 1 else ", ".join(events[:-1]) + " or " + events[-1]
+def _join(items, word="or") -> str:
+    items = list(items)
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + f" {word} " + items[-1]
 
 
 def _next_season_middle(event: str, marks: list[MarkIn], sex: str, as_of: date) -> dict | None:

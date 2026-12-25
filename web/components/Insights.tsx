@@ -2,11 +2,10 @@
 
 import { Prediction, Predictions, Profile } from "@/lib/api";
 import { HowItWorks } from "@/components/HowItWorks";
-import { eventName, fmtTime, shortDate, timeDiff } from "@/lib/format";
+import { eventName, fmtTime, listOf, PREDICTED_EVENTS as ORDER, shortDate, timeDiff } from "@/lib/format";
 
 const FATIGUE = ["Fatigue 1 (Fresh)", "Fatigue 2", "Fatigue 3 (Normal)", "Fatigue 4", "Fatigue 5 (Exhausted)"];
 const FATIGUE_EVENTS = ["100m", "200m", "400m"]; // the ones the Fatigue menu changes
-const ORDER = ["100m", "200m", "400m", "800m", "1600m"];
 
 export function PredictionsPanel({ data, seasonBests, type, setType, types, fatigue, setFatigue }: {
   data: Predictions; seasonBests: Record<string, number>; type: string; setType: (t: string) => void; types: string[];
@@ -15,6 +14,7 @@ export function PredictionsPanel({ data, seasonBests, type, setType, types, fati
   const preds = [...data.predictions].sort((a, b) => ORDER.indexOf(a.event) - ORDER.indexOf(b.event));
   const own = preds.filter((p) => p.has_own_mark);
   const other = preds.filter((p) => !p.has_own_mark);
+  const unpredicted = data.unpredicted ?? [];
   const tires = preds.some((p) => FATIGUE_EVENTS.includes(p.event));
   return (
     <div className="panel">
@@ -29,15 +29,9 @@ export function PredictionsPanel({ data, seasonBests, type, setType, types, fati
           </select>}
         </div>
       </div>
-      {type === "Next Season Potential" && (
-        <p className="muted small">Next spring&apos;s likely season best. For the 800m and 1600m it comes from last spring and this fall&apos;s cross country.</p>
-      )}
-      {tires && fatigue !== 3 && (
-        <p className="muted small">Fatigue changes the 100m, 200m and 400m here only. It isn&apos;t saved or used on other pages.</p>
-      )}
       {(data.notes ?? []).map((n) => <p key={n} className="muted small">{n}</p>)}
       {preds.length === 0 ? (
-        <p className="muted">Log a race to see predictions. Each new race updates them.</p>
+        <p className="muted">Log a race in the {listOf(ORDER)} to see predictions. Each new race updates them.</p>
       ) : (
         <div className="table-scroll"><table style={{ marginTop: 10 }}>
           <thead>
@@ -52,10 +46,14 @@ export function PredictionsPanel({ data, seasonBests, type, setType, types, fati
           </tbody>
         </table></div>
       )}
+      {unpredicted.length > 0 && (
+        <p className="small" style={{ margin: "10px 0 0" }}>Gressen doesn&apos;t predict the {listOf(unpredicted.map(eventName))} yet.</p>
+      )}
       {preds.length > 0 && (
         <p className="muted small" style={{ margin: "10px 0 0" }}>
           The bar is the likely range, the colored line is the predicted time and the dark line is the season best. Faster is to the
-          right. About 80% of real races landed inside the likely range when Gressen was tested. Estimates, not guarantees.
+          right. About 80% of real races landed inside the likely range when Gressen was tested. These are estimates, not limits or guarantees.
+          {data.workouts_estimated && " How much workouts count is an estimate too, until more races follow logged workouts."}
         </p>
       )}
       {data.errors.map((e) => <div key={e.event} className="warnbox" style={{ marginTop: 8 }}>{eventName(e.event)}: {e.message}</div>)}
@@ -126,16 +124,20 @@ function PredRow({ p, sb }: { p: Prediction; sb?: number }) {
   );
 }
 
-/** name: whose times these are, where the page around it doesn't already say (the front page's example). */
-export function OpportunityPanel({ profile, name }: { profile: Profile; name?: string }) {
+/**
+ * name: whose times these are, where the page around it doesn't already say (the front page's example).
+ * today: today's predicted time per event, to set beside the time that would match the other events.
+ */
+export function OpportunityPanel({ profile, name, today = {} }: { profile: Profile; name?: string; today?: Record<string, number> }) {
   if (!profile || !profile.limiter) {
     return (
       <div className="panel opportunity">
         <h2>Furthest Behind<span className="hide-mobile"> Other Events</span></h2>
-        <p className="muted" style={{ margin: 0 }}>{profile?.notes?.[0] ?? "Log races in at least two events to compare them."}</p>
+        <p className="muted" style={{ margin: 0 }}>Log races in at least two events to compare them. Hurdles aren&apos;t compared yet.</p>
       </div>
     );
   }
+  const gap = profile.events.find((r) => r.event === profile.biggest_gap);
   const max = Math.max(1.5, ...profile.events.map((r) => Math.abs(r.spreads)));
   return (
     <div className="panel opportunity">
@@ -146,14 +148,15 @@ export function OpportunityPanel({ profile, name }: { profile: Profile; name?: s
         <h2 style={{ marginBottom: 6 }}>Furthest Behind<span className="hide-mobile"> Other Events</span></h2>
         <div className="label">{profile.limiter}</div>
       </>}
-      {profile.biggest_gap ? (
+      {gap ? (
         <p className="small" style={{ marginTop: 0 }}>
-          The <b>{eventName(`${profile.biggest_gap}m`)}</b> is the furthest behind what the athlete&apos;s{" "}
-          {profile.behind === "longer" ? "longer" : profile.behind === "shorter" ? "shorter" : "other"} events suggest.
+          The <b>{eventName(`${gap.event}m`)}</b> is the furthest behind what the athlete&apos;s{" "}
+          {profile.behind === "longer" ? "longer" : profile.behind === "shorter" ? "shorter" : "other"} events suggest. About {fmtTime(gap.expected)} would match them. That
+          isn&apos;t a prediction{today[`${gap.event}m`] ? <>: for a race today, Gressen predicts {fmtTime(today[`${gap.event}m`])}</> : " for the next race"}.
         </p>
       ) : null}
       <div className="table-scroll"><table>
-        <thead><tr><th>Event</th><th className="num">Best</th><th className="num" title="Expected from the athlete's other events">Expected</th><th className="num" style={{ width: "34%" }}>Gap</th></tr></thead>
+        <thead><tr><th>Event</th><th className="num">Best</th><th className="num" title="The time that would match the athlete's other events">To Match</th><th className="num" style={{ width: "34%" }}>Gap</th></tr></thead>
         <tbody>
           {profile.events.map((r) => {
             const pct = (Math.min(Math.abs(r.spreads), max) / max) * 50;
@@ -176,7 +179,7 @@ export function OpportunityPanel({ profile, name }: { profile: Profile; name?: s
         </tbody>
       </table></div>
       <HowItWorks>
-        Expected is the time the athlete&apos;s other events point to. The bar shows how far ahead (right) or behind (left) that is. An event is
+        To Match is the time that would put an event level with the athlete&apos;s other events. It isn&apos;t a prediction or a limit. The bar shows how far ahead (right) or behind (left) that is. An event is
         flagged, in red, only when it is at least one typical spread behind. This compares the athlete&apos;s marks today. It
         doesn&apos;t forecast which event will improve most.
         {profile.notes.map((n) => <p key={n} style={{ margin: "6px 0 0" }}>{n}</p>)}
