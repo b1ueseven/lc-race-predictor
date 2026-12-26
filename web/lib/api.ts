@@ -110,7 +110,8 @@ export type Me = { coach_id: number; name: string; email: string; team_id: numbe
   must_agree?: boolean;
   /** Runs Gressen: gets the Founding Teams page. */
   owner?: boolean;
-  /** A founding team: the day its free time ends. */
+  /** A founding team, and the day its free time ends (none for the owner's own team). */
+  founding?: boolean;
   founding_until?: string | null;
   /** Looking at the demo team: the day it is set on. */
   demo_today?: string | null };

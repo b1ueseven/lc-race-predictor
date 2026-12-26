@@ -65,6 +65,20 @@ def test_opening_retires_the_invite_code(owner, visitor, monkeypatch):
     assert owner.get("/founding").json()["taken"] == 0
 
 
+def test_the_owners_team_has_the_mark_without_a_spot(owner, visitor):
+    signup(visitor, "other@example.com", "Other HS")
+    assert visitor.get("/auth/me").json()["founding"] is False
+    me = owner.get("/auth/me").json()
+    assert (me["founding"], me["founding_until"]) == (True, None)
+    body = {"name": "Helper", "email": "helper@example.com", "password": "correct-horse-3", "role": "assistant"}
+    assert owner.post("/auth/coaches", json=body).status_code == 200
+    helper = TestClient(app)
+    r = helper.post("/auth/login", json={"email": body["email"], "password": body["password"]})
+    assert r.status_code == 200 and (r.json()["founding"], r.json()["owner"]) == (True, False)
+    view = owner.get("/founding").json()
+    assert (view["taken"], view["teams"]) == (0, [])
+
+
 def test_only_the_owner(owner, visitor):
     assert owner.get("/auth/me").json()["owner"] is True
     assert visitor.get("/founding").status_code == 401
@@ -94,7 +108,8 @@ def test_request_approve_set_up(owner, visitor, monkeypatch):
     assert visitor.post("/founding/link", json={"token": "nope"}).status_code == 404
     me = visitor.post("/founding/setup", json=SETUP | {"token": link["token"]}).json()
     assert (me["email"], me["team_name"], me["role"], me["founding_until"]) == ("c1@example.com", "North HS", "head", "2030-02-28")
-    assert visitor.get("/auth/me").json()["founding_until"] == "2030-02-28"
+    me = visitor.get("/auth/me").json()
+    assert (me["founding"], me["founding_until"]) == (True, "2030-02-28")
     assert TestClient(app).post("/founding/setup", json=SETUP | {"token": link["token"]}).status_code == 404
     view = owner.get("/founding").json()
     assert view["approved"] == [] and view["taken"] == 1

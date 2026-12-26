@@ -58,7 +58,8 @@ def _me(ctx: Ctx, db: Session | None = None) -> Me:
               team_logo=_logo(db, ctx.team_id), temporary_password=ctx.temporary_password,
               terms_version=terms.VERSION,
               must_agree=db is not None and not ctx.demo and not terms.agreed(db, ctx.coach.id, ctx.team_id),
-              owner=founding.is_owner(ctx), founding_until=founding.free_until(db, ctx.team_id),
+              owner=founding.is_owner(ctx), founding=founding.is_founding(db, ctx.team_id),
+              founding_until=founding.free_until(db, ctx.team_id),
               demo_today=demo_today() if ctx.demo else None)
 
 

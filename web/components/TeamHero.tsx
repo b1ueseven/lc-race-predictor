@@ -26,7 +26,7 @@ export function bannerStyle(v: BannerView): React.CSSProperties {
 export function TeamHero({ team, stats, seasonLabel, statsHead, meet, top, onChange }: {
   team: TeamProfile; stats: Stats; seasonLabel: string; statsHead: React.ReactNode; meet: React.ReactNode; top: React.ReactNode; onChange: (t: TeamProfile) => void;
 }) {
-  const foundingUntil = useMe()?.founding_until;
+  const me = useMe();
   const [editing, setEditing] = useState(false);
   const [view, setView] = useState<BannerView>(viewOf(team));
   const banner = useRef<HTMLDivElement>(null);
@@ -106,7 +106,7 @@ export function TeamHero({ team, stats, seasonLabel, statsHead, meet, top, onCha
             <div className="top-sub">
               {[team.tagline, team.location].filter(Boolean).join(" · ") || "Add a tagline and your banner photo with Edit Team Page."}
             </div>
-            {foundingUntil && <FoundingToken until={longDate(foundingUntil)} />}
+            {me?.founding && <FoundingToken until={me.founding_until ? longDate(me.founding_until) : undefined} />}
           </div>
         </div>
         {!team.has_banner && <div className="top-meet">{meet}</div>}
