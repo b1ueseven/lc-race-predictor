@@ -9,8 +9,8 @@ import { ThemePicker } from "@/components/Theme";
 import { TrendPct } from "@/components/Trend";
 import { Profile, ProgressEvent, TrendName, TrendRow } from "@/lib/api";
 import { TermsLinks } from "@/components/Terms";
-import { freeLength, useSignupInfo } from "@/lib/founding";
-import { eventName, fmtTime } from "@/lib/format";
+import { freeLength, PLANNED_OFFER, useSignupInfo } from "@/lib/founding";
+import { eventName, fmtTime, listOf, PREDICTED_EVENTS } from "@/lib/format";
 import { DATA, VERSUS } from "@/lib/front-numbers";
 import sample from "@/lib/front-sample.json";
 
@@ -70,6 +70,9 @@ function Figure({ value, label, children }: { value: string; label: string; chil
 export default function FrontPage() {
   const info = useSignupInfo();
   const offer = info?.founding;
+  // The price shows before spots open too, and in the page's first HTML, before the server has answered.
+  const { spots, free_months } = offer ?? info?.planned ?? PLANNED_OFFER;
+  const price = `The first ${spots} teams get Gressen free for ${freeLength(free_months)}.`;
   return (
     <div className="front">
       <div className="front-topbar">
@@ -87,14 +90,14 @@ export default function FrontPage() {
           <h1>What are your athletes capable of becoming?</h1>
           <p>
             On a big roster, it&apos;s easy to miss who&apos;s slipping, who&apos;s close to a PR and who has a faster event in
-            them. {APP_NAME} checks every athlete from the 100m to the 1600m, using the races and sprint workouts you log, and
-            shows you where to look first.
+            them. {APP_NAME} checks every athlete from the 100m to the 1600m, using the races you log and any sprint workouts you add,
+            and shows you where to look first.
           </p>
           <div className="front-cta">
             <DemoButton className="front-go">Try the Demo Team</DemoButton>
             {offer && <Link href="/join" className="front-second">{offer.full ? "Join the Waitlist" : "Request a Spot"}</Link>}
             <span className="small">
-              {offer && !offer.full && <b>The first {offer.spots} teams are free for {freeLength(offer.free_months)}. </b>}
+              {!offer?.full && <b>{price} </b>}
               The demo needs no account. It&apos;s the whole app, with made-up athletes.
             </span>
           </div>
@@ -128,6 +131,10 @@ export default function FrontPage() {
               roster too: who is getting faster lately, who has stalled or slipped, who is close to a PR and how each
               event group is doing.
             </p>
+            <p style={{ marginTop: 12 }}>
+              <b>What&apos;s covered:</b> every running event gets a trend once an athlete has raced it three times in a season, and the {listOf(PREDICTED_EVENTS, "and")} also
+              get predicted times. Hurdles and the 3200m don&apos;t have predictions yet, and field events aren&apos;t in Gressen yet.
+            </p>
           </div>
           <div className="front-trends">
             <Trend title="Improving" trend="improving" rows={sample.improving as unknown as TrendRow[]} />
@@ -153,8 +160,7 @@ export default function FrontPage() {
           <div className="front-words">
             <h2>Plan a meet around predicted times</h2>
             <p>
-              Rank the team in every event, fill relays with the fastest four, and lock in your own predictions to see how they
-              compare with Gressen&apos;s. Hurdles and field events don&apos;t have predictions yet.
+              Rank the team in every event, and fill relays with the fastest four. Who runs is your call.
             </p>
           </div>
           <div className="panel">
@@ -225,8 +231,8 @@ export default function FrontPage() {
           </div>
           <h3 className="part">The work isn&apos;t finished</h3>
           <p className="front-lede">
-            The races and workouts teams log are included by default, without names. Gressen learns from them every night
-            and keeps a change only if it passes an accuracy check. A head coach can turn this off for their team in Team Settings.
+            Gressen learns every night from the races and workouts teams log, and keeps a change only if it passes an
+            accuracy check.
           </p>
         </section>
 
@@ -242,8 +248,38 @@ export default function FrontPage() {
             <p>Add your own conversion formulas and predictions, and see how they do against Gressen over a season.</p>
           </div>
           <div>
-            <h3 className="part">Rosters stay private</h3>
-            <p>Only your team&apos;s coaches can log in to see your athletes. You choose if you share an athlete&apos;s report.</p>
+            <h3 className="part">Workouts are optional</h3>
+            <p>
+              Predictions work from races alone. In our founder&apos;s own 400m testing with an earlier version, adding workouts
+              made predictions more accurate.
+            </p>
+          </div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Your team&apos;s data</h2>
+          <div className="front-facts">
+          <div>
+            <h3 className="part">Who can see it</h3>
+            <p>
+              Only your team&apos;s coaches can log in to see your athletes. Other teams can&apos;t. If you share an athlete&apos;s
+              report, anyone with its link can open it until it expires or you turn it off.
+            </p>
+          </div>
+          <div>
+            <h3 className="part">Download or delete it</h3>
+            <p>
+              A head coach can download the team&apos;s data as spreadsheets or delete the team at any time. What Gressen already
+              learned from the team stays, as combined totals with no names.
+            </p>
+          </div>
+          <div>
+            <h3 className="part">How Gressen learns from it</h3>
+            <p>
+              Your races and workouts help improve everyone&apos;s predictions, without names.
+              {!info?.terms_version && " This is on by default, and a head coach can turn it off in Team Settings."}
+            </p>
           </div>
           </div>
         </section>
@@ -251,10 +287,10 @@ export default function FrontPage() {
         <section className="front-end">
           <div>
             <h2>Look around before you sign up</h2>
-            <p>The demo is the full app. To use it with your own athletes, set up a team.{" "}
-              {offer ? (offer.full ? "Every founding spot is taken, but you can join the waitlist."
-                : `The first ${offer.spots} teams are free for ${freeLength(offer.free_months)}.`)
-                : info?.invite_required && "Sign-up is by invite code for now."}</p>
+            <p>
+              The demo is the full app. {offer?.full ? "Every founding spot is taken, but you can join the waitlist." : price}
+              {info && !offer && ` Those spots aren't open yet${info.invite_required ? ", and sign-up is by invite code for now" : ""}.`}
+            </p>
           </div>
           <div className="front-end-actions">
             <DemoButton>Try the Demo Team</DemoButton>

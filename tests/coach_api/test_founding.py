@@ -43,7 +43,9 @@ def approve_next(owner):
 
 
 def test_closed_until_the_owner_opens_it(owner, visitor):
-    assert visitor.get("/auth/signup-info").json()["founding"] is None
+    info = visitor.get("/auth/signup-info").json()
+    assert info["founding"] is None
+    assert info["planned"] == {"spots": 10, "free_months": 24}  # web/lib/founding.ts, PLANNED_OFFER
     assert ask(visitor).status_code == 403
     view = owner.get("/founding").json()
     assert (view["open"], view["spots"], view["free_months"], view["taken"]) == (False, 10, 24, 0)
