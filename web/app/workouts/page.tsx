@@ -27,7 +27,7 @@ const blank = (): Draft => ({ id: newId(), editing: false, date: today(), plan: 
   notes: "", picked: [], times: {} });
 const filled = (row?: string[]) => (row ?? []).some((t) => t.trim());
 const SHOW_ALL = 40;
-const STARTERS = ["3x300", "4x200", "4x150", "3x30 fly", "5x1000"];
+const STARTERS = ["3x30 fly", "3x120", "4x200", "6x400", "3x800"];
 
 function planOf(p: Practice): string {
   if (p.description) return p.description;
@@ -59,7 +59,7 @@ function WorkoutsPage() {
   const [data, setData] = useState<PageData | null>(null);
   const [f, setF] = useState<Draft>(blank);
   const [choosing, setChoosing] = useState(true); // the list of names is open
-  const [group, setGroup] = useState<string | null>(null); // "" is everyone; null is not chosen yet
+  const [group, setGroup] = useState<string | null>(null); // null is not chosen yet
   const [sex, setSex] = useState("");
   const [search, setSearch] = useState("");
   const [rep, setRep] = useState<number | null>(null); // show one rep at a time, or all
@@ -225,13 +225,13 @@ function WorkoutsPage() {
 
       <section className="panel">
         <div className="row between">
-          <h2 style={{ margin: 0 }}>Who Ran{ran.length > 0 && <span className="muted small"> {ran.length} ticked</span>}</h2>
+          <h2 style={{ margin: 0 }}>Who Ran?{ran.length > 0 && <span className="muted small"> {ran.length} ticked</span>}</h2>
           {!choosing && <button type="button" className="secondary" onClick={() => setChoosing(true)}>Add or Remove</button>}
         </div>
         {choosing && (athletes.length === 0 ? <p className="muted">Add athletes on the Roster page first.</p> : <>
           <div className="chips">
-            {["", ...EVENT_GROUPS].map((g) => (
-              <button type="button" key={g} className={`chip tap ${group === g ? "on" : ""}`} aria-pressed={group === g} onClick={() => setGroup(group === g ? null : g)}>{g || "Everyone"}</button>
+            {EVENT_GROUPS.map((g) => (
+              <button type="button" key={g} className={`chip tap ${group === g ? "on" : ""}`} aria-pressed={group === g} onClick={() => setGroup(group === g ? null : g)}>{g}</button>
             ))}
             {(["M", "F"] as const).map((s) => (
               <button type="button" key={s} className={`chip tap ${sex === s ? "on" : ""}`} aria-pressed={sex === s} onClick={() => setSex(sex === s ? "" : s)}>{sexLabel(s)}</button>
