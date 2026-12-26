@@ -148,8 +148,8 @@ export function OpportunityPanel({ profile, name, today = {} }: { profile: Profi
   return (
     <div className="panel opportunity">
       {name ? <>
-        <h3 className="part">{name}</h3>
-        <h3>Furthest Behind: {profile.limiter}</h3>
+        <h3 className="part">Furthest Behind: <span className="nowrap">{profile.limiter}</span></h3>
+        <p className="who-line"><b>{name}</b></p>
       </> : <>
         <h2 style={{ marginBottom: 6 }}>Furthest Behind<span className="hide-mobile"> Other Events</span></h2>
         <div className="label">{profile.limiter}</div>

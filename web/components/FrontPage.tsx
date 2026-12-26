@@ -11,7 +11,7 @@ import { Profile, ProgressEvent, TrendName, TrendRow } from "@/lib/api";
 import { TermsLinks } from "@/components/Terms";
 import { freeLength, PLANNED_OFFER, useSignupInfo } from "@/lib/founding";
 import { eventName, fmtTime, listOf, PREDICTED_EVENTS } from "@/lib/format";
-import { DATA, VERSUS } from "@/lib/front-numbers";
+import { DATA, resultsClaim, VERSUS } from "@/lib/front-numbers";
 import sample from "@/lib/front-sample.json";
 
 /*
@@ -145,22 +145,9 @@ export default function FrontPage() {
 
         <section className="front-split">
           <div className="front-words">
-            <h2>Find where an athlete can improve</h2>
+            <h2>Set your entries and relays</h2>
             <p>
-              Each event is measured against what the athlete&apos;s other events point to. When one is well behind, Gressen
-              flags it, whether that athlete is your fastest or your newest. What to do about it stays your call.
-            </p>
-          </div>
-          <div>
-            <OpportunityPanel name={sample.gap.name} profile={sample.gap.profile as unknown as Profile} />
-          </div>
-        </section>
-
-        <section className="front-split">
-          <div className="front-words">
-            <h2>Plan a meet around predicted times</h2>
-            <p>
-              Rank the team in every event, and fill relays with the fastest four. Who runs is your call.
+              Rank the team in every event by predicted time, and fill relays with the fastest four. Who runs is your call.
             </p>
           </div>
           <div className="panel">
@@ -181,6 +168,19 @@ export default function FrontPage() {
           </div>
         </section>
 
+        <section className="front-split">
+          <div className="front-words">
+            <h2>Find where an athlete can improve</h2>
+            <p>
+              Each event is measured against what the athlete&apos;s other events point to. When one is well behind, Gressen
+              flags it, whether that athlete is your fastest or your newest. What to do about it stays your call.
+            </p>
+          </div>
+          <div>
+            <OpportunityPanel name={sample.gap.name} profile={sample.gap.profile as unknown as Profile} />
+          </div>
+        </section>
+
         <section className="panel front-chart">
           <div className="front-chart-head">
             <h2>Predicted. <span className="nowrap">Then raced.</span></h2>
@@ -194,11 +194,10 @@ export default function FrontPage() {
         </section>
 
         <section className="front-data" id="accuracy">
-          <h2>Built on about {about(DATA.results)} race results</h2>
+          <h2>Built on {resultsClaim(DATA.results)} race results</h2>
           <p className="front-lede">
-            Gressen learned from and was tested on {n(DATA.highSchoolResults)} results from {DATA.highSchoolTeams} high school
-            teams and {n(DATA.collegeResults)} from college club runners, about {about(DATA.athletes)} athletes in all, with no
-            names attached.
+            Gressen learned from and was tested on {n(DATA.highSchoolResults)} high school results
+            and {n(DATA.collegeResults)} from college club runners, about {about(DATA.athletes)} athletes in all, with no names attached.
           </p>
           <div className="front-data-grid">
             <div>

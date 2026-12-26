@@ -69,7 +69,7 @@ function TrackRecordPage() {
           </p>
           <p style={{ margin: 0 }}>
             <b>Looking back:</b> past races are checked with today&apos;s version of Gressen. It was tuned on
-            ten high school teams&apos; results from 2023 to 2026 and keeps learning from races logged here, so past races can look
+            high school results from 2023 to 2026 and keeps learning from races logged here, so past races can look
             slightly better than new ones will. Predictions saved before race day don&apos;t have that advantage, so they come first
             on this page.
           </p>
@@ -99,7 +99,7 @@ function TrackRecordPage() {
             <>
               <p style={{ marginTop: 0 }}>Nothing to check yet. The record starts with an athlete&apos;s second logged race.</p>
               <Link href="/import"><button>Import Results</button></Link>
-              <TenTeams />
+              <HighSchoolTeams />
             </>
           )}
         </div>
@@ -111,7 +111,7 @@ function TrackRecordPage() {
             <ByEvent data={data} />
             <ByAthlete data={data} event={f.event} />
           </div>
-          <TenTeams />
+          <HighSchoolTeams />
           {data.compare.length > 0 && <Compare rows={data.compare} />}
           <Races races={data.races} />
         </div>
@@ -262,9 +262,9 @@ function ByAthlete({ data, event }: { data: TrackRecord; event: string }) {
 }
 
 /** Real results for comparison, closed until asked for. Never names a school. */
-function TenTeams() {
+function HighSchoolTeams() {
   return (
-    <HowItWorks title="Results From Ten High School Teams">
+    <HowItWorks title="Results From High School Teams">
       <p style={{ margin: "0 0 8px" }}>
         {DATA.checked.toLocaleString("en-US")} real races from 2023 to 2026, each team scored by a version of Gressen that never saw it. Slower athletes and athletes new
         to an event are the hardest to predict, so their likely ranges are wider.

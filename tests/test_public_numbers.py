@@ -16,7 +16,7 @@ def test_front_page_matches_the_report():
         return [c.strip().replace(",", "").rstrip("%") for c in line.split("|")[2:-1]]
 
     assert [data["results"], data["athletes"]] == [float(x) for x in row("Both")[:2]]
-    assert [data["highSchoolResults"], data["highSchoolTeams"]] == [float(row("High school")[i]) for i in (0, 2)]
+    assert data["highSchoolResults"] == float(row("High school")[0])
     assert data["collegeResults"] == float(row("College club (NRCD)")[0])
     checked, _, miss, in_range = map(float, row("All"))
     assert [data["checked"], data["avgMissPct"], data["inRangePct"]] == [checked, miss, in_range]

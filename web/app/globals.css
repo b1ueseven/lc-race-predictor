@@ -74,6 +74,8 @@ h2 { font-size: var(--h-area); font-stretch: 118%; line-height: 1.2; letter-spac
 .part { font-size: var(--h-part); font-stretch: 112%; line-height: 1.25; letter-spacing: var(--h-letters); font-weight: 700; }
 h3 { font-size: var(--h-label); line-height: 1.4; letter-spacing: var(--h-letters); font-weight: 680; margin: 18px 0 8px; }
 h3.part { font-size: var(--h-part); }
+/* Phones: a heading over a list of names is a clear step above the names (17.5px). Tabs and one-line rows keep --h-part. */
+@media (max-width: 700px) { :is(h2, h3).part { font-size: 23px; line-height: 1.2; } }
 .muted { color: var(--muted); }
 .small { font-size: 14.5px; }
 code, kbd { font-family: var(--mono); font-size: .9em; background: var(--panel-2); padding: 1px 5px; }
@@ -480,12 +482,13 @@ input[type="range"] { padding: 0; border: none; accent-color: var(--accent); bac
 @media (min-width: 701px) { .across .home-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
   .across .home-list li { border-top: 1px solid var(--line); } .across .home-list li:nth-child(-n+2) { border-top: 0; } }
 .only { color: var(--muted); margin-left: 8px; }
-.trend-card .card-count { color: var(--trend-ink); }
+/* The heading takes the trend's color, so it never reads as one more name. */
+.trend-card .part, .trend-card .card-count { color: var(--trend-ink); }
 .home-list { list-style: none; margin: 0; padding: 0; }
 .home-list li + li { border-top: 1px solid var(--line); }
 .home-item { display: flex; align-items: center; gap: 12px; padding: 11px 0; color: var(--text); }
 /* In every list: the name leads, then the time, and the rest is quiet. */
-.home-item-main > b, .home-item-side > b, .card b:first-child { font-size: 17.5px; font-weight: 700; line-height: 1.35; }
+.opportunity .who-line b, .home-item-main > b, .home-item-side > b, .card b:first-child { font-size: 17.5px; font-weight: 700; line-height: 1.35; }
 .coming-back { color: var(--trend-ink, var(--text)); font-weight: 600; }
 .item-time { font-size: 15px; color: var(--muted); }
 .item-time b { font-size: 16px; font-weight: 650; color: var(--text); margin-left: 2px; }
@@ -1003,6 +1006,7 @@ a.front-go:hover { background: color-mix(in oklab, var(--accent-ink) 88%, var(--
 .front-split.wide { grid-template-columns: minmax(0, 1fr); }
 .front-main h2 { line-height: 1.1; margin: 0 0 12px; text-wrap: balance; }
 .front .opportunity h3 { margin: 0 0 4px; }
+.opportunity .who-line { margin: 0 0 8px; }
 .front-words p, .front-lede, .front-end p { font-size: 17px; margin: 0; max-width: 42em; }
 .front-trends { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; align-items: start; }
 .front-trend { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
