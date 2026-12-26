@@ -94,7 +94,7 @@ function Home() {
               {improving.map((r) => <TrendItem key={r.athlete_id} r={r} />)}
             </Card>
             <Card title="Flat" trend="flat" off={trend !== "flat"} count={flat.length}
-              hint="About the same, or slower but trending back up."
+              hint="About the same as previous races."
               empty={`${who} looks flat right now.`}>
               {flat.map((r) => <TrendItem key={r.athlete_id} r={r} />)}
             </Card>
