@@ -16,19 +16,21 @@ import { AgreeForm } from "@/components/Terms";
 const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext);
 
-type NavLink = { href: string; label: string; match?: string[]; exact?: boolean };
+/** wide: in the bar where there's room, and in the Coaches menu on phones and small tablets. */
+type NavLink = { href: string; label: string; match?: string[]; exact?: boolean; wide?: boolean };
 
 const LINKS: NavLink[] = [
   { href: "/", label: "Home", exact: true },
   { href: "/roster", label: "Roster", match: ["/roster", "/athletes"] },
   { href: "/meets", label: "Meets" },
   { href: "/workouts", label: "Workouts" },
+  { href: "/track-record", label: "Track Record", wide: true },
 ];
 
 /** Pages a coach opens now and then, kept in the Coaches menu so the bar holds only the everyday ones. */
 const COACH_LINKS: NavLink[] = [
   { href: "/import", label: "Import" },
-  { href: "/track-record", label: "Track Record" },
+  { href: "/track-record", label: "Track Record", wide: true },
   { href: "/formulas", label: "Formulas" },
   { href: "/team", label: "Team Settings" },
 ];
@@ -60,7 +62,7 @@ function CoachesMenu({ path, links }: { path: string; links: NavLink[] }) {
 
   return (
     <div className="nav-menu" ref={wrap}>
-      <button type="button" ref={button} className={links.some((l) => isOn(l, path)) ? "active" : undefined}
+      <button type="button" ref={button} className={links.some((l) => !l.wide && isOn(l, path)) ? "active" : links.some((l) => isOn(l, path)) ? "tucked-active" : undefined}
         aria-expanded={open} aria-controls="coaches-menu" onClick={() => setOpen(!open)}>
         Coaches<span className="nav-caret" aria-hidden />
       </button>
@@ -69,7 +71,7 @@ function CoachesMenu({ path, links }: { path: string; links: NavLink[] }) {
           {links.map((l) => {
             const on = isOn(l, path);
             return (
-              <Link key={l.href} href={l.href} className={on ? "active" : undefined} aria-current={on ? "page" : undefined}
+              <Link key={l.href} href={l.href} className={`${on ? "active" : ""}${l.wide ? " nav-tucked" : ""}`} aria-current={on ? "page" : undefined}
                 onClick={() => setOpen(false)}>{l.label}</Link>
             );
           })}
@@ -145,7 +147,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           {LINKS.map((l) => {
             const on = isOn(l, path);
             return (
-              <Link key={l.href} href={l.href} className={on ? "active" : undefined} aria-current={on ? "page" : undefined}>
+              <Link key={l.href} href={l.href} className={`${on ? "active" : ""}${l.wide ? " nav-roomy" : ""}`} aria-current={on ? "page" : undefined}>
                 {l.label}
               </Link>
             );

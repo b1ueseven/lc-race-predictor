@@ -17,6 +17,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .. import groups
+from .. import predictions as P
 from ..db import get_db
 from ..models import Athlete, Workout
 from ..schemas import WorkoutIn
@@ -99,6 +100,7 @@ def practice_page(ctx: Ctx = Depends(current), db: Session = Depends(get_db)):
         "athletes": [{"id": a.id, "first_name": a.first_name, "last_name": a.last_name, "name": a.name, "sex": a.sex,
                       "grad_year": a.grad_year, "groups": found[a.id].all, "active": a.active} for a in athletes],
         "workout_types": WORKOUT_TYPES,
+        "workout_rules": P.WORKOUT_RULES,
         "recent": _recent(db, ctx.team_id),
     }
 

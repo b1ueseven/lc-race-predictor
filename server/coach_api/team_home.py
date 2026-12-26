@@ -22,11 +22,11 @@ Definitions (shown to coaches on the page, keep them in step):
   and counted.
 * **Closest to a PR**: the app's most likely time (Current Fitness
   today) against their all-time best, in events they raced in the past
-  year. Within PR_WINDOW_PCT, or predicted faster. The label compares the
-  gap with the model's usual miss for that prediction (see pr_chance):
-  "likely" when it is predicted under the PR by more than the usual miss,
-  "possible" when it is at or under the PR by less than that, otherwise just
-  the gap.
+  year. Only a predicted time clearly under the PR makes the list, judged
+  against the model's usual miss for that prediction (see pr_chance):
+  "likely" when it is under by more than the usual miss, "possible" when it
+  is under by more than half of it. Most of a team is predicted about even
+  with their PR, so everyone else is left out.
 * **Standards**: the team's own qualifying or goal marks. Met means a
   season best at or under the mark; otherwise athletes are ranked by how
   far their most likely time (or season best, without one) is from it.
@@ -61,7 +61,6 @@ from .trends import RECENT_RACES, TREND_PCT, TREND_RACES, direction, pct_change 
 
 WEEK_DAYS = 7
 IDLE_DAYS = 21        # this long without a race, while the team is racing, is "not lately"
-PR_WINDOW_PCT = 1.5   # predicted within this % of the PR
 STANDARD_WINDOW_PCT = 4.0
 RECENT_PR_DAYS = NEW_PR_DAYS
 SHARED_GAP_MIN = 3    # athletes furthest behind in the same area before it is shown for their group
@@ -96,15 +95,18 @@ def _athlete(a: Athlete) -> dict:
 
 
 def pr_chance(pred: float, high: float, pr: float) -> str | None:
-    """"likely", "possible" or None: does the predicted edge over the PR stand clear of the usual miss?
+    """"likely", "possible" or None: how clear of the usual miss is the predicted edge over the PR?
 
     The likely range holds 80% of results. For a bell-shaped miss, half of all
     results land within about half the distance from the prediction to the end
-    of that range, so half that distance is the usual miss.
+    of that range, so half that distance is the usual miss. By the same
+    reckoning "likely" is about a 75% chance or better and "possible" about 63%;
+    closer to the PR than that is near a coin flip.
     """
-    if pr - pred > (high - pred) / 2:
+    usual_miss = (high - pred) / 2
+    if pr - pred > usual_miss:
         return "likely"
-    return "possible" if pred <= pr else None
+    return "possible" if pr - pred > usual_miss / 2 else None
 
 
 def main_event_races(athletes: dict[int, Athlete], marks: list[Mark], season: Season) -> dict[int, tuple[str, list[Mark]]]:
@@ -135,7 +137,7 @@ def season_trends(athletes: dict[int, Athlete], marks: list[Mark], season: Seaso
         out[t["trend"]].append({
             **_athlete(athletes[aid]), "event": key, "event_name": key_name(key), "season_best": fat(sb_race),
             "season_best_date": sb_race.date, "baseline": t["baseline"], "baseline_label": t["baseline_label"],
-            "pct": t["pct"], "trend_pct": t["trend_pct"], "races": len(races), "last_race": races[-1].date,
+            "pct": t["pct"], "trend_pct": t["trend_pct"], "coming_back": t["coming_back"], "races": len(races), "last_race": races[-1].date,
             "times": [fat(m) for m in races]})
     out["improving"].sort(key=lambda r: (r["trend_pct"], r["pct"]))
     for name in ("flat", "declining"):
@@ -171,7 +173,7 @@ def this_week(athletes: dict[int, Athlete], marks: list[Mark], season: Season, t
             continue
         if direction([fat(m) for m in races if m.date < start])[0] != "declining":
             turned.append(row)
-    idle = [{**_athlete(athletes[aid]), "event_name": key_name(_key(m)), "last_race": m.date, "meet": m.meet,
+    idle = [{**_athlete(athletes[aid]), "event": _key(m), "event_name": key_name(_key(m)), "last_race": m.date, "meet": m.meet,
              "days": (today - m.date).days}
             for aid, m in latest.items() if aid not in unknown and (end - m.date).days > IDLE_DAYS]
     return {
@@ -191,6 +193,7 @@ def closest_to_pr(athletes: dict[int, Athlete], marks: list[Mark], snaps: dict[i
         k = (m.athlete_id, m.event)
         if k not in prs or fat(m) < fat(prs[k]):
             prs[k] = m
+    order = {"likely": 0, "possible": 1}
     out = []
     for aid, snap in snaps.items():
         a = athletes.get(aid)
@@ -203,14 +206,16 @@ def closest_to_pr(athletes: dict[int, Athlete], marks: list[Mark], snaps: dict[i
             if not pred or pr is None:
                 continue
             pct = _pct(pred[0], fat(pr))
-            if best is None or pct < best["pct"]:
+            chance = pr_chance(pred[0], pred[2], fat(pr))
+            if chance is None:
+                continue
+            if best is None or (order[chance], pct) < (order[best["chance"]], best["pct"]):
                 best = {**_athlete(a), "event": event, "event_name": key_name(event), "predicted": pred[0],
                         "range_low": pred[1], "range_high": pred[2], "pr": fat(pr), "pr_date": pr.date,
                         "gap": round(pred[0] - fat(pr), 2), "pct": pct,
-                        "chance": pr_chance(pred[0], pred[2], fat(pr))}
-        if best is not None and best["pct"] <= PR_WINDOW_PCT:
+                        "chance": chance}
+        if best is not None:
             out.append(best)
-    order = {"likely": 0, "possible": 1, None: 2}
     out.sort(key=lambda r: (order[r["chance"]], r["pct"]))
     return out
 
@@ -370,6 +375,6 @@ def home(db: Session, team_id: int, today: date) -> dict:
         "ungrouped": sum(1 for g in found.values() if not set(g.all) & set(groups.GROUPS)),
         "few_races": sum(1 for aid, g in found.items() if aid not in counted and set(g.all) & set(groups.GROUPS)),
         "standards": standards_view(db, team_id, athletes, marks, season, snaps),
-        "definitions": {"trend_pct": TREND_PCT, "trend_races": TREND_RACES, "recent_races": RECENT_RACES, "idle_days": IDLE_DAYS, "pr_window_pct": PR_WINDOW_PCT,
+        "definitions": {"trend_pct": TREND_PCT, "trend_races": TREND_RACES, "recent_races": RECENT_RACES, "idle_days": IDLE_DAYS,
                         "standard_window_pct": STANDARD_WINDOW_PCT, "recent_pr_days": RECENT_PR_DAYS},
     }

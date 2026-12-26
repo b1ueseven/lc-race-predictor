@@ -98,6 +98,7 @@ def _slim(result: dict) -> dict:
         "predictions": {p["event"]: [p["prediction"], p["range_low"], p["range_high"]]
                         for p in result["predictions"]},
         "own": [p["event"] for p in result["predictions"] if p["has_own_mark"]],
+        "less_certain": [p["event"] for p in result["predictions"] if P.less_certain(p)],
         "limiter": prof.get("limiter"),
         "biggest_gap": prof.get("biggest_gap"),
     }

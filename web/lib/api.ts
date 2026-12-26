@@ -118,6 +118,8 @@ export type Me = { coach_id: number; name: string; email: string; team_id: numbe
 export type Summary = {
   predictions: Record<string, [number, number, number]>;
   own: string[];
+  /** Events with fewer than two races behind the prediction. */
+  less_certain: string[];
   limiter: string | null;
   biggest_gap: string | null;
 } | null;
@@ -139,6 +141,9 @@ export type Athlete = {
   active: boolean;
   notes: string | null;
 };
+
+/** Which workouts can move a sprint prediction (WORKOUT_RULES in server/coach_api/predictions.py). */
+export type WorkoutRules = { rep_types: string[]; distances: number[]; no_trust_effort: number; days: number };
 
 export type Basis = { races: number; own_event: boolean; days: number; estimated: boolean };
 
@@ -314,6 +319,7 @@ export type Meta = {
   relay_legs: string[];
   xc_events: string[];
   workout_types: string[];
+  workout_rules: WorkoutRules;
   prediction_types: string[];
   predicted_events: string[];
 };
@@ -345,6 +351,8 @@ export type TrendRow = Who & Grouped & {
   pct: number;
   /** The best of the last few races against earlier this season (negative: faster). It decides the list. */
   trend_pct: number;
+  /** Flat because the latest race is the fastest of the last few, though they're slower than earlier. */
+  coming_back: boolean;
   /** Every race in the event this season, oldest first. */
   times: number[];
 };
@@ -352,8 +360,8 @@ export type TrendRow = Who & Grouped & {
 export type PrRow = Who & Grouped & {
   event: string; event_name: string; predicted: number; range_low: number; range_high: number;
   pr: number; pr_date: string; gap: number; pct: number;
-  /** Whether the predicted edge stands clear of the model's usual miss. */
-  chance: "likely" | "possible" | null;
+  /** How clear of the model's usual miss the predicted edge is. */
+  chance: "likely" | "possible";
 };
 
 export type NewPr = Who & Grouped & { event: string; event_name: string; mark: number; wind: number | null; date: string; meet: string | null; improvement: number; pct: number; estimated: boolean };
@@ -371,7 +379,7 @@ export type Week = {
   /** False: no races this week, so it's the team's last week of racing. */
   current: boolean;
   new_prs: NewPr[]; declining: TrendRow[];
-  idle: (Who & { event_name: string; last_race: string; meet: string | null; days: number })[];
+  idle: (Who & { event: string; event_name: string; last_race: string; meet: string | null; days: number })[];
   /** Athletes left out because their latest race has an estimated date. */
   unknown_dates: number;
 };
@@ -404,7 +412,7 @@ export type TeamHome = {
   /** Athletes in a group but left out of its counts, with fewer than two races in their last year of racing. */
   few_races: number;
   standards: StandardView[];
-  definitions: { trend_pct: number; trend_races: number; recent_races: number; idle_days: number; pr_window_pct: number; standard_window_pct: number; recent_pr_days: number };
+  definitions: { trend_pct: number; trend_races: number; recent_races: number; idle_days: number; standard_window_pct: number; recent_pr_days: number };
 };
 
 /** GET /athletes/{id}/progress: races per event across seasons, season bests and the app's range over time. */
@@ -420,7 +428,7 @@ export type VsApp = { races: number; faster: number; in_range: number; avg_miss:
 export type ProgressSeason = {
   season_id: number; label: string; kind: "xc" | "indoor" | "outdoor"; best: number; best_date: string; best_id: number; change: number | null;
   /** Which way the season's last few races went; null when there are too few to call it. */
-  trend: TrendName | null; trend_pct: number | null;
+  trend: TrendName | null; trend_pct: number | null; coming_back: boolean;
   /** The season best against the best before the season, or the first race (negative: ahead). */
   standing_pct: number | null; standing_from: string | null;
   vs_app: VsApp | null;

@@ -3,7 +3,7 @@
 import { Prediction, Predictions, Profile } from "@/lib/api";
 import { HowItWorks } from "@/components/HowItWorks";
 import { basisText } from "@/lib/basis";
-import { eventName, fmtTime, listOf, PREDICTED_EVENTS as ORDER, shortDate, timeDiff } from "@/lib/format";
+import { eventName, fmtRough, fmtTime, listOf, PREDICTED_EVENTS as ORDER, shortDate, timeDiff } from "@/lib/format";
 
 const FATIGUE = ["Fatigue 1 (Fresh)", "Fatigue 2", "Fatigue 3 (Normal)", "Fatigue 4", "Fatigue 5 (Exhausted)"];
 const FATIGUE_EVENTS = ["100m", "200m", "400m"]; // the ones the Fatigue menu changes
@@ -41,7 +41,7 @@ export function PredictionsPanel({ data, seasonBests, type, setType, types, fati
           <tbody>
             {own.map((p) => <PredRow key={p.event} p={p} sb={seasonBests[p.event]} />)}
             {other.length > 0 && (
-              <tr><td colSpan={5} className="muted small" style={{ paddingTop: 14 }}>Events not raced in the past year (estimated from the other events; wider ranges)</td></tr>
+              <tr><td colSpan={5} className="muted small" style={{ paddingTop: 14 }}>Events not raced in the past year (estimated from other events, so go by the range)</td></tr>
             )}
             {other.map((p) => <PredRow key={p.event} p={p} sb={seasonBests[p.event]} />)}
           </tbody>
@@ -103,8 +103,10 @@ function PredRow({ p, sb }: { p: Prediction; sb?: number }) {
     <>
       <tr>
         <td><b>{eventName(p.event)}</b></td>
-        <td className="num"><b>{fmtTime(p.prediction)}</b></td>
-        <td className="num range">{fmtTime(p.range_low)}–{fmtTime(p.range_high)}<RangeStrip p={p} sb={sb} /></td>
+        {p.has_own_mark ? <td className="num"><b>{fmtTime(p.prediction)}</b></td>
+          : <td className="num muted nowrap">About {fmtRough(p.prediction)}</td>}
+        <td className="num range">{p.has_own_mark ? <>{fmtTime(p.range_low)}–{fmtTime(p.range_high)}</>
+          : <b>{fmtRough(p.range_low)}–{fmtRough(p.range_high)}</b>}<RangeStrip p={p} sb={sb} /></td>
         <td className="num">{sb ? fmtTime(sb) : ""}</td>
         <td className="hide-mobile">
           <Inputs p={p} />

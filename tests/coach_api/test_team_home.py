@@ -63,7 +63,7 @@ def test_improving_flat_and_recent_prs(home_coach):
     # Ava's 61.5 and 60.8 both beat her earlier best
     assert [(r["name"], r["mark"]) for r in h["recent_prs"]] == [("Ava Runner", 60.8), ("Ava Runner", 61.5)]
     for row in h["closest_pr"]:
-        assert row["pct"] <= 1.5
+        assert row["pct"] < 0 and row["chance"] in ("likely", "possible")
 
 
 def athlete(c, first, before, *season, last="2026-05-17"):
@@ -90,6 +90,8 @@ def test_trend_is_lately_and_standing_is_separate(home_coach):
     assert by == {"improving": [("Catching", -2.1, 1.4), ("Badday", -1.8, -1.8), ("Edge", -0.5, -0.5)],
                   "flat": [("Back", 1.1, -1.8), ("Level", -0.4, -0.4)], "declining": [("Slipping", 0.9, -1.8)]}
     assert h["stats"]["declining"] == 1
+    # Only the one who is slower and coming back is marked; "Level" is flat because nothing changed.
+    assert [r["name"].split()[0] for k in ("improving", "flat", "declining") for r in h[k] if r["coming_back"]] == ["Back"]
 
 
 def test_this_week(home_coach):
@@ -137,9 +139,10 @@ def test_week_off_shows_the_last_week_of_racing_then_nothing(home_coach, monkeyp
 
 def test_pr_label_needs_more_than_the_usual_miss():
     # Predicted 23.10 with a range up to 23.70: the usual miss is 0.30.
-    assert pr_chance(23.10, 23.70, 23.12) == "possible"   # 0.02 under the PR is a coin flip
+    assert pr_chance(23.10, 23.70, 23.12) is None         # 0.02 under the PR is a coin flip
+    assert pr_chance(23.10, 23.70, 23.30) == "possible"
     assert pr_chance(23.10, 23.70, 23.45) == "likely"
-    assert pr_chance(23.10, 23.70, 23.05) is None         # predicted slower: the gap is shown instead
+    assert pr_chance(23.10, 23.70, 23.05) is None         # predicted slower
 
 
 def test_falls_back_to_latest_season_with_races(coach, monkeypatch):

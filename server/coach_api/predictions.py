@@ -83,6 +83,11 @@ SPECIAL_TYPES = {"special endurance", "150 time trial", "300 time trial", "other
 TIME_TRIAL_TYPES = {"150 time trial", "300 time trial", "other time trial"}
 # Workout types whose 120/150/200/300 reps count toward the 100 and 200.
 SPRINT_REP_TYPES = SPECIAL_TYPES | {"speed endurance", "acceleration / speed"}
+# The same rules for the workout forms, which say as a coach types whether a workout can move a prediction.
+WORKOUT_RULES = {
+    "rep_types": sorted(SPRINT_REP_TYPES), "distances": list(sprint_reps.DISTANCES),
+    "no_trust_effort": round(sprint_reps.NO_TRUST_EFFORT * 100), "days": WORKOUT_LOOKBACK_DAYS,
+}
 
 
 @dataclass
@@ -245,6 +250,12 @@ def basis(event: str, inp: Inputs) -> dict | None:
     last = max(races, key=lambda m: m.date)
     return {"races": len(races), "own_event": bool(own), "days": (inp.as_of - last.date).days,
             "estimated": last.estimated}
+
+
+def less_certain(p: dict) -> bool:
+    """Fewer than two races in the event in the past year behind this prediction, so lists mark it."""
+    b = p["basis"]
+    return not (b and b["own_event"] and b["races"] >= 2)
 
 
 def _pack(event, result, inputs_used, inp: Inputs) -> dict:

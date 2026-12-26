@@ -12,3 +12,8 @@ export function standing(pct: number, from: string) {
   if (pct === 0) return `Even With ${from}`;
   return `${Math.abs(pct).toFixed(1)}% ${pct < 0 ? "Ahead of" : "Behind"} ${from}`;
 }
+
+/** Beside someone who counts as Flat though they're slower, because their latest race was the fastest of the last few. */
+export function ComingBack() {
+  return <span className="small coming-back">Trending Back Up</span>;
+}

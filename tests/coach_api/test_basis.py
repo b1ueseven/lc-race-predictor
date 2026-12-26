@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 
-from coach_api.predictions import MarkIn, predict_all
+from coach_api.predictions import MarkIn, less_certain, predict_all
 
 TODAY = date(2026, 5, 20)
 
@@ -33,3 +33,11 @@ def test_the_1500_and_mile_count_for_the_1600():
 
 def test_a_relay_split_alone_is_not_a_race():
     assert basis([m(5, "400m", 51.9, kind="relay_split")])["400m"] is None
+
+
+def test_lists_mark_predictions_with_fewer_than_two_races_in_the_event():
+    marks = [m(30, "400m", 53.0), m(12, "400m", 52.5), m(10, "200m", 23.4)]
+    preds = {p["event"]: p for p in predict_all(marks, [], "M", TODAY)["predictions"]}
+    assert not less_certain(preds["400m"])
+    assert less_certain(preds["200m"])  # one race
+    assert less_certain(preds["100m"])  # none, so it comes from the 200 and 400

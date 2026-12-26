@@ -115,6 +115,14 @@ code, kbd { font-family: var(--mono); font-size: .9em; background: var(--panel-2
 .nav-pop a + a { border-top: 1px solid #2a3031; }
 .nav-pop a:hover { background: var(--hover); text-decoration: none; }
 .nav-pop a.active { background: var(--accent); color: var(--accent-ink); }
+/* Track Record: in the bar where it fits, otherwise in the Coaches menu, which is then the highlighted item. */
+.nav-pop a.nav-tucked { display: none; }
+@media (max-width: 1100px) {
+  .nav-links > a.nav-roomy { display: none; }
+  .nav-pop a.nav-tucked { display: block; }
+  .nav-menu > button.tucked-active { color: var(--accent-ink); font-weight: 750; }
+  .nav-menu > button.tucked-active::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--accent); transform: skewX(var(--slant)); }
+}
 .nav .spacer { flex: 1; order: 2; }
 .nav-top > :not(.brand):not(.spacer) { order: 3; }
 .nowrap { white-space: nowrap; }
@@ -437,6 +445,7 @@ input[type="range"] { padding: 0; border: none; accent-color: var(--accent); bac
 
 /* Every athlete against their pre-season best (components/TeamGraph.tsx). Faster is to the right. */
 .team-graph { min-width: 0; }
+.team-graph h2 { margin: 0 0 14px; }
 .team-graph svg { display: block; cursor: pointer; touch-action: pan-y; }
 .team-graph svg:focus { outline: none; }
 .team-graph svg:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
@@ -477,6 +486,7 @@ input[type="range"] { padding: 0; border: none; accent-color: var(--accent); bac
 .home-item { display: flex; align-items: center; gap: 12px; padding: 11px 0; color: var(--text); }
 /* In every list: the name leads, then the time, and the rest is quiet. */
 .home-item-main > b, .home-item-side > b, .card b:first-child { font-size: 17.5px; font-weight: 700; line-height: 1.35; }
+.coming-back { color: var(--trend-ink, var(--text)); font-weight: 600; }
 .item-time { font-size: 15px; color: var(--muted); }
 .item-time b { font-size: 16px; font-weight: 650; color: var(--text); margin-left: 2px; }
 .home-item:hover { text-decoration: none; background: var(--hover); }
@@ -777,6 +787,7 @@ button.section-head:hover:not(:disabled) { background: none; }
 .roster-table td { color: var(--muted); font-size: 15px; }
 .roster-table td:first-child { font-size: 17.5px; font-weight: 700; padding-right: 20px; }
 .roster-table td.time { color: var(--text); font-size: 17.5px; font-weight: 620; padding-left: 14px; }
+.less-certain { color: var(--muted); font-weight: 500; }
 .roster-table td.col-behind.on { color: var(--text); font-weight: 550; }
 /* Phones: three times across, each in the same place on every row. */
 .card-line { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 8px; margin-top: 3px; font-size: 14.5px; color: var(--muted); }
@@ -1063,6 +1074,7 @@ a.auth-brand:hover { text-decoration: none; }
 .times-panel { scroll-margin-top: 124px; }
 .practice-plan { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: end; }
 .practice-plan input, .practice-plan select { width: 100%; }
+.counts-note { margin: 12px 0 0; font-weight: 600; }
 .practice-more { margin-top: 14px; }
 .practice-more .form { margin-top: 12px; }
 .link-like { color: var(--text); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }

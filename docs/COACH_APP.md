@@ -564,23 +564,25 @@ latest season with races, when the current one has none yet):
 * **Improving, Flat, Declining** is which way an athlete is heading lately in their main event (the event they raced most
   this season; XC courses count as their own events): the best of their last 3 races against their best before those,
   this season. At least 0.5% faster is Improving, at least 0.5% slower is Declining, in between is Flat. Someone
-  slower whose latest race is the fastest of the 3 is coming back, so they are Flat too. It takes 3 races, and one bad day never makes anyone Declining. One rule (`trends.py`), checked on real seasons in
+  slower whose latest race is the fastest of the 3 is coming back, so they are Flat too, marked Trending Back Up (`coming_back`). It takes 3 races, and one bad day never makes anyone Declining. One rule (`trends.py`), checked on real seasons in
   `reports/trend_rules_v1.md`. It describes recent races; it isn't a forecast, so don't word it as one.
 * **Ahead or Behind** is where the season best stands against the best before the season (or the first race, with nothing
   earlier). It is shown beside the trend and never decides it: an athlete can be behind last year and improving.
 * **Trend colors**: green improving, yellow flat, red declining, always on or beside the word, never the theme color.
   The Progress chart uses the same rule for each event and season, as a colored word under the season's name. Its line
   between races is always grey, since it can drop inside an improving season, and green in the plot is only the PR.
-* **Team graph** (`components/TeamGraph.tsx`), under This Week: every athlete in those three lists as one mark, placed by
+* **Team graph** (`components/TeamGraph.tsx`, "Against Pre-Season Best"), under the trend and PR lists, and narrowed to the picked event group like them: every athlete in those three lists as one mark, placed by
   how far ahead of or behind their pre-season best they are, faster to the right, and colored by their trend. Clicking or tapping a mark (or the arrow keys) names the athlete. Names show beside
   the marks on a computer; Hide Names turns them off for showing the page to the team, and the browser remembers it. With
   more than 60 athletes only the eight furthest each way are named. Marks past 12% sit at the edge.
 * On phones the three lists share one place with tabs, and each qualifying mark is one line until it's tapped.
-* **Closest to a PR**: predicted time (today's prediction) within
-  1.5% of the all-time best, events raced in the past year. **PR Likely** =
-  predicted under the PR by more than the model's usual miss (half the distance
-  from the prediction to the end of its 80% range); **PR Possible** =
-  predicted at or under the PR by less than that; otherwise the gap is shown.
+* **Links open on the reason**: every name in a list about one event (This Week, Trends, Closest to a PR, Qualifying
+  Marks, the team graph) opens the athlete's Progress tab on that event (`progressLink` in `web/lib/format.ts`). Use it
+  for any new list like that. Links from the roster and meet entries open the athlete's page as usual.
+* **Closest to a PR**: events raced in the past year where today's predicted time is clearly under the all-time best.
+  **PR Likely** = under by more than the model's usual miss (half the distance from the prediction to the end of its 80%
+  range); **PR Possible** = under by more than half of that. Most of a team is predicted about even with their PR, so
+  everyone else is left out. The number beside the heading is PR Likely only; See All adds PR Possible.
 * **Need More Races** (`need_races`): athletes with fewer than two track races in any one event in the past year, so what
   is predicted for them is less certain, or there is nothing to predict from. The 1500, 1600 and mile count as one event,
   cross country doesn't count, and anyone a coach put only in a group like "Throws" is left out. Most recently raced first. The
@@ -713,12 +715,18 @@ refreshes the made-up athletes pictured on the front page.
 
 * **Name**: Gressen, drawn as shapes in `web/components/Brand.tsx` (`APP_NAME` for text). The top bar shows it left of the
   team's name, and only the G on narrower screens. The tab icon is `web/app/icon.svg`.
-* **Top bar** (`web/components/Shell.tsx`): Home, Roster, Meets and Workouts, then a Coaches menu with the pages opened
-  less often (Formulas, Track Record, Import and Team Settings). A new page goes in that menu unless it is used every week.
+* **Top bar** (`web/components/Shell.tsx`): Home, Roster, Meets, Workouts and Track Record, then a Coaches menu with the pages opened
+  less often (Import, Formulas and Team Settings). Under 1100px wide, Track Record is in that menu instead, since the bar is full. A new page goes in that menu unless it is used every week.
 * **The look** (`web/app/globals.css`): a flat cool gray page with no boxes, shadows or round corners. Sections start with a
   heavy rule and times are the biggest thing on the page. Every page opens with the coach's color as one solid block beside
   black (`components/PageTop.tsx`, `TeamHero.tsx` on Home). The block's right edge and the selected menu item are cut at the
   angle of the E's in the lettering (`--slant`, 17.7 degrees). Keep the angle to those two places.
+* **Less exact when less certain**: a time estimated only from other events leads with its range, and the time itself is
+  rounded ("About 6:16"), on the athlete page and in meet entries. On the roster, "~" marks a predicted time with fewer
+  than two races in that event in the past year (`less_certain`). In a closed meet event, times that aren't predictions
+  say SB (or Best, for one from before this season).
+* **What a workout counts for**: both workout forms say, while a coach types, whether it counts toward sprint predictions
+  or is saved to history only (`countsToward` in `web/lib/practice.ts`, rules sent by the server as `WORKOUT_RULES`).
 * **Words**: Gressen's time is always "Predicted". On Furthest Behind, "To Match" is the time that would put an event level
   with the athlete's other events; it is never called expected or predicted, since it says nothing about the next race.
   Predictions are estimates, never a limit or a decision about who runs. Differences read "1.26 faster" or "slower" (`timeDiff`), never plus or minus.
