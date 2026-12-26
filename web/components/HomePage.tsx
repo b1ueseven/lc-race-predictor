@@ -78,7 +78,7 @@ function Home() {
           <div className="home-grid" key={group}>
             <section className="panel trends">
             <h2 style={{ margin: 0 }}>Trends{only}</h2>
-            <p className="muted small" style={{ margin: "4px 0 0" }}>Which way their latest races in their main event are going, next to their best earlier this season.</p>
+            <p className="muted small" style={{ margin: "4px 0 0" }}>How each athlete&apos;s recent races compare with their best earlier this season.</p>
             {anyTrend ? <>
             <div className="tabs trend-tabs show-mobile">
               {TRENDS.map((t) => (
@@ -89,25 +89,26 @@ function Home() {
             </div>
             <div className="trend-grid">
             <Card title="Improving" trend="improving" off={trend !== "improving"} count={improving.length}
-              hint={`Lately at least ${d.trend_pct}% faster.`}
+              hint="Faster than earlier this season."
               empty={`${who} is improving yet.`}>
               {improving.map((r) => <TrendItem key={r.athlete_id} r={r} />)}
             </Card>
             <Card title="Flat" trend="flat" off={trend !== "flat"} count={flat.length}
-              hint={`Lately within ${d.trend_pct}%, or slower but trending back up.`}
+              hint="About the same, or slower but trending back up."
               empty={`${who} looks flat right now.`}>
               {flat.map((r) => <TrendItem key={r.athlete_id} r={r} />)}
             </Card>
             <Card title="Declining" trend="declining" off={trend !== "declining"} count={declining.length}
-              hint={`Lately at least ${d.trend_pct}% slower.`}
+              hint="Slower than earlier this season."
               empty={`${who} is declining.`}>
               {declining.map((r) => <TrendItem key={r.athlete_id} r={r} />)}
             </Card>
             </div>
             </> : <p style={{ margin: "14px 0" }}>{TRENDS_START}{group && data.stats.improving + data.stats.flat + data.stats.declining > 0 ? ` Nobody in ${group} has one yet.` : ""}</p>}
             <HowItWorks>
-              The trend compares the best of an athlete&apos;s last {d.recent_races} races with their best before those, this season.
-              It starts at two races, where it&apos;s the second against the first, so one slow race can make someone Declining. Those are marked Early.
+              The trend compares the best of an athlete&apos;s last {d.recent_races} races with their best before those, this season,
+              in the event they raced most. At least {d.trend_pct}% faster is Improving, at least {d.trend_pct}% slower is Declining, and in between is Flat.
+              It starts at two races, where it&apos;s the second against the first, so one slow race can make someone Declining. A trend from two races is marked Early.
               From three races on, one slow race doesn&apos;t. Someone slower whose latest race is the fastest of the {d.recent_races} is trending back up, so they count as Flat.
               Ahead or Behind is separate: it&apos;s the season best next to their
               best before the season, or their first race if they have nothing earlier. An athlete can be behind last year&apos;s best and still be improving.
@@ -115,7 +116,7 @@ function Home() {
             </section>
             <Card title="Closest to a PR" only={only} wide={!prCard && !needCard} count={likely}
               all={likely && possible ? `See All ${likely} and ${possible} PR Possible` : undefined}
-              hint={<>Predicted faster than their all-time best by more than Gressen&apos;s usual miss. <Link href="/track-record">See Gressen&apos;s Track Record</Link></>}
+              hint={<>Predicted to beat their PR by a clear margin. <Link href="/track-record">See Gressen&apos;s Track Record</Link></>}
               how="PR Likely means the predicted time beats the PR by more than Gressen's usual miss. PR Possible means it beats the PR by more than half of that. Most athletes are predicted about even with their PR, so they aren't listed."
               empty={`${who} is predicted clearly under their PR right now.`}>
               {closest.map((r) => (
