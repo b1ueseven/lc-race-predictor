@@ -210,6 +210,10 @@ select { appearance: none; -webkit-appearance: none; padding-right: 34px; cursor
   background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
 select[multiple], select[size] { appearance: auto; -webkit-appearance: auto; padding-right: 11px; background-image: none; }
 input, select, textarea { font-size: 15.5px; font-weight: 450; }
+/* iPhones size a native date box as if its padding and border sat outside it, so it came out 24px too wide and 18px too
+ * tall and ran into the field beside it. Drawing the box ourselves gives it the size of every other field. */
+input[type="date"] { appearance: none; -webkit-appearance: none; }
+input[type="date"]::-webkit-date-and-time-value { margin: 0; text-align: left; }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: .8; }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--text); width: 16px; height: 16px; padding: 0; }
