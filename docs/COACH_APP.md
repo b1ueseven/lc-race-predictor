@@ -717,7 +717,8 @@ refreshes the made-up athletes pictured on the front page.
 ## Look: fonts and colors
 
 * **Name**: Gressen, drawn as shapes in `web/components/Brand.tsx` (`APP_NAME` for text). The top bar shows it left of the
-  team's name, and only the G on narrower screens. The tab icon is `web/app/icon.svg`.
+  team's name, and only the G on narrower screens. The tab icon is `web/app/icon.svg`; the phone
+  home screen icon is `web/app/apple-icon.png` (180px, square corners because the phone rounds them).
 * **Top bar** (`web/components/Shell.tsx`): Home, Roster, Meets, Workouts and Track Record, then a Coaches menu with the pages opened
   less often (Import, Formulas and Team Settings). Under 1100px wide, Track Record is in that menu instead, since the bar is full. A new page goes in that menu unless it is used every week.
 * **The look** (`web/app/globals.css`): a flat cool gray page with no boxes, shadows or round corners. Sections start with a
