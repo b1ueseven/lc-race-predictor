@@ -35,6 +35,10 @@ Definitions (shown to coaches on the page, keep them in step):
   "Furthest Behind Other Events"). It compares today's marks; it
   doesn't forecast improvement. Athletes with fewer than GROUP_MIN_RACES
   races in their last year of racing are left out of these counts only.
+* **Need more races** (need_races): athletes with fewer than EVENT_MIN_RACES
+  track races in any one event in the past year, so whatever is predicted for
+  them is less certain, or there is nothing to predict from. Cross country
+  doesn't count. Athletes a coach put only in a group like "Throws" are left out.
 """
 
 from __future__ import annotations
@@ -48,6 +52,7 @@ from sqlalchemy.orm import Session
 from . import groups
 from .events import event_name
 from .models import Athlete, Mark, Meet, MeetEntry, MeetRelay, Season, TeamStandard
+from .predictions import LOOKBACK_DAYS, MILE_EVENTS
 from .prs import NEW_PR_DAYS, fat, pr_races
 from .race_dates import is_estimated
 from .seasons import current_season, label
@@ -61,6 +66,8 @@ STANDARD_WINDOW_PCT = 4.0
 RECENT_PR_DAYS = NEW_PR_DAYS
 SHARED_GAP_MIN = 3    # athletes furthest behind in the same area before it is shown for their group
 GROUP_MIN_RACES = 2   # races in their last year of racing before an athlete counts in a group summary
+
+EVENT_MIN_RACES = 2   # races in one event in the past year before its predictions have enough behind them
 
 
 def _key(m: Mark) -> str:
@@ -208,6 +215,30 @@ def closest_to_pr(athletes: dict[int, Athlete], marks: list[Mark], snaps: dict[i
     return out
 
 
+def need_races(athletes: dict[int, Athlete], marks: list[Mark], found: dict[int, groups.Group], today: date) -> list[dict]:
+    """Athletes with too few races for a solid prediction (see the module docstring), most recently raced first."""
+    recent: dict[int, list[Mark]] = defaultdict(list)
+    ever = {m.athlete_id for m in marks}
+    for m in marks:
+        if today - timedelta(days=LOOKBACK_DAYS) <= m.date <= today:
+            recent[m.athlete_id].append(m)
+    out = []
+    for aid, a in athletes.items():
+        g = found[aid].all
+        if g and not set(g) & set(groups.GROUPS):
+            continue
+        track = sorted((m for m in recent[aid] if m.venue != "xc"), key=lambda m: (m.date, m.id), reverse=True)
+        counts = Counter("1600m" if m.event in MILE_EVENTS else m.event for m in track)
+        if max(counts.values(), default=0) >= EVENT_MIN_RACES:
+            continue
+        out.append({**_athlete(a), "groups": g, "races": len(track), "events": [event_name(m.event) for m in track],
+                    "last_race": track[0].date if track else None,
+                    "estimated": bool(track) and is_estimated(track[0].notes),
+                    "xc_races": len(recent[aid]) - len(track), "raced_before": aid in ever})
+    out.sort(key=lambda r: (-(r["last_race"] or date.min).toordinal(), -r["xc_races"], r["name"]))
+    return out
+
+
 def recent_prs(athletes: dict[int, Athlete], marks: list[Mark]) -> list[dict]:
     """PRs (see prs.py) set in the 30 days up to the team's latest race."""
     if not marks:
@@ -334,6 +365,7 @@ def home(db: Session, team_id: int, today: date) -> dict:
         **trends,
         "closest_pr": closest,
         "recent_prs": prs,
+        "need_races": need_races(athletes, marks, found, today),
         "groups": group_summary(counted, snaps, trends, prs),
         "ungrouped": sum(1 for g in found.values() if not set(g.all) & set(groups.GROUPS)),
         "few_races": sum(1 for aid, g in found.items() if aid not in counted and set(g.all) & set(groups.GROUPS)),

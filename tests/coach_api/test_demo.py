@@ -160,3 +160,22 @@ def test_demo_workouts_count_in_sprint_predictions(visitor):
     used = {p["event"]: " ".join(p["inputs_used"]) for p in sprinter}
     assert "Flying 30" in used["100m"] and "Flying 30" in used["200m"]
     assert "special endurance" in used["400m"]
+
+
+def test_the_plain_link_opens_the_demo(client):
+    assert client.head("/demo/open", follow_redirects=False).status_code == 303  # link previews ask this way
+    client.cookies.clear()
+    r = client.get("/demo/open", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/"
+    assert client.get("/auth/me").json()["team_name"] == D.TEAM_NAME
+
+
+def test_the_plain_link_keeps_a_coach_in_their_own_team(coach):
+    r = coach.get("/demo/open", follow_redirects=False)
+    assert r.headers["location"] == "/?demo=own-team" and D.DEMO_COOKIE not in coach.cookies
+    assert coach.get("/auth/me").json()["team_name"] == "Test HS"
+
+
+def test_the_demo_has_athletes_without_enough_races(visitor):
+    rows = visitor.get("/team/home").json()["need_races"]
+    assert [(r["name"], r["races"]) for r in rows] == [("Ottilie Marchbrook", 1), ("Cyrus Fennimoor", 0)]

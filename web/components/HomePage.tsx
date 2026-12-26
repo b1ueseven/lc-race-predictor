@@ -7,12 +7,14 @@ import { HowItWorks } from "@/components/HowItWorks";
 import CalendarNotice from "@/components/CalendarNotice";
 import FoundingNotice from "@/components/FoundingNotice";
 import Shell from "@/components/Shell";
+import { OwnTeamNote } from "@/components/Demo";
 import { TeamGraph } from "@/components/TeamGraph";
 import { TeamHero } from "@/components/TeamHero";
 import { LIST_SHOWN, SeeAll } from "@/components/SeeAll";
 import { PrItem, ThisWeek, TrendItem } from "@/components/ThisWeek";
-import { api, GroupSummary, Meta, Standard, StandardView, TeamHome, TrendName } from "@/lib/api";
-import { eventName, fmtTime, longDate, parseTime, sexLabel } from "@/lib/format";
+import { api, GroupSummary, Meta, NeedsRaces, Standard, StandardView, TeamHome, TrendName } from "@/lib/api";
+import { Est } from "@/components/EstDate";
+import { eventName, fmtTime, longDate, parseTime, sexLabel, shortDate } from "@/lib/format";
 
 const TRENDS: { key: TrendName; title: string }[] = [
   { key: "improving", title: "Improving" }, { key: "flat", title: "Flat" }, { key: "declining", title: "Declining" },
@@ -37,10 +39,13 @@ function Home() {
   const only = group && <span className="small only"> {group} Only</span>;
   // This Week has the whole team's new PRs, so the list below is for one group, or for when the team isn't racing.
   const prCard = !data.this_week || !!group;
+  const needRaces = data.need_races.filter(inGroup);
+  const needCard = data.need_races.length > 0;
   const who = group ? `Nobody in ${group}` : "Nobody";
 
   return (
     <div className="stack">
+      <OwnTeamNote />
       <TeamHero team={data.team} stats={data.stats} seasonLabel={data.season.label} top={!empty && <ThisWeek data={data} />} meet={!empty && <NextMeet meet={data.next_meet} />}
         statsHead={(
           <div className="row between" style={{ flexWrap: "nowrap" }}>
@@ -104,7 +109,7 @@ function Home() {
               best before the season, or their first race if they have nothing earlier. An athlete can be behind last year&apos;s best and still be improving.
             </HowItWorks>
             </section>
-            <Card title="Closest to a PR" only={only} wide={!prCard} count={closest.length}
+            <Card title="Closest to a PR" only={only} wide={!prCard && !needCard} count={closest.length}
               hint={<>Predicted time within {d.pr_window_pct}% of their all-time best. <Link href="/track-record">See Gressen&apos;s Track Record</Link></>}
               how="PR Likely means the predicted time beats the PR by more than Gressen's usual miss. PR Possible means it beats the PR by less than that. Otherwise the gap to the PR is shown."
               empty={`${who} has a predicted time near their PR yet.`}>
@@ -126,6 +131,11 @@ function Home() {
               hint={`Races that beat the athlete's earlier best, in the last ${d.recent_pr_days} days of team racing.`}
               empty={`No new PRs${group ? ` in ${group}` : ""} in the last month of racing.`}>
               {newPrs.map((r, i) => <PrItem key={i} r={r} />)}
+            </Card>}
+            {needCard && <Card title="Need More Races" only={only} wide={prCard} count={needRaces.length}
+              hint="Fewer than two track races in any one event in the past year, so their predictions are less certain, or there are none."
+              empty={`${who} is short on races.`}>
+              {needRaces.map((r) => <NeedItem key={r.athlete_id} r={r} />)}
             </Card>}
           </div>
           <Standards views={data.standards} windowPct={d.standard_window_pct} onChange={load} />
@@ -205,6 +215,24 @@ function Groups({ groups, ungrouped, fewRaces, picked, onPick }: {
         doesn&apos;t forecast improvement.
       </HowItWorks>
     </section>
+  );
+}
+
+function NeedItem({ r }: { r: NeedsRaces }) {
+  return (
+    <li>
+      <Link prefetch={false} href={`/athletes/${r.athlete_id}`} className="home-item">
+        <div className="home-item-main">
+          <b>{r.name}</b>
+          <span className="muted small">
+            {r.last_race ? <>{r.events.join(", ")} · {r.races > 1 && "Last "}{shortDate(r.last_race)}<Est when={r.estimated} /></>
+              : r.xc_races ? `${r.xc_races} cross country ${r.xc_races === 1 ? "race" : "races"}`
+              : r.raced_before ? "Nothing in the past year" : "Nothing logged yet"}
+          </span>
+        </div>
+        <span className="delta">{r.races === 0 ? "No Track Races" : r.races === 1 ? "1 Race" : "1 Race Each"}</span>
+      </Link>
+    </li>
   );
 }
 

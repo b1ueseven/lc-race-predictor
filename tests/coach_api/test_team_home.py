@@ -239,3 +239,27 @@ def test_lists_are_not_cut_short(home_coach):
     h = c.get("/team/home").json()
     assert len(h["improving"]) == h["stats"]["improving"] == 10
     assert len(h["recent_prs"]) == h["stats"]["recent_prs"]
+
+
+def test_not_enough_races_yet(home_coach):
+    c = home_coach
+
+    def add(name, *races, **extra):
+        aid = add_athlete(c, first_name=name, **extra)["id"]
+        for r in races:
+            race(c, aid, *r)
+        return aid
+    add("Enough", ("2026-04-01", "400m", 60.0), ("2026-05-01", "400m", 59.0))
+    add("Milers", ("2026-04-01", "1500m", 270.0), ("2026-05-01", "1600m", 285.0))   # one event to the model
+    add("Hurdler", ("2026-04-01", "110mH", 16.0), ("2026-05-01", "110mH", 15.8))  # no prediction, but not for lack of races
+    add("Thrower", event_group="Throws")
+    add("Once", ("2026-05-01", "100m", 11.9))
+    add("Each", ("2026-04-01", "100m", 11.9), ("2026-05-02", "200m", 24.0))
+    add("Old", ("2025-04-01", "400m", 60.0), ("2025-05-01", "400m", 59.0))
+    add("Harrier", ("2025-09-20", "5000m", 1100.0, "xc"), ("2025-10-20", "5000m", 1080.0, "xc"))
+    add("New")
+    rows = c.get("/team/home").json()["need_races"]
+    assert [r["name"].split()[0] for r in rows] == ["Each", "Once", "Harrier", "New", "Old"]
+    assert rows[0]["events"] == ["200m", "100m"] and rows[0]["races"] == 2
+    assert (rows[2]["races"], rows[2]["xc_races"]) == (0, 2)
+    assert [r["raced_before"] for r in rows[3:]] == [False, True]

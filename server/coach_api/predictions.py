@@ -67,6 +67,8 @@ SUPPORTED_TYPES = {
 }
 # Events that count toward the 1600 rather than having a prediction of their own.
 MILE_EVENTS = ("1500m", "1600m", "mile")
+# The other events that feed each sprint's model. The 800 and 1600 use every 400-5000m and XC race.
+OTHER_EVENTS = {"100m": ("60m", "200m", "400m"), "200m": ("100m", "400m"), "400m": ("100m", "200m")}
 # How far Championship/Tapered and each step of fatigue move a sprint, in seconds. Starting guesses, not fitted.
 ADJUSTMENTS = {
     "100m": (model_100.TAPER_GAIN, model_100.FATIGUE_PER_POINT),
@@ -94,6 +96,7 @@ class MarkIn:
     wind: float | None = None
     season_id: int | None = None
     id: int | None = None  # the logged mark this came from
+    estimated: bool = False  # the date is an estimate from race order (race_dates.py)
 
 
 @dataclass
@@ -228,6 +231,22 @@ def _profile(inp: Inputs, sex: str) -> dict | None:
     return prof
 
 
+def basis(event: str, inp: Inputs) -> dict | None:
+    """The races behind a prediction, so a coach can tell a solid one from a thin one: how many in the past year and
+    how long ago the last was. Races in the event itself, or in the events it is estimated from when there are none.
+    None when it comes from something else, such as a relay split."""
+    same = MILE_EVENTS if event == "1600m" else (event,)
+    races = own = [m for m in inp.races if m.event in same]
+    if not own:
+        others = OTHER_EVENTS.get(event)
+        races = [m for m in inp.races if m.event in others] if others else [m for m in inp.marks if _middle_code(m)]
+    if not races:
+        return None
+    last = max(races, key=lambda m: m.date)
+    return {"races": len(races), "own_event": bool(own), "days": (inp.as_of - last.date).days,
+            "estimated": last.estimated}
+
+
 def _pack(event, result, inputs_used, inp: Inputs) -> dict:
     return {
         "event": event,
@@ -238,6 +257,7 @@ def _pack(event, result, inputs_used, inp: Inputs) -> dict:
         "inputs_used": inputs_used,
         "warnings": result.get("warnings", []),
         "has_own_mark": inp.has_own_mark(event),
+        "basis": basis(event, inp),
         "equivalents": {k: round(v, 2) for k, v in result.get("equivalents", {}).items()},
     }
 
@@ -462,7 +482,8 @@ def predict_all(marks: list[MarkIn], workouts: list[WorkoutIn], sex: str, as_of:
         for event in ("800m", "1600m"):
             res = _next_season_middle(event, marks, sex, as_of)
             if res is not None:
-                out["predictions"].append(_pack(event, res, res["inputs_used"], inp))
+                # These come from last spring and the fall, which the inputs already say, not from the past year's races.
+                out["predictions"].append({**_pack(event, res, res["inputs_used"], inp), "basis": None})
     out["notes"] = _setting_notes(prediction_type, fatigue, [p["event"] for p in out["predictions"]], gain) + out["notes"]
     return out
 

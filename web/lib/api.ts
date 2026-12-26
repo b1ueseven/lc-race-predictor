@@ -140,6 +140,8 @@ export type Athlete = {
   notes: string | null;
 };
 
+export type Basis = { races: number; own_event: boolean; days: number; estimated: boolean };
+
 export type Prediction = {
   event: string;
   prediction: number;
@@ -150,6 +152,8 @@ export type Prediction = {
   warnings: string[];
   has_own_mark: boolean;
   equivalents: Record<string, number>;
+  /** The races behind it in the past year: in the event, or (own_event false) in the events it's estimated from. */
+  basis?: Basis | null;
   /** How much workouts moved it, in seconds (negative = faster), and the one behind most of that. */
   workouts?: { shift: number; date: string; distance_m: number; count: number } | null;
 };
@@ -354,6 +358,13 @@ export type PrRow = Who & Grouped & {
 
 export type NewPr = Who & Grouped & { event: string; event_name: string; mark: number; wind: number | null; date: string; meet: string | null; improvement: number; pct: number; estimated: boolean };
 
+/** Too few races for a solid prediction: under two track races in any one event in the past year. */
+export type NeedsRaces = Who & Grouped & {
+  /** Track races in the past year, and their events, newest first. */
+  races: number; events: string[]; last_race: string | null; estimated: boolean;
+  xc_races: number; raced_before: boolean;
+};
+
 /** What changed in the last week of racing. Null on Home when the team isn't racing. */
 export type Week = {
   start: string; end: string;
@@ -386,6 +397,7 @@ export type TeamHome = {
   declining: TrendRow[];
   closest_pr: PrRow[];
   recent_prs: NewPr[];
+  need_races: NeedsRaces[];
   groups: GroupSummary[];
   /** Active athletes in none of the groups (no races and no pick yet, or something like Throws). */
   ungrouped: number;

@@ -2,6 +2,7 @@
 
 import { Prediction, Predictions, Profile } from "@/lib/api";
 import { HowItWorks } from "@/components/HowItWorks";
+import { basisText } from "@/lib/basis";
 import { eventName, fmtTime, listOf, PREDICTED_EVENTS as ORDER, shortDate, timeDiff } from "@/lib/format";
 
 const FATIGUE = ["Fatigue 1 (Fresh)", "Fatigue 2", "Fatigue 3 (Normal)", "Fatigue 4", "Fatigue 5 (Exhausted)"];
@@ -109,8 +110,11 @@ function PredRow({ p, sb }: { p: Prediction; sb?: number }) {
           <Inputs p={p} />
         </td>
       </tr>
-      {p.workouts && (
-        <tr className="note-row"><td colSpan={5} className="muted small"><WorkoutEffect w={p.workouts} /></td></tr>
+      {(p.basis || p.workouts) && (
+        <tr className="note-row"><td colSpan={5} className="muted small">
+          {p.basis && <div>{basisText(p.basis)}</div>}
+          {p.workouts && <div><WorkoutEffect w={p.workouts} /></div>}
+        </td></tr>
       )}
       <tr className="show-mobile-row">
         <td colSpan={4} className="inputs-row"><Inputs p={p} /></td>

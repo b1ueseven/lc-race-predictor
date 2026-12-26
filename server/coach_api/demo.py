@@ -122,6 +122,10 @@ GIRLS: list[Runner] = [
     ("Kaia Moanalani", 2, "hurdles", 17.10, .031, {}),
 ]
 
+# Two who joined in April, so the demo shows athletes without enough races yet: name, sex, years until graduation, and
+# their one race (event, time) at the latest meet, if they've run one.
+NEWCOMERS = [("Ottilie Marchbrook", "F", 3, ("400m", 68.42)), ("Cyrus Fennimoor", "M", 2, None)]
+
 # Each kind of runner's events, main event first, as a ratio to the main event's time.
 RATIOS: dict[str, dict[str, dict[str, float]]] = {
     "M": {"sprint": {"100m": 1, "200m": 2.05, "400m": 4.66},
@@ -322,6 +326,21 @@ def build(db: Session, today: date) -> None:
             legs = [a.id for a, r in athletes if a.sex == sex and r[2] == runner][:4]
             db.add(MeetRelay(meet_id=nxt.id, relay=relay, sex=sex, squad="A", legs=legs,
                              running_start=M.RUNNING_START[relay]))
+
+    # The newcomers come last and use no random numbers, so nothing above depends on them.
+    latest = max((m for m in planned.values() if m.date <= today), key=lambda m: m.date)
+    for n, (name, sex, years, ran) in enumerate(NEWCOMERS):
+        first, last = name.split(" ", 1)
+        a = Athlete(id=ID_BASE + 1 + len(athletes) + n, team_id=team.id, first_name=first, last_name=last, sex=sex,
+                    grad_year=year + years, external_ids={}, created_at=at(today))
+        db.add(a)
+        db.flush()
+        if ran:
+            ev, t = ran
+            db.add_all([MeetEntry(meet_id=latest.id, athlete_id=a.id, event=ev),
+                        Mark(athlete_id=a.id, season_id=season_for(db, team.id, latest.date, "outdoor").id,
+                             date=latest.date, event=ev, mark=t, kind="race", venue="outdoor", meet=latest.name,
+                             source="manual", entered_by=coach.id, created_at=at(latest.date))])
 
     # What the app said after each meet this season, saved then, so the next races can be checked against it.
     past = sorted({m.date for m in planned.values() if m.date <= today})

@@ -5,12 +5,19 @@ import { useEffect, useState } from "react";
 import { api, DEMO_BLOCKED } from "@/lib/api";
 import { longDate } from "@/lib/format";
 
-/** Opens the demo team in this browser. A coach who is logged in keeps their own team. */
-export function DemoButton({ className, children }: { className?: string; children: React.ReactNode }) {
+/**
+ * Opens the demo team in this browser. A coach who is logged in keeps their own team.
+ * A real link to /demo, so it also works for whatever can follow a link but can't press a button. It isn't a
+ * next/link, which could load /demo ahead of time and put a visitor in the demo before they ask.
+ */
+export function DemoButton({ className = "", children }: { className?: string; children: React.ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<React.ReactNode>(null);
 
-  async function open() {
+  async function open(e: React.MouseEvent) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return; // a new tab: the link does it
+    e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setNote(null);
     try {
@@ -25,9 +32,36 @@ export function DemoButton({ className, children }: { className?: string; childr
 
   return (
     <>
-      <button type="button" className={className} onClick={open} disabled={busy}>{busy ? "Opening…" : children}</button>
+      <a href="/demo" className={className === "link" ? "link-like" : `demo-go ${className}`} onClick={open} aria-busy={busy}>{busy ? "Opening…" : children}</a>
       {note && <span className="demo-note small" role="status">{note}</span>}
     </>
+  );
+}
+
+/** On Home for a logged-in coach who opened the /demo link: why they see their own team, and the way to the demo. */
+export function OwnTeamNote() {
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has("demo")) return;
+    setShow(true);
+    window.history.replaceState(null, "", "/"); // so a reload or a bookmark doesn't say it again
+  }, []);
+  if (!show) return null;
+
+  async function leave() {
+    try {
+      await api("/auth/logout", { method: "POST" });
+      window.location.href = "/demo";
+    } catch (e) { setError((e as Error).message); }
+  }
+
+  return (
+    <div className="small own-team-note" role="status">
+      You&apos;re logged in, so the demo link opened your own team.{" "}
+      <button type="button" className="link small" onClick={leave}>Log Out and See the Demo</button>
+      {error && <div className="err">{error}</div>}
+    </div>
   );
 }
 
