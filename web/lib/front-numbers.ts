@@ -7,12 +7,15 @@ export const DATA = {
   results: 93937,
   athletes: 10080,
   highSchoolResults: 39562,
-  highSchoolTeams: 10,
   collegeResults: 54375,
   checked: 29462,
   avgMissPct: 2.1,
   inRangePct: 80,
 };
+
+/** "100,000+" once there really are that many (Britt's wording), and "about 94,000" until then. */
+export const resultsClaim = (results: number) =>
+  results >= 100_000 ? "100,000+" : `about ${(Math.round(results / 1000) * 1000).toLocaleString("en-US")}`;
 
 /** High school races where the athlete had already raced the event that season. Average miss in seconds. */
 export const VERSUS = [
