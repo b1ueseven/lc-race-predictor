@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { TrendName, TrendRow } from "@/lib/api";
-import { fmtTime, pctChange } from "@/lib/format";
+import { fmtTime, pctChange, progressLink } from "@/lib/format";
 import { standing } from "@/components/Trend";
 import { useWidth } from "@/lib/useWidth";
 
@@ -69,7 +69,7 @@ function layout(rows: Runner[], width: number, named: boolean) {
   return { marks, x, lo, hi, base, rowH, markH: rowH - (crowd ? 2.5 : 5), height: base + 30 };
 }
 
-export function TeamGraph({ improving, flat, declining }: Record<TrendName, TrendRow[]>) {
+export function TeamGraph({ improving, flat, declining, only }: Record<TrendName, TrendRow[]> & { only?: React.ReactNode }) {
   const router = useRouter();
   const [box, width] = useWidth<HTMLDivElement>();
   const [hidden, setHidden] = useState(false);
@@ -111,7 +111,7 @@ export function TeamGraph({ improving, flat, declining }: Record<TrendName, Tren
     return best;
   }
   function onKey(e: React.KeyboardEvent) {
-    if (e.key === "Enter" && picked !== null) { router.push(`/athletes/${picked}`); return; }
+    if (e.key === "Enter" && picked !== null) { router.push(progressLink(picked, rows.find((r) => r.athlete_id === picked)!.event)); return; }
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
     const line = [...g!.marks].sort((a, b) => a.faster - b.faster);
@@ -121,7 +121,8 @@ export function TeamGraph({ improving, flat, declining }: Record<TrendName, Tren
 
   const summary = `${rows.length} athletes against their pre-season best. Lately, ${improving.length} are improving, ${flat.length} flat and ${declining.length} declining.`;
   return (
-    <section className="team-graph" aria-label="Team Against Pre-Season Best">
+    <section className="panel team-graph">
+      <h2>Against Pre-Season Best{only}</h2>
       <div ref={box}>
         {g && (
           <svg width={width} height={g.height} role="img" aria-label={`${summary} Use the arrow keys to go through them.`} tabIndex={0}
@@ -162,7 +163,7 @@ function Who({ m }: { m: Mark }) {
   const [amount, way] = pctChange(m.trend_pct);
   return (
     <span className={m.trend}>
-      <Link prefetch={false} href={`/athletes/${m.athlete_id}`}><b>{m.name}</b></Link> · {m.event_name} · SB {fmtTime(m.season_best)} ·{" "}
+      <Link prefetch={false} href={progressLink(m.athlete_id, m.event)}><b>{m.name}</b></Link> · {m.event_name} · SB {fmtTime(m.season_best)} ·{" "}
       <b className="trend-text">{way === "Same" ? "Same" : `${amount} ${way}`} Lately</b>{" "}
       <span className="muted">({standing(m.pct, m.baseline_label)})</span>
     </span>

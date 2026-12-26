@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LoadError } from "@/components/LoadError";
 import { api, Progress, ProgressEvent, ProgressPoint, ProgressSeason, RangePoint, TrendName } from "@/lib/api";
-import { standing } from "@/components/Trend";
+import { ComingBack, standing } from "@/components/Trend";
 import { eventName, fmtTime, pctChange, timeDiff, usDate, windClass } from "@/lib/format";
 
 /*
@@ -54,21 +54,20 @@ function mainKind(ev: ProgressEvent): ProgressSeason["kind"] {
   return (Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "outdoor") as ProgressSeason["kind"];
 }
 
-export function ProgressPanel({ athleteId, version }: { athleteId: number; version: number }) {
+/** picked: the event a coach chose or came here for. One the athlete has no races in falls back to the first. */
+export function ProgressPanel({ athleteId, version, picked, onPick }: {
+  athleteId: number; version: number; picked: string | null; onPick: (event: string) => void;
+}) {
   const [data, setData] = useState<Progress | null>(null);
-  const [event, setEvent] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api<Progress>(`/athletes/${athleteId}/progress`).then((r) => {
-      setData(r);
-      setEvent((e) => (e && r.events.some((x) => x.event === e) ? e : r.events[0]?.event ?? null));
-    }).catch((e) => setError(e.message));
+    api<Progress>(`/athletes/${athleteId}/progress`).then(setData).catch((e) => setError(e.message));
   }, [athleteId, version]);
 
   if (error) return <div className="panel"><h2>Progress</h2><LoadError error={error} /></div>;
   if (!data) return null;
-  const ev = data.events.find((e) => e.event === event) ?? null;
+  const ev = data.events.find((e) => e.event === picked) ?? data.events[0] ?? null;
 
   return (
     <div className="panel progress">
@@ -81,7 +80,7 @@ export function ProgressPanel({ athleteId, version }: { athleteId: number; versi
           <div className="table-scroll">
             <div className="tabs">
               {data.events.map((e) => (
-                <button key={e.event} className={e.event === event ? "active" : ""} onClick={() => setEvent(e.event)}>
+                <button key={e.event} className={e === ev ? "active" : ""} onClick={() => onPick(e.event)}>
                   {eventName(e.event)}
                 </button>
               ))}
@@ -144,6 +143,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
               <td className="nowrap">
                 {s.trend ? <b className={`trend-text ${s.trend}`}>{TREND_WORD[s.trend]} {pctChange(s.trend_pct ?? 0).join(" ")}</b>
                   : <span className="muted">Too Few Races</span>}
+                {s.coming_back && <div><ComingBack /></div>}
                 {s.standing_pct !== null && <div className="muted small show-mobile">{standing(s.standing_pct, s.standing_from ?? "")}</div>}
               </td>
               <td className="nowrap muted hide-mobile">{s.standing_pct !== null && standing(s.standing_pct, s.standing_from ?? "")}</td>
@@ -155,7 +155,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
       </table></div>
       <p className="muted small" style={{ margin: 0 }}>
         Trend is the best of the season&apos;s last three races against the best before those, so one slow race doesn&apos;t change it.
-        Slower but fastest in the latest race counts as Flat.
+        Someone slower whose latest race is the fastest of those three is trending back up, so they count as Flat.
         Ahead or Behind is the season best against the best time before that season, or the season&apos;s first race with nothing earlier.
       </p>
     </>

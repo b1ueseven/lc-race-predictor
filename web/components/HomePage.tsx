@@ -14,7 +14,7 @@ import { LIST_SHOWN, SeeAll } from "@/components/SeeAll";
 import { PrItem, ThisWeek, TrendItem } from "@/components/ThisWeek";
 import { api, GroupSummary, Meta, NeedsRaces, Standard, StandardView, TeamHome, TrendName } from "@/lib/api";
 import { Est } from "@/components/EstDate";
-import { eventName, fmtTime, longDate, parseTime, sexLabel, shortDate } from "@/lib/format";
+import { eventName, fmtTime, longDate, parseTime, progressLink, sexLabel, shortDate } from "@/lib/format";
 
 const TRENDS: { key: TrendName; title: string }[] = [
   { key: "improving", title: "Improving" }, { key: "flat", title: "Flat" }, { key: "declining", title: "Declining" },
@@ -35,7 +35,8 @@ function Home() {
   const inGroup = (r: { groups: string[] }) => !group || r.groups.includes(group);
   const improving = data.improving.filter(inGroup), flat = data.flat.filter(inGroup);
   const declining = (data.declining).filter(inGroup);
-  const closest = data.closest_pr.filter(inGroup), newPrs = data.recent_prs.filter(inGroup);
+  const closest = data.closest_pr.filter(inGroup), likely = closest.filter((r) => r.chance === "likely").length, possible = closest.length - likely;
+  const newPrs = data.recent_prs.filter(inGroup);
   const only = group && <span className="small only"> {group} Only</span>;
   // This Week has the whole team's new PRs, so the list below is for one group, or for when the team isn't racing.
   const prCard = !data.this_week || !!group;
@@ -56,9 +57,7 @@ function Home() {
             <Link href="/roster" className="hide-mobile"><button className="secondary">Open Roster</button></Link>
           </div>
         )}
-        onChange={(team) => setData({ ...data, team })}>
-        <TeamGraph improving={data.improving} flat={data.flat} declining={data.declining} />
-      </TeamHero>
+        onChange={(team) => setData({ ...data, team })} />
 
       <FoundingNotice />
       <CalendarNotice />
@@ -92,7 +91,7 @@ function Home() {
               {improving.map((r) => <TrendItem key={r.athlete_id} r={r} />)}
             </Card>
             <Card title="Flat" trend="flat" off={trend !== "flat"} count={flat.length}
-              hint={`Lately within ${d.trend_pct}%, or slower but coming back.`}
+              hint={`Lately within ${d.trend_pct}%, or slower but trending back up.`}
               empty={`${who} looks flat right now.`}>
               {flat.map((r) => <TrendItem key={r.athlete_id} r={r} />)}
             </Card>
@@ -104,25 +103,25 @@ function Home() {
             </div>
             <HowItWorks>
               The trend compares the best of an athlete&apos;s last {d.recent_races} races with their best before those, this season, so one bad
-              day doesn&apos;t change it. Someone slower whose latest race is the fastest of the {d.recent_races} is coming back, so they count as Flat.
+              day doesn&apos;t change it. Someone slower whose latest race is the fastest of the {d.recent_races} is trending back up, so they count as Flat.
               It takes {d.trend_races} races. Ahead or Behind is separate: it&apos;s the season best next to their
               best before the season, or their first race if they have nothing earlier. An athlete can be behind last year&apos;s best and still be improving.
             </HowItWorks>
             </section>
-            <Card title="Closest to a PR" only={only} wide={!prCard && !needCard} count={closest.length}
-              hint={<>Predicted time within {d.pr_window_pct}% of their all-time best. <Link href="/track-record">See Gressen&apos;s Track Record</Link></>}
-              how="PR Likely means the predicted time beats the PR by more than Gressen's usual miss. PR Possible means it beats the PR by less than that. Otherwise the gap to the PR is shown."
-              empty={`${who} has a predicted time near their PR yet.`}>
+            <Card title="Closest to a PR" only={only} wide={!prCard && !needCard} count={likely}
+              all={likely && possible ? `See All ${likely} and ${possible} PR Possible` : undefined}
+              hint={<>Predicted faster than their all-time best by more than Gressen&apos;s usual miss. <Link href="/track-record">See Gressen&apos;s Track Record</Link></>}
+              how="PR Likely means the predicted time beats the PR by more than Gressen's usual miss. PR Possible means it beats the PR by more than half of that. Most athletes are predicted about even with their PR, so they aren't listed."
+              empty={`${who} is predicted clearly under their PR right now.`}>
               {closest.map((r) => (
                 <li key={r.athlete_id}>
-                  <Link prefetch={false} href={`/athletes/${r.athlete_id}`} className="home-item">
+                  <Link prefetch={false} href={progressLink(r.athlete_id, r.event)} className="home-item">
                     <div className="home-item-main">
                       <b>{r.name}</b>
                       <span className="muted small">{r.event_name} · PR {fmtTime(r.pr)} · Predicted {fmtTime(r.predicted)}</span>
                     </div>
                     {r.chance === "likely" ? <span className="badge pr">PR Likely</span>
-                      : r.chance === "possible" ? <span className="badge grey">PR Possible</span>
-                      : <span className="delta">{fmtTime(Math.abs(r.gap))} Away</span>}
+                      : <span className="badge grey">PR Possible</span>}
                   </Link>
                 </li>
               ))}
@@ -138,6 +137,7 @@ function Home() {
               {needRaces.map((r) => <NeedItem key={r.athlete_id} r={r} />)}
             </Card>}
           </div>
+          <TeamGraph only={only} improving={improving} flat={flat} declining={declining} />
           <Standards views={data.standards} windowPct={d.standard_window_pct} onChange={load} />
         </>
       )}
@@ -260,8 +260,9 @@ function NextMeet({ meet }: { meet: TeamHome["next_meet"] }) {
   );
 }
 
-function Card({ title, only, count, hint, how, empty, trend, off, wide, children }: {
-  title: string; only?: React.ReactNode; count: number; hint: React.ReactNode; how?: string; empty: string; trend?: TrendName;
+function Card({ title, only, count, hint, how, all, empty, trend, off, wide, children }: {
+  title: string; only?: React.ReactNode; count: number; hint: React.ReactNode; how?: string; /** The See All button's words, when the count leaves some of the list out. */
+  all?: string; empty: string; trend?: TrendName;
   /** Phones: another tab is showing. */
   off?: boolean;
   /** Across the page, two names to a row. */
@@ -275,7 +276,7 @@ function Card({ title, only, count, hint, how, empty, trend, off, wide, children
         <span className="card-count">{count}</span>
       </div>
       <p className="muted small" style={{ margin: "4px 0 8px" }}>{hint}</p>
-      {items.length === 0 ? <p className="muted small">{empty}</p> : <SeeAll items={items} first={wide ? 6 : undefined} />}
+      {items.length === 0 ? <p className="muted small">{empty}</p> : <SeeAll items={items} first={wide ? 6 : undefined} label={all} />}
       {how && <HowItWorks>{how}</HowItWorks>}
     </section>
   );
@@ -368,7 +369,7 @@ function Standards({ views, windowPct, onChange }: { views: StandardView[]; wind
             {s.met.length > 0 && (
               <div className="chips">
                 {(allMet.has(s.id) ? s.met : s.met.slice(0, LIST_SHOWN)).map((m) => (
-                  <Link key={m.athlete_id} prefetch={false} href={`/athletes/${m.athlete_id}`} className="chip met" title="Season Best">
+                  <Link key={m.athlete_id} prefetch={false} href={progressLink(m.athlete_id, s.event)} className="chip met" title="Season Best">
                     ✓ {m.name} {fmtTime(m.season_best)}
                   </Link>
                 ))}
@@ -382,7 +383,7 @@ function Standards({ views, windowPct, onChange }: { views: StandardView[]; wind
             {s.close.length > 0 ? (
               <SeeAll noun=" Close" items={s.close.map((c) => (
                   <li key={c.athlete_id}>
-                    <Link prefetch={false} href={`/athletes/${c.athlete_id}`} className="home-item">
+                    <Link prefetch={false} href={progressLink(c.athlete_id, s.event)} className="home-item">
                       <div className="home-item-main">
                         <b>{c.name}</b>
                         <span className="muted small">

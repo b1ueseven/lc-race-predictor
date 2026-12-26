@@ -12,13 +12,21 @@ import { ResultStrip } from "@/components/ResultStrip";
 import { MeetFields, MeetForm } from "@/components/MeetFields";
 import { api, Candidate, MeetEntryRow, MeetPlan, Meta, RelayTeam } from "@/lib/api";
 import { tooClose } from "@/lib/close";
-import { eventName, fmtTime, listOf, parseTime, PREDICTED_EVENTS, sexLabel, timeDiff, usDate, WIND_EVENTS, windClass } from "@/lib/format";
+import { eventName, fmtRough, fmtTime, listOf, parseTime, PREDICTED_EVENTS, progressLink, sexLabel, timeDiff, usDate, WIND_EVENTS, windClass } from "@/lib/format";
 
 const RELAYS = ["4x100", "4x200", "4x400", "4x800"];
 type Sex = "M" | "F";
 
 /** The app's time. A past race leaves the range out, since Vs Predicted gives it when the result fell outside. */
 function Predicted({ r, event, range = true }: { r: Candidate; event: string; range?: boolean }) {
+  if (r.predicted !== null && range && !r.has_own_mark) { // from other events only, so the range leads
+    return (
+      <>
+        <b className="nowrap">{fmtRough(r.range_low)}–{fmtRough(r.range_high)}</b>
+        <div className="small muted nowrap">About {fmtRough(r.predicted)}</div>
+      </>
+    );
+  }
   if (r.predicted !== null) {
     return (
       <>
@@ -310,7 +318,7 @@ function MeetPrs({ rows }: { rows: MeetEntryRow[] }) {
       <ul>
         {(all ? ranked : ranked.slice(0, PRS_SHOWN)).map((r) => (
           <li key={r.id}>
-            <Link prefetch={false} href={`/athletes/${r.athlete_id}`}>
+            <Link prefetch={false} href={progressLink(r.athlete_id, r.event)}>
               <span className="meet-pr-who"><b>{r.name}</b><span className="muted small">{eventName(r.event)}</span></span>
               <span className="meet-pr-time"><b className={windClass(r.result_wind)}>{fmtTime(r.result)}</b><span className="good-text small">{prGain(r.pr_gain ?? 0)} faster</span></span>
             </Link>
@@ -376,8 +384,11 @@ function Entries({ plan, reload, open, setOpen }: {
             <h2 className="part" style={{ margin: 0 }}>{sexLabel(g.sex)} {eventName(g.event)} <span className="muted small">({g.rows.length})</span>{raced && <PrCount n={g.rows.filter((r) => r.pr).length} />}</h2>
             <span className="muted small event-preview">
               {!open.has(g.key) && g.rows.slice(0, PREVIEW).map((r) => {
-                const t = raced ? r.result : r.predicted ?? r.season_best ?? r.year_best;
-                return <span key={r.id}>{r.name}{t !== null && <> <b className={raced ? windClass(r.result_wind) : undefined}>{fmtTime(t)}</b></>}</span>;
+                if (raced) return <span key={r.id}>{r.name}{r.result !== null && <> <b className={windClass(r.result_wind)}>{fmtTime(r.result)}</b></>}</span>;
+                // Times that aren't predictions say so, since they sit in one list with the ones that are.
+                const [kind, t] = r.predicted !== null ? [r.has_own_mark ? "" : "About ", r.predicted]
+                  : r.season_best !== null ? ["SB ", r.season_best] : ["Best ", r.year_best];
+                return <span key={r.id}>{r.name}{t !== null && <> {kind}<b>{kind === "About " ? fmtRough(t) : fmtTime(t)}</b></>}</span>;
               })}
             </span>
             <span className="chevron" aria-hidden />

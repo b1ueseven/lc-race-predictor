@@ -8,6 +8,16 @@ export function fmtTime(seconds: number | null | undefined): string {
   return `${h}:${String(m % 60).padStart(2, "0")}:${s.toFixed(2).padStart(5, "0")}`;
 }
 
+/** A time that is only a rough estimate, without decimals it hasn't earned: "58.4", "6:16". */
+export function fmtRough(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined) return "";
+  return seconds < 59.95 ? seconds.toFixed(1) : fmtTime(Math.round(seconds)).replace(/\.00$/, "");
+}
+
+/** An athlete's page, on the Progress tab for one event: where a list about that event should lead. */
+export const progressLink = (athleteId: number, event: string) =>
+  `/athletes/${athleteId}?tab=progress&event=${encodeURIComponent(event)}`;
+
 // "52.31", "1:04.18", "4:32.1" -> seconds. Returns null if it doesn't parse.
 export function parseTime(text: string): number | null {
   const t = text.trim();

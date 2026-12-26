@@ -82,7 +82,7 @@ def build(rows: list, marks: list[P.MarkIn], workouts: list[P.WorkoutIn], sex: s
             seasons.append({"season_id": sb["season_id"], "label": lab, "kind": kind,
                             "best": sb["time"], "best_date": sb["date"], "best_id": sb["id"],
                             "change": None if kind not in prev else round(sb["time"] - prev[kind], 2),
-                            "trend": trend["trend"], "trend_pct": trend["trend_pct"],
+                            "trend": trend["trend"], "trend_pct": trend["trend_pct"], "coming_back": trend["coming_back"],
                             "standing_pct": trend["pct"], "standing_from": trend["baseline_label"]})
             prev[kind] = sb["time"]
         # Actual vs the app: what the app predicted going into each race, and how the race compared.

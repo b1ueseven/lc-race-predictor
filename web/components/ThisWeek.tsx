@@ -5,9 +5,9 @@ import { useState } from "react";
 import { Est } from "@/components/EstDate";
 import { HowItWorks } from "@/components/HowItWorks";
 import { LIST_SHOWN, SeeAll } from "@/components/SeeAll";
-import { standing, TrendPct } from "@/components/Trend";
+import { ComingBack, standing, TrendPct } from "@/components/Trend";
 import { NewPr, TeamHome, TrendRow } from "@/lib/api";
-import { fmtTime, shortDate, timeDiff, windClass } from "@/lib/format";
+import { fmtTime, progressLink, shortDate, timeDiff, windClass } from "@/lib/format";
 
 const LISTS = [
   { key: "prs", title: "New PRs", short: "New PRs", look: "improving" },
@@ -56,7 +56,7 @@ export function ThisWeek({ data }: { data: TeamHome }) {
         {count.idle === 0 && <p className="muted small">Everyone who raced this season has raced in the last {weeks} weeks.</p>}
         <SeeAll items={week.idle.map((r) => (
           <li key={r.athlete_id}>
-            <Link prefetch={false} href={`/athletes/${r.athlete_id}`} className="home-item">
+            <Link prefetch={false} href={progressLink(r.athlete_id, r.event)} className="home-item">
               <div className="home-item-main">
                 <b>{r.name}</b>
                 <span className="muted small">{r.event_name} · {shortDate(r.last_race)}{r.meet ? ` · ${r.meet}` : ""}</span>
@@ -121,7 +121,7 @@ const prKey = (r: NewPr) => `${r.athlete_id}-${r.event}-${r.date}-${r.mark}`;
 export function PrItem({ r }: { r: NewPr }) {
   return (
     <li>
-      <Link prefetch={false} href={`/athletes/${r.athlete_id}`} className="home-item">
+      <Link prefetch={false} href={progressLink(r.athlete_id, r.event)} className="home-item">
         <div className="home-item-main">
           <b>{r.name}</b>
           <span className="muted small">{r.event_name} · {shortDate(r.date)}<Est when={r.estimated} />{r.meet ? ` · ${r.meet}` : ""}</span>
@@ -138,11 +138,12 @@ export function PrItem({ r }: { r: NewPr }) {
 export function TrendItem({ r }: { r: TrendRow }) {
   return (
     <li>
-      <Link prefetch={false} href={`/athletes/${r.athlete_id}`} className="home-item">
+      <Link prefetch={false} href={progressLink(r.athlete_id, r.event)} className="home-item">
         <div className="home-item-main">
           <b>{r.name}</b>
           <span className="item-time">{r.event_name} SB <b>{fmtTime(r.season_best)}</b></span>
           <span className="muted small">{standing(r.pct, r.baseline_label)}</span>
+          {r.coming_back && <ComingBack />}
         </div>
         <TrendPct r={r} />
       </Link>

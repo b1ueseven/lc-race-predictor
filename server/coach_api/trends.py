@@ -6,7 +6,8 @@ races against the best race before those, in the same season:
 * **Improving**: at least TREND_PCT faster.
 * **Declining**: at least TREND_PCT slower, and the latest race isn't the
   fastest of the recent ones (that athlete is coming back, not slipping).
-* **Flat**: everyone else.
+* **Flat**: everyone else. Those slower but coming back are also marked
+  coming_back, so "2% Slower" under Flat explains itself.
 * No label with fewer than TREND_RACES races: too early to call. (With exactly
   three races, the last two are compared with the first.)
 
@@ -69,5 +70,6 @@ def season_trend(races: list, history: list, season_start: date) -> dict:
         base, base_label = None, None
     trend, trend_pct = direction(times)
     return {"trend": trend, "trend_pct": trend_pct,
+            "coming_back": trend == "flat" and trend_pct >= TREND_PCT,
             "pct": None if base is None else round(pct_change(min(times), base), 1),
             "baseline": base, "baseline_label": base_label}

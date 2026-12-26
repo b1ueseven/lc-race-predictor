@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { PrBadge, prGain } from "@/components/Pr";
 import { api, Mark, Meta, Predictions } from "@/lib/api";
+import { countsToward } from "@/lib/practice";
 import { eventName, fmtTime, parseTime, today, venueForDate, WIND_EVENTS, windClass } from "@/lib/format";
 
 type Done = (p: Predictions) => void;
@@ -88,6 +89,11 @@ export function RaceForm({ athleteId, meta, onSaved }: { athleteId: number; meta
   );
 }
 
+/** Whether the workout being typed can move a prediction, before a coach puts time into it. */
+export function CountsNote({ text }: { text: string }) {
+  return <p className="small counts-note" role="status">{text}</p>;
+}
+
 export function WorkoutForm({ athleteId, meta, onSaved }: { athleteId: number; meta: Meta; onSaved: Done }) {
   const blank = { date: today(), workout_type: meta.workout_types[0], description: "", distance_m: "", rep_times: "",
     rest_min: "", timing: "Hand", fatigue: "", effort: "", notes: "" };
@@ -115,6 +121,7 @@ export function WorkoutForm({ athleteId, meta, onSaved }: { athleteId: number; m
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
 
+  const distance = Number(f.distance_m);
   return (
     <form onSubmit={submit}>
       <div className="form">
@@ -139,6 +146,8 @@ export function WorkoutForm({ athleteId, meta, onSaved }: { athleteId: number; m
         <label className="wide">Description / Notes<input value={f.description} onChange={set("description")} placeholder="e.g. 3x300 at goal pace" /></label>
         <button disabled={busy}>Save Workout</button>
       </div>
+      {distance > 0 && <CountsNote text={countsToward(meta.workout_rules, { type: f.workout_type, distances: [distance], flying: false,
+        effort: f.effort ? Number(f.effort) : null, date: f.date }, today())} />}
       <p className="muted small" style={{ marginBottom: 0 }}>
         Optional. Flying 30s and 120, 150, 200 and 300 reps nudge sprint predictions. Effort is the rep&apos;s speed against the athlete&apos;s best possible at that distance, so the same time at 90% counts for more than at 100%. Controlled reps never slow a prediction; all-out reps and time trials can. These are early estimates until this season&apos;s results can test them.
       </p>

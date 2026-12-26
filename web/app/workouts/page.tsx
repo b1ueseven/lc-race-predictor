@@ -3,19 +3,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LoadError } from "@/components/LoadError";
 import { HowItWorks } from "@/components/HowItWorks";
+import { CountsNote } from "@/components/LogForms";
 import { PageTop } from "@/components/PageTop";
 import Shell, { useMe } from "@/components/Shell";
 import { EVENT_GROUPS } from "@/components/EventGroups";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, WorkoutRules } from "@/lib/api";
 import { sexLabel, shortDate, today } from "@/lib/format";
-import { guessType, isFlying, MAX_REPS, PastedLine, plausible, readPaste, readPlan, readTime, showTime } from "@/lib/practice";
+import { countsToward, guessType, isFlying, MAX_REPS, PastedLine, plausible, readPaste, readPlan, readTime, showTime } from "@/lib/practice";
 
 type Runner = { id: number; first_name: string; last_name: string; name: string; sex: "M" | "F"; grad_year: number | null;
   groups: string[]; active: boolean };
 type Practice = { id: string; date: string; workout_type: string; description: string | null; rest_min: number | null;
   timing: string | null; start: string | null; effort: number | null; notes: string | null;
   sets: { athlete_id: number; distance_m: number | null; rep_times: number[] }[] };
-type PageData = { athletes: Runner[]; workout_types: string[]; recent: Practice[] };
+type PageData = { athletes: Runner[]; workout_types: string[]; workout_rules: WorkoutRules; recent: Practice[] };
 
 /** The workout being typed. Kept on the device until it's saved, so a locked phone or lost signal loses nothing. */
 type Draft = { id: string; editing: boolean; date: string; plan: string; type: string; effort: string; timing: string; rest: string;
@@ -202,6 +203,8 @@ function WorkoutsPage() {
               : STARTERS.map((s) => <button type="button" key={s} className="chip tap" onClick={() => change({ plan: s })}>{s}</button>)}
           </div>
         )}
+        {f.plan.trim() && <CountsNote text={countsToward(data.workout_rules, { type: f.type || guessed, distances: columns, flying: isFlying(f.plan),
+          effort: f.effort ? Number(f.effort) : null, date: f.date }, today())} />}
         <details className="practice-more">
           <summary>{f.type || (f.plan ? guessed : "Type")} · {f.timing}{f.rest ? ` · ${f.rest} min rest` : ""} · <span className="link-like">Change</span></summary>
           <div className="form">

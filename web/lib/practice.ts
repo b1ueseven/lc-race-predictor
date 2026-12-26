@@ -1,6 +1,8 @@
 // Reading what a coach types when logging a practice: the workout ("3x300"), rep times typed without
 // punctuation ("382"), and lists of names and times pasted from notes or a spreadsheet.
 
+import type { WorkoutRules } from "./api";
+
 // ---- the workout ---------------------------------------------------------------
 
 export const MAX_REPS = 30;
@@ -49,6 +51,26 @@ export function guessType(plan: string, distances: number[], endurance: boolean)
   if (d === 800) return "Repeat 800s";
   if (d === 1000) return "1000m rep or time trial";
   return "Distance intervals";
+}
+
+/** What a workout does once it's saved. The rules come from the server (WORKOUT_RULES in predictions.py). */
+export function countsToward(rules: WorkoutRules, w: { type: string; distances: number[]; flying: boolean; effort: number | null; date: string },
+  today: string): string {
+  const type = w.type.trim().toLowerCase();
+  const all = [...new Set(w.distances)];
+  const fly = all.filter((d) => d === 30 && type.includes("fly"));
+  const reps = all.filter((d) => rules.distances.includes(d) && rules.rep_types.includes(type) && !w.flying);
+  const easy = w.effort !== null && w.effort <= rules.no_trust_effort;
+  const counts = all.filter((d) => fly.includes(d) || (reps.includes(d) && !easy));
+  if (counts.length && (Date.parse(today) - Date.parse(w.date)) / 86_400_000 > rules.days) {
+    return `Saved to history only. It's more than ${rules.days / 7} weeks old, too long ago to change today's predictions.`;
+  }
+  if (!counts.length) {
+    return reps.length ? `Saved to history only. Reps at ${rules.no_trust_effort}% effort or easier don't change predictions.`
+      : "Saved to history only. It won't change a prediction.";
+  }
+  if (counts.length === all.length) return "Counts toward sprint predictions.";
+  return `The ${counts.map((d) => `${d}s`).join(" and ")} count toward sprint predictions. The rest is saved to history only.`;
 }
 
 // ---- times ---------------------------------------------------------------------

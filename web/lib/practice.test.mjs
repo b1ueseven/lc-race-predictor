@@ -1,7 +1,7 @@
 // Run: npm test (Node 22.18 or later reads the TypeScript file directly).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { guessType, readPaste, readPlan, readTime, showTime } from "./practice.ts";
+import { countsToward, guessType, readPaste, readPlan, readTime, showTime } from "./practice.ts";
 
 test("reads a workout as one distance per rep", () => {
   const cases = {
@@ -43,4 +43,20 @@ test("matches pasted names", () => {
   const r = readPaste("Tuesday sprint group\n3x300\nJane Smith 38.2, 38.9 DNF", team, []);
   assert.equal(r.plan, "3x300");
   assert.deepEqual(r.lines.map((l) => [l.ids, l.times]), [[[1], ["38.2", "38.9"]]]);
+});
+
+test("says which workouts can move a prediction", () => {
+  const rules = { rep_types: ["special endurance", "speed endurance", "acceleration / speed", "300 time trial"], distances: [120, 150, 200, 300], no_trust_effort: 75, days: 42 };
+  const say = (plan, { type, endurance = false, effort = null, date = "2026-04-20" } = {}) => {
+    const distances = readPlan(plan);
+    return countsToward(rules, { type: type ?? guessType(plan, distances, endurance), distances, flying: /fly/.test(plan), effort, date }, "2026-04-22");
+  };
+  const yes = "Counts toward sprint predictions.", no = "Saved to history only. It won't change a prediction.";
+  for (const plan of ["3x300", "4x150", "3x30 fly", "300 200 150"]) assert.equal(say(plan), yes, plan);
+  for (const plan of ["5x1000", "20 min tempo", "6x60", "2x150 fly"]) assert.equal(say(plan), no, plan);
+  assert.equal(say("3x300", { endurance: true }), no); // goal-pace reps for distance runners
+  assert.equal(say("3x300", { effort: 90 }), yes);
+  assert.match(say("3x300", { effort: 75 }), /^Saved to history only\. Reps at 75% effort/);
+  assert.equal(say("2x300 + 2x100"), "The 300s count toward sprint predictions. The rest is saved to history only.");
+  assert.match(say("3x300", { date: "2026-02-01" }), /more than 6 weeks old/);
 });

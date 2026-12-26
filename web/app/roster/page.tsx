@@ -10,7 +10,7 @@ import { PageTop } from "@/components/PageTop";
 import Shell from "@/components/Shell";
 import { SeasonBar } from "@/components/Seasons";
 import { api, Athlete, Summary, TeamSeasons } from "@/lib/api";
-import { eventName, fmtTime, sexLabel } from "@/lib/format";
+import { eventName, fmtRough, fmtTime, sexLabel } from "@/lib/format";
 
 type Row = Athlete & { summary: Summary; season_bests: Record<string, number> };
 
@@ -49,6 +49,13 @@ function timesIn(r: Row, view: View): Record<string, number> {
   if (!r.summary) return {};
   const own = r.summary.own.filter((e) => e in r.summary!.predictions);
   return Object.fromEntries((own.length ? own : Object.keys(r.summary.predictions)).map((e) => [e, r.summary!.predictions[e][0]]));
+}
+/** A predicted time in a list. "~" marks one with fewer than two races in the event behind it; with none, it's rounded too. */
+function Predicted({ r, event }: { r: Row; event: string }) {
+  const t = r.summary?.predictions[event]?.[0];
+  if (t === undefined) return null;
+  if (!r.summary!.less_certain.includes(event)) return <>{fmtTime(t)}</>;
+  return <span className="less-certain" title="Less certain: fewer than two races in this event in the past year">~{r.summary!.own.includes(event) ? fmtTime(t) : fmtRough(t)}</span>;
 }
 const flagged = (r: Row) => (r.summary?.limiter && r.summary.limiter !== "Balanced" ? r.summary.limiter : null);
 
@@ -221,10 +228,10 @@ function Roster() {
             <div className={`card-line${event || !keyPredictions(r.summary).length ? " few" : ""}`}>
               {event ? (
                 <>
-                  <span>Predicted <b>{fmtTime(predictedIn(r, event)) || "–"}</b></span>
+                  <span>Predicted <b>{predictedIn(r, event) === null ? "–" : <Predicted r={r} event={event} />}</b></span>
                   <span>SB <b>{fmtTime(r.season_bests[event]) || "–"}</b></span>
                 </>
-              ) : keyPredictions(r.summary).map((p) => <span key={p.event}>{eventName(p.event)} <b>{fmtTime(p.value)}</b></span>)}
+              ) : keyPredictions(r.summary).map((p) => <span key={p.event}>{eventName(p.event)} <b><Predicted r={r} event={p.event} /></b></span>)}
               {!event && !keyPredictions(r.summary).length && (topBests(r.season_bests).length
                 ? topBests(r.season_bests).map((b) => <span key={b.key}>SB {b.label} <b>{fmtTime(b.value)}</b></span>)
                 : <span className="muted">No races yet</span>)}
@@ -264,13 +271,13 @@ function Roster() {
             {(event || view === "predicted") && <td className={`col-behind${flagged(r) ? " on" : ""}`}>{r.summary?.limiter ?? ""}</td>}
             {event ? (
               <>
-                <td className="num time">{fmtTime(predictedIn(r, event)) || "—"}</td>
+                <td className="num time">{predictedIn(r, event) === null ? "—" : <Predicted r={r} event={event} />}</td>
                 <td className="num time">{fmtTime(r.season_bests[event]) || "—"}</td>
               </>
             ) : (
               !Object.keys(timesIn(r, view)).length
                 ? <td className="muted small" colSpan={Math.max(1, columns.length)}>{view === "best" ? "No races this season" : r.summary ? "No races in the past year" : "No races yet"}</td>
-                : columns.map((e) => <td key={e} className="num time">{fmtTime(timesIn(r, view)[e])}</td>)
+                : columns.map((e) => <td key={e} className="num time">{view === "predicted" ? e in timesIn(r, view) && <Predicted r={r} event={e} /> : fmtTime(timesIn(r, view)[e])}</td>)
             )}
             <td aria-hidden />
           </tr>
@@ -358,6 +365,9 @@ function Roster() {
           <p className="muted">No athletes yet. Add one, or import your roster.</p>
         ) : (
           <>
+          {(view === "predicted" || event) && shown.some((r) => r.summary?.less_certain.some((e) => (event ? e === event : e in timesIn(r, "predicted")))) && (
+            <p className="muted small" style={{ margin: "12px 0 18px" }}>~ Less certain: fewer than two races in that event in the past year.</p>
+          )}
           {sections.map((s) => (
             <section key={s.name} className={`roster-section by-${split}`}>
               {s.name && (

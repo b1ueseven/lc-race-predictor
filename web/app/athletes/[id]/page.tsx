@@ -42,6 +42,7 @@ function AthletePage() {
   const [seasonId, setSeasonId] = useState<number | null>(null);
   const [hist, setHist] = useState<History | null>(null);
   const [tab, setTab] = useState<Tab>("predictions");
+  const [progressEvent, setProgressEvent] = useState<string | null>(null); // null: the event raced most
   const [logging, setLogging] = useState(false); // the Log or Import box, opened from the top of the page
   // History loads races one calendar year at a time, newest first, and only once its tab is opened.
   const [raceYears, setRaceYears] = useState<RaceYear[] | null>(null);
@@ -84,15 +85,19 @@ function AthletePage() {
     loadYear("latest"); // picks up a race logged in a newer year
   }, [tab, yearRaces, loadYear]);
 
-  // The tab is kept in the address, so Back and Reload return to it.
+  // The tab, and the event on Progress, are kept in the address, so Back and Reload return to them and a list about
+  // one event (Newly Declining on Home) can open right on it.
   useEffect(() => {
-    const asked = new URLSearchParams(window.location.search).get("tab");
-    const known = TABS.find(([key]) => key === asked);
+    const asked = new URLSearchParams(window.location.search);
+    const known = TABS.find(([key]) => key === asked.get("tab"));
     if (known) setTab(known[0]);
+    setProgressEvent(asked.get("event"));
   }, []);
-  function pickTab(next: Tab) {
+  function pickTab(next: Tab, event = progressEvent) {
     setTab(next);
-    window.history.replaceState(null, "", next === "predictions" ? window.location.pathname : `?tab=${next}`);
+    setProgressEvent(event);
+    window.history.replaceState(null, "", next === "predictions" ? window.location.pathname
+      : `?tab=${next}${next === "progress" && event ? `&event=${encodeURIComponent(event)}` : ""}`);
   }
   const needRaces = tab === "history" && raceYears === null;
   useEffect(() => { if (needRaces) loadYear("latest"); }, [needRaces, loadYear]);
@@ -199,7 +204,7 @@ function AthletePage() {
         </div>
       </div>}
 
-      {!isNew && tab === "progress" && <ProgressPanel athleteId={a.id} version={changes} />}
+      {!isNew && tab === "progress" && <ProgressPanel athleteId={a.id} version={changes} picked={progressEvent} onPick={(e) => pickTab("progress", e)} />}
 
       {isNew && coachView && coachView.picks.length > 0 && yours}
 
