@@ -132,7 +132,7 @@ export default function FrontPage() {
               event group is doing.
             </p>
             <p style={{ marginTop: 12 }}>
-              <b>What&apos;s covered:</b> every running event gets a trend once an athlete has raced it three times in a season, and the {listOf(PREDICTED_EVENTS, "and")} also
+              <b>What&apos;s covered:</b> every running event gets a trend once an athlete has raced it twice in a season, and the {listOf(PREDICTED_EVENTS, "and")} also
               get predicted times. Hurdles and the 3200m don&apos;t have predictions yet, and field events aren&apos;t in Gressen yet.
             </p>
           </div>

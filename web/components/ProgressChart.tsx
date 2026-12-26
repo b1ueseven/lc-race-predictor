@@ -154,7 +154,8 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
         </tbody>
       </table></div>
       <p className="muted small" style={{ margin: 0 }}>
-        Trend is the best of the season&apos;s last three races against the best before those, so one slow race doesn&apos;t change it.
+        Trend is the best of the season&apos;s last three races against the best before those, so once an athlete has three races, one slow one doesn&apos;t change it.
+        With two races, it&apos;s the second against the first.
         Someone slower whose latest race is the fastest of those three is trending back up, so they count as Flat.
         Ahead or Behind is the season best against the best time before that season, or the season&apos;s first race with nothing earlier.
       </p>

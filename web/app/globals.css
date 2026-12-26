@@ -477,6 +477,8 @@ input[type="range"] { padding: 0; border: none; accent-color: var(--accent); bac
 .trends > .trend-tabs { display: none; }
 .trends > .trend-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 16px; }
 .week-note { margin: 8px 0 0; }
+/* The line in place of three zeros, before anyone has a trend. */
+.no-trends { grid-column: span 3; margin: 0; align-self: center; }
 /* One list across the page, two names to a row. */
 .home-grid > .across { grid-column: 1 / -1; }
 @media (min-width: 701px) { .across .home-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }

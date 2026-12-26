@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FoundingToken } from "@/components/Brand";
 import { initials, useMe } from "@/components/Shell";
+import { TRENDS_START } from "@/components/Trend";
 import { api, TeamHome, TeamProfile } from "@/lib/api";
 import { longDate } from "@/lib/format";
 import { ImageKind, imageUrl, prepareImage } from "@/lib/images";
@@ -123,9 +124,11 @@ export function TeamHero({ team, stats, seasonLabel, statsHead, meet, top, onCha
           <Stat label="Racing" value={stats.racing} hint={seasonLabel} wide />
           <Stat label="Races" value={stats.races} hint={seasonLabel} />
           <Stat label="New PRs" value={stats.recent_prs} hint="Last 30 days of racing" />
-          <Stat label="Improving" value={stats.improving} tone="good" />
-          <Stat label="Flat" value={stats.flat} tone="warn" />
-          <Stat label="Declining" value={stats.declining} tone="bad" />
+          {stats.improving + stats.flat + stats.declining === 0 ? <p className="muted small no-trends">{TRENDS_START}</p> : <>
+            <Stat label="Improving" value={stats.improving} tone="good" />
+            <Stat label="Flat" value={stats.flat} tone="warn" />
+            <Stat label="Declining" value={stats.declining} tone="bad" />
+          </>}
         </div>
       </section>
     </>

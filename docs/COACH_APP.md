@@ -565,7 +565,10 @@ latest season with races, when the current one has none yet):
 * **Improving, Flat, Declining** is which way an athlete is heading lately in their main event (the event they raced most
   this season; XC courses count as their own events): the best of their last 3 races against their best before those,
   this season. At least 0.5% faster is Improving, at least 0.5% slower is Declining, in between is Flat. Someone
-  slower whose latest race is the fastest of the 3 is coming back, so they are Flat too, marked Trending Back Up (`coming_back`). It takes 3 races, and one bad day never makes anyone Declining. One rule (`trends.py`), checked on real seasons in
+  slower whose latest race is the fastest of the 3 is coming back, so they are Flat too, marked Trending Back Up (`coming_back`). It starts at 2 races (the second against
+  the first), because many athletes race an event only two or three times before the end of a season. One bad day can make
+  someone with 2 races Declining, but nobody with 3 or more. Until anyone has a trend, one line ("Trends start after two
+  races") stands in for the zeros. One rule (`trends.py`), checked on real seasons in
   `reports/trend_rules_v1.md`. It describes recent races; it isn't a forecast, so don't word it as one.
 * **Ahead or Behind** is where the season best stands against the best before the season (or the first race, with nothing
   earlier). It is shown beside the trend and never decides it: an athlete can be behind last year and improving.

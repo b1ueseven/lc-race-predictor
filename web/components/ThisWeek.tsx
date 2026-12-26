@@ -97,7 +97,8 @@ export function ThisWeek({ data }: { data: TeamHome }) {
       )}
       <HowItWorks>
         Newly Declining means this week&apos;s races turned an athlete&apos;s trend to Declining: the best of their last {d.recent_races} races
-        in their main event is at least {d.trend_pct}% slower than their best earlier this season. Not Raced Lately means they
+        in their main event is at least {d.trend_pct}% slower than their best earlier this season.
+        With only two races, it&apos;s the second against the first. Not Raced Lately means they
         raced this season, but not in the last {weeks} weeks.
       </HowItWorks>
     </section>

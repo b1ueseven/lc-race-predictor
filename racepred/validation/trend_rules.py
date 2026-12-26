@@ -99,6 +99,21 @@ def behind(all_seasons: dict[tuple, list[float]]) -> dict[str, dict]:
     return {k: {"n": len(v), "faster": mean(x[0] for x in v), "gap": median(x[1] for x in v)} for k, v in rows.items()}
 
 
+def early(all_seasons: dict[tuple, list[float]]) -> list[dict]:
+    """How well a label holds up when it is an athlete's first (two races), and after the third and fourth."""
+    out = []
+    for n in (2, 3, 4):
+        rows = defaultdict(list)
+        for times in all_seasons.values():
+            if len(times) > n:
+                rows[direction(times[:n])[0]].append((direction(times[:n + 1])[0], min(times[n:]) < min(times[:n])))
+        total = sum(map(len, rows.values()))
+        out += [{"races": n, "label": k, "n": len(v), "share": len(v) / total, "kept": mean(x[0] == k for x in v),
+                 "opposite": mean({x[0], k} == {"improving", "declining"} for x in v),
+                 "faster": mean(x[1] for x in v)} for k in LABELS if (v := rows[k])]
+    return out
+
+
 def report(all_seasons: dict[tuple, list[float]]) -> str:
     pct = lambda x: "" if x is None else f"{x:.0%}"  # noqa: E731
     lines = ["# Which rule for Improving, Flat and Declining?", "",
@@ -119,10 +134,20 @@ def report(all_seasons: dict[tuple, list[float]]) -> str:
               "| Trend now | Checks | Faster season best later | Season's final gap to the pre-season best |", "|---|---|---|---|"]
     lines += [f"| {k.title()} | {split[k]['n']:,} ({split[k]['n'] / total:.0%}) | {pct(split[k]['faster'])} | {split[k]['gap']:+.1f}% |"
               for k in LABELS if k in split]
+    lines += ["", "## Starting at two races", "",
+              "The app's rule for athletes with exactly this many races so far, among those who raced the event again. With two "
+              "races it's the second against the first.", "",
+              "| Races so far | Trend | Athletes | Same trend after the next race | Straight to the opposite | Faster season best later |",
+              "|---|---|---|---|---|---|"]
+    lines += [f"| {r['races']} | {r['label'].title()} | {r['n']:,} ({pct(r['share'])}) | {pct(r['kept'])} | {pct(r['opposite'])} | {pct(r['faster'])} |"
+              for r in early(all_seasons)]
     lines += ["", "## Reading this", "",
               "* Under the old rule, athletes called Declining went on to run a faster season best more often than anyone else. "
               "The word was wrong most of the time, because high schoolers usually get faster through a season.",
-              "* The chosen rule goes straight from Improving to Declining or back least often of the rules that look at recent races, one bad race can't make anyone Declining, and neither can an athlete be Declining while they're getting faster again.",
+              "* The chosen rule goes straight from Improving to Declining or back least often of the rules that look at recent races, one bad race can't make anyone with three or more races Declining, and neither can an athlete be Declining while they're getting faster again.",
+              "* Trends start at two races because many athletes race an event only two or three times before the end of a season (the "
+              "coach's decision). An early Declining is weak: most are gone after the third race. An early Improving can't be undone by "
+              "the third race, because of how the rule compares races, so its 100% says nothing about reliability.",
               "* A trend describes the last few races. It is only a weak sign of what comes next: athletes called Declining still "
               "beat their season best later about half the time, and among athletes behind their pre-season best the trend "
               "doesn't tell who will catch up. The app shouldn't present it as a forecast."]
