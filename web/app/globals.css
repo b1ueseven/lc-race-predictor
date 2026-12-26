@@ -978,8 +978,8 @@ button.group-tile[aria-pressed="true"] { background: var(--panel-2); box-shadow:
 .front-hero p { font-size: 19px; line-height: 1.5; max-width: 34em; margin: 22px 0 28px; }
 .front-cta { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
 .front-cta a { color: inherit; }
-button.front-go { background: var(--accent-ink); color: var(--accent); font-size: 17px; font-weight: 700; padding: 13px 24px; }
-button.front-go:hover:not(:disabled) { background: color-mix(in oklab, var(--accent-ink) 88%, var(--accent)); }
+a.front-go { background: var(--accent-ink); color: var(--accent); font-size: 17px; font-weight: 700; padding: 13px 24px; }
+a.front-go:hover { background: color-mix(in oklab, var(--accent-ink) 88%, var(--accent)); }
 .front-field .demo-note a { color: inherit; text-decoration: underline; }
 /* Every section opens the same way: a rule, its heading, then the words, with the same space above and below. */
 .front-main { --gap: 60px; --h-area: 36px; padding-top: 48px; padding-bottom: 40px; }
@@ -1011,9 +1011,9 @@ button.front-go:hover:not(:disabled) { background: color-mix(in oklab, var(--acc
   background: var(--accent); color: var(--accent-ink); border-top: 0; padding: 36px 40px; margin-bottom: 24px; }
 .front-end > div:first-child { flex: 1 1 380px; }
 .front-end-actions { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; }
-.front-end button { background: var(--accent-ink); color: var(--accent); padding: 12px 22px; font-size: 16px; font-weight: 700; }
-.front-end button:hover:not(:disabled) { background: color-mix(in oklab, var(--accent-ink) 88%, var(--accent)); }
 .front-end a { color: inherit; }
+.front-end a.demo-go { background: var(--accent-ink); color: var(--accent); padding: 12px 22px; font-size: 16px; font-weight: 700; }
+.front-end a.demo-go:hover { background: color-mix(in oklab, var(--accent-ink) 88%, var(--accent)); }
 .front-second { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .front-foot { padding-bottom: 44px; }
 /* The name, large, to close the page. */
@@ -1041,6 +1041,10 @@ button.front-go:hover:not(:disabled) { background: color-mix(in oklab, var(--acc
 }
 
 /* ---------- Demo team (components/Demo.tsx) ---------- */
+.own-team-note { padding-top: 20px; }
+/* A link that looks like a button. */
+.demo-go { display: inline-block; line-height: 1.5; }
+.demo-go:hover { text-decoration: none; }
 .demo-bar { display: flex; align-items: center; justify-content: center; gap: 4px 18px; flex-wrap: wrap; text-align: center;
   padding: 8px 16px; font-size: 14.5px; background: var(--block); color: #fff; border-bottom: 1px solid #363d3e; }
 .demo-bar a { color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }

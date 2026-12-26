@@ -581,6 +581,10 @@ latest season with races, when the current one has none yet):
   predicted under the PR by more than the model's usual miss (half the distance
   from the prediction to the end of its 80% range); **PR Possible** =
   predicted at or under the PR by less than that; otherwise the gap is shown.
+* **Need More Races** (`need_races`): athletes with fewer than two track races in any one event in the past year, so what
+  is predicted for them is less certain, or there is nothing to predict from. The 1500, 1600 and mile count as one event,
+  cross country doesn't count, and anyone a coach put only in a group like "Throws" is left out. Most recently raced first. The
+  list is hidden when it's empty.
 * **New PRs**: races beating the athlete's earlier best, in the last 30 days
   of team racing. One rule decides PRs everywhere (`prs.py`): faster than every
   race in the event on an earlier day, with hand times adjusted to FAT.
@@ -669,8 +673,13 @@ stops mentioning the Team Settings switch once the terms are on. Credit the work
 testing, with no number and no other event, until workouts logged in Gressen can be checked against races.
 How a new team gets in is under "Founding teams and sign-up".
 
-"Try the Demo Team" opens the whole app on Demo High School: 40 made-up
-athletes with three seasons of made-up results, plus this spring's workouts for
+**`/demo` is the link to share.** Opening it shows the demo with nothing to press (`next.config.ts` sends it to the API's
+`/demo/open`). A logged-in coach keeps their own team, with a note on Home. The app's pages are drawn in the browser, so a
+tool that reads pages without running them sees only "Loading…" there. Never point a `next/link` at `/demo`: loading it
+ahead of time would put the visitor in the demo.
+
+"Try the Demo Team" opens the whole app on Demo High School: 42 made-up
+athletes (two of them newcomers without enough races yet) with three seasons of made-up results, plus this spring's workouts for
 the sprinters, 400 and 800 runners. Every prediction, range, PR and gap on it is computed by the same code and models as a real team. How it stays
 separate (`server/coach_api/demo.py`):
 
@@ -715,6 +724,9 @@ refreshes the made-up athletes pictured on the front page.
   Predictions are estimates, never a limit or a decision about who runs. Differences read "1.26 faster" or "slower" (`timeDiff`), never plus or minus.
   Say "Gressen", not "the app", "the model" or "our guess", when it's what predicts, stores or checks something. A coach's
   locked-in time is "Your Prediction", never a "pick". A shared athlete report names Gressen only in "Made with Gressen" at the bottom, since families may not know it.
+* **Based on** (`web/lib/basis.ts`, from `basis` in `predictions.py`): under each predicted time, the races behind it in the
+  past year and how long ago the last one was. For an event not raced in that time it counts the events it's estimated from.
+  Next Season 800/1600 leaves it out, since their inputs already name the seasons used.
 * **Gaps on phones** (the last block of `globals.css`): 28px before a section's rule and 18px after it on every page, 6px from a
   heading to the line under it, and nothing past the 12px side margins. The last row of a list adds no space of its own.
 * **Capitals**: headings that name something, labels and buttons are in Title Case ("Event Groups"). Front page

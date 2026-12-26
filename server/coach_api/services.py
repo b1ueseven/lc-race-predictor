@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from . import coach_inputs as C
 from . import predictions as P
 from .models import Athlete, Mark, PredictionSnapshot, Workout
+from .race_dates import is_estimated
 from .seasons import season_for
 
 
@@ -25,8 +26,8 @@ def engine_inputs(db: Session, athlete_id: int):
     marks = db.scalars(select(Mark).where(Mark.athlete_id == athlete_id)).all()
     workouts = db.scalars(select(Workout).where(Workout.athlete_id == athlete_id)).all()
     return (
-        [P.MarkIn(m.date, m.event, m.mark, m.kind, m.venue, m.hand_timed, m.wind, m.season_id, m.id)
-         for m in marks],
+        [P.MarkIn(m.date, m.event, m.mark, m.kind, m.venue, m.hand_timed, m.wind, m.season_id, m.id,
+                  is_estimated(m.notes)) for m in marks],
         [P.WorkoutIn.from_row(w) for w in workouts],
     )
 
