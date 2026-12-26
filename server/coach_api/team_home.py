@@ -137,7 +137,7 @@ def season_trends(athletes: dict[int, Athlete], marks: list[Mark], season: Seaso
         out[t["trend"]].append({
             **_athlete(athletes[aid]), "event": key, "event_name": key_name(key), "season_best": fat(sb_race),
             "season_best_date": sb_race.date, "baseline": t["baseline"], "baseline_label": t["baseline_label"],
-            "pct": t["pct"], "trend_pct": t["trend_pct"], "coming_back": t["coming_back"], "races": len(races), "last_race": races[-1].date,
+            "pct": t["pct"], "trend_pct": t["trend_pct"], "coming_back": t["coming_back"], "early": t["early"], "races": len(races), "last_race": races[-1].date,
             "times": [fat(m) for m in races]})
     out["improving"].sort(key=lambda r: (r["trend_pct"], r["pct"]))
     for name in ("flat", "declining"):

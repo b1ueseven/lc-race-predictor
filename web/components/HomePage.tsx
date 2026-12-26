@@ -107,8 +107,8 @@ function Home() {
             </> : <p style={{ margin: "14px 0" }}>{TRENDS_START}{group && data.stats.improving + data.stats.flat + data.stats.declining > 0 ? ` Nobody in ${group} has one yet.` : ""}</p>}
             <HowItWorks>
               The trend compares the best of an athlete&apos;s last {d.recent_races} races with their best before those, this season.
-              It starts at two races, where it&apos;s the second against the first, so one slow race can make someone Declining. After that, one
-              slow race doesn&apos;t. Someone slower whose latest race is the fastest of the {d.recent_races} is trending back up, so they count as Flat.
+              It starts at two races, where it&apos;s the second against the first, so one slow race can make someone Declining. Those are marked Early.
+              From three races on, one slow race doesn&apos;t. Someone slower whose latest race is the fastest of the {d.recent_races} is trending back up, so they count as Flat.
               Ahead or Behind is separate: it&apos;s the season best next to their
               best before the season, or their first race if they have nothing earlier. An athlete can be behind last year&apos;s best and still be improving.
             </HowItWorks>

@@ -354,6 +354,8 @@ export type TrendRow = Who & Grouped & {
   trend_pct: number;
   /** Flat because the latest race is the fastest of the last few, though they're slower than earlier. */
   coming_back: boolean;
+  /** From only two races. */
+  early: boolean;
   /** Every race in the event this season, oldest first. */
   times: number[];
 };
@@ -429,7 +431,7 @@ export type VsApp = { races: number; faster: number; in_range: number; avg_miss:
 export type ProgressSeason = {
   season_id: number; label: string; kind: "xc" | "indoor" | "outdoor"; best: number; best_date: string; best_id: number; change: number | null;
   /** Which way the season's last few races went; null when there are too few to call it. */
-  trend: TrendName | null; trend_pct: number | null; coming_back: boolean;
+  trend: TrendName | null; trend_pct: number | null; coming_back: boolean; early: boolean;
   /** The season best against the best before the season, or the first race (negative: ahead). */
   standing_pct: number | null; standing_from: string | null;
   vs_app: VsApp | null;

@@ -302,6 +302,7 @@
      "trend": "improving",
      "trend_pct": -2.1,
      "coming_back": false,
+     "early": false,
      "standing_pct": -4.3,
      "standing_from": "First Race",
      "vs_app": {
@@ -323,6 +324,7 @@
      "trend": "improving",
      "trend_pct": -0.5,
      "coming_back": false,
+     "early": false,
      "standing_pct": -2.5,
      "standing_from": "Pre-Season Best",
      "vs_app": {
@@ -344,6 +346,7 @@
      "trend": "flat",
      "trend_pct": 0.7,
      "coming_back": true,
+     "early": false,
      "standing_pct": -1.2,
      "standing_from": "Pre-Season Best",
      "vs_app": {
@@ -512,6 +515,7 @@
    "pct": -1.2,
    "trend_pct": -4.3,
    "coming_back": false,
+   "early": false,
    "races": 5,
    "last_race": "2026-04-18",
    "times": [
@@ -538,6 +542,7 @@
    "pct": -2.5,
    "trend_pct": -4.0,
    "coming_back": false,
+   "early": false,
    "races": 4,
    "last_race": "2026-04-18",
    "times": [
@@ -563,6 +568,7 @@
    "pct": -1.2,
    "trend_pct": -3.9,
    "coming_back": false,
+   "early": false,
    "races": 5,
    "last_race": "2026-04-18",
    "times": [
@@ -589,6 +595,7 @@
    "pct": -3.1,
    "trend_pct": -3.5,
    "coming_back": false,
+   "early": false,
    "races": 4,
    "last_race": "2026-04-18",
    "times": [
@@ -616,6 +623,7 @@
    "pct": -9.1,
    "trend_pct": 1.0,
    "coming_back": true,
+   "early": false,
    "races": 5,
    "last_race": "2026-04-18",
    "times": [
@@ -642,6 +650,7 @@
    "pct": -0.5,
    "trend_pct": 0.9,
    "coming_back": true,
+   "early": false,
    "races": 3,
    "last_race": "2026-04-18",
    "times": [
@@ -666,6 +675,7 @@
    "pct": -1.2,
    "trend_pct": 0.7,
    "coming_back": true,
+   "early": false,
    "races": 5,
    "last_race": "2026-04-18",
    "times": [
@@ -694,6 +704,7 @@
    "pct": -0.4,
    "trend_pct": 4.0,
    "coming_back": false,
+   "early": false,
    "races": 3,
    "last_race": "2026-04-18",
    "times": [
@@ -718,6 +729,7 @@
    "pct": 0.9,
    "trend_pct": 3.3,
    "coming_back": false,
+   "early": false,
    "races": 5,
    "last_race": "2026-04-18",
    "times": [
@@ -744,6 +756,7 @@
    "pct": 1.2,
    "trend_pct": 1.9,
    "coming_back": false,
+   "early": false,
    "races": 5,
    "last_race": "2026-04-18",
    "times": [

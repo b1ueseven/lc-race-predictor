@@ -567,7 +567,7 @@ latest season with races, when the current one has none yet):
   this season. At least 0.5% faster is Improving, at least 0.5% slower is Declining, in between is Flat. Someone
   slower whose latest race is the fastest of the 3 is coming back, so they are Flat too, marked Trending Back Up (`coming_back`). It starts at 2 races (the second against
   the first), because many athletes race an event only two or three times before the end of a season. One bad day can make
-  someone with 2 races Declining, but nobody with 3 or more. Until anyone has a trend, one line ("Trends start after two
+  someone with 2 races Declining, but nobody with 3 or more, so a trend from 2 races is marked Early (`early`) everywhere it shows. Until anyone has a trend, one line ("Trends start after two
   races") stands in for the zeros. One rule (`trends.py`), checked on real seasons in
   `reports/trend_rules_v1.md`. It describes recent races; it isn't a forecast, so don't word it as one.
 * **Ahead or Behind** is where the season best stands against the best before the season (or the first race, with nothing

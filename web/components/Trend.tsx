@@ -7,6 +7,11 @@ export function TrendPct({ r }: { r: TrendRow }) {
   return <span className="trend-delta" title="Lately vs. earlier this season"><b>{amount}</b><span>{way}</span></span>;
 }
 
+/** Beside a trend from only two races: most of those that say Declining are gone after the third. */
+export function Early() {
+  return <span className="badge early" title="From only two races, so it may well change with the next one">Early</span>;
+}
+
 /** In place of three zeros, until someone has raced their main event twice this season. */
 export const TRENDS_START = "Trends start after two races in the same event this season.";
 

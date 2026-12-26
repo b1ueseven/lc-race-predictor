@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LoadError } from "@/components/LoadError";
 import { api, Progress, ProgressEvent, ProgressPoint, ProgressSeason, RangePoint, TrendName } from "@/lib/api";
-import { ComingBack, standing } from "@/components/Trend";
+import { ComingBack, Early, standing } from "@/components/Trend";
 import { eventName, fmtTime, pctChange, timeDiff, usDate, windClass } from "@/lib/format";
 
 /*
@@ -46,6 +46,8 @@ function monthDay(iso: string) {
 }
 
 const TREND_WORD: Record<TrendName, string> = { improving: "Improving", flat: "Flat", declining: "Declining" };
+
+const trendWord = (s: { trend: TrendName | null; early: boolean }) => (s.trend ? TREND_WORD[s.trend] + (s.early ? " (Early)" : "") : "");
 
 /** The kind of season most of this event's races are in; season-to-season change compares those. */
 function mainKind(ev: ProgressEvent): ProgressSeason["kind"] {
@@ -141,7 +143,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
               <td><span className="hide-mobile">{s.label}</span><span className="show-mobile-inline">{shortSeason(s.label)}</span></td>
               <td className={`num ${windClass(ev.points.find((p) => p.id === s.best_id)?.wind) ?? ""}`}>{fmtTime(s.best)}</td>
               <td className="nowrap">
-                {s.trend ? <b className={`trend-text ${s.trend}`}>{TREND_WORD[s.trend]} {pctChange(s.trend_pct ?? 0).join(" ")}</b>
+                {s.trend ? <b className={`trend-text ${s.trend}`}>{TREND_WORD[s.trend]} {pctChange(s.trend_pct ?? 0).join(" ")}{s.early && <Early />}</b>
                   : <span className="muted">Too Few Races</span>}
                 {s.coming_back && <div><ComingBack /></div>}
                 {s.standing_pct !== null && <div className="muted small show-mobile">{standing(s.standing_pct, s.standing_from ?? "")}</div>}
@@ -155,7 +157,7 @@ function EventProgress({ ev, today }: { ev: ProgressEvent; today: string }) {
       </table></div>
       <p className="muted small" style={{ margin: 0 }}>
         Trend is the best of the season&apos;s last three races against the best before those, so once an athlete has three races, one slow one doesn&apos;t change it.
-        With two races, it&apos;s the second against the first.
+        With two races, it&apos;s the second against the first, marked Early because it may well change with the next race.
         Someone slower whose latest race is the fastest of those three is trending back up, so they count as Flat.
         Ahead or Behind is the season best against the best time before that season, or the season&apos;s first race with nothing earlier.
       </p>
@@ -272,13 +274,13 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
   const tickW = barW + 8;
 
   // Season groups for the background bands and labels.
-  const groups: { id: number; label: string; trend: TrendName | null; a: number; b: number }[] = [];
+  const groups: { id: number; label: string; trend: TrendName | null; early: boolean; a: number; b: number }[] = [];
   ev.points.forEach((p, i) => {
     const g = groups[groups.length - 1];
     if (g && g.id === p.season_id) g.b = xs[i];
     else {
       const s = ev.seasons.find((x) => x.season_id === p.season_id);
-      groups.push({ id: p.season_id, label: s?.label ?? "", trend: s?.trend ?? null, a: xs[i], b: xs[i] });
+      groups.push({ id: p.season_id, label: s?.label ?? "", trend: s?.trend ?? null, early: s?.early ?? false, a: xs[i], b: xs[i] });
     }
   });
 
@@ -307,7 +309,7 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
   }
 
   const summary = `${eventName(ev.event)}: ${ev.points.length} races. `
-    + ev.seasons.map((s) => (s.trend ? `${s.label}: ${TREND_WORD[s.trend]}. ` : "")).join("")
+    + ev.seasons.map((s) => (s.trend ? `${s.label}: ${trendWord(s)}. ` : "")).join("")
     + ev.points.map((p) => `${usDate(p.date)}${p.estimated ? " (estimated date)" : ""} ${fmtTime(p.time)}${p.predicted !== undefined ? `, predicted ${fmtTime(p.predicted)}` : ""}`).join("; ") + ".";
 
   const tipX = hs ? xs[hs.i] : 0;
@@ -329,8 +331,8 @@ function Chart({ ev, idle }: { ev: ProgressEvent; idle: number }) {
                   {nameOf ? nameOf(g.label) : names.map((f) => f(g.label)).find((l) => w > l.length * 7.5 + 8) ?? ""}
                 </text>
                 {/* left out where it would run into the next season; the table under the chart has every one */}
-                {g.trend && w + gap > TREND_WORD[g.trend].length * 7.2 + 8 && (
-                  <text x={g.a - slotW / 2 + 6} y={m.top - 12} className={`pc-label pc-trend ${g.trend}`}>{TREND_WORD[g.trend]}</text>
+                {g.trend && w + gap > trendWord(g).length * 7.2 + 8 && (
+                  <text x={g.a - slotW / 2 + 6} y={m.top - 12} className={`pc-label pc-trend ${g.trend}`}>{trendWord(g)}</text>
                 )}
               </g>
             );

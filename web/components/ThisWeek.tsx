@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Est } from "@/components/EstDate";
 import { HowItWorks } from "@/components/HowItWorks";
 import { LIST_SHOWN, SeeAll } from "@/components/SeeAll";
-import { ComingBack, standing, TrendPct } from "@/components/Trend";
+import { ComingBack, Early, standing, TrendPct } from "@/components/Trend";
 import { NewPr, TeamHome, TrendRow } from "@/lib/api";
 import { fmtTime, progressLink, shortDate, timeDiff, windClass } from "@/lib/format";
 
@@ -98,7 +98,7 @@ export function ThisWeek({ data }: { data: TeamHome }) {
       <HowItWorks>
         Newly Declining means this week&apos;s races turned an athlete&apos;s trend to Declining: the best of their last {d.recent_races} races
         in their main event is at least {d.trend_pct}% slower than their best earlier this season.
-        With only two races, it&apos;s the second against the first. Not Raced Lately means they
+        With only two races, it&apos;s the second against the first, marked Early. Not Raced Lately means they
         raced this season, but not in the last {weeks} weeks.
       </HowItWorks>
     </section>
@@ -141,7 +141,7 @@ export function TrendItem({ r }: { r: TrendRow }) {
     <li>
       <Link prefetch={false} href={progressLink(r.athlete_id, r.event)} className="home-item">
         <div className="home-item-main">
-          <b>{r.name}</b>
+          <b>{r.name}{r.early && <Early />}</b>
           <span className="item-time">{r.event_name} SB <b>{fmtTime(r.season_best)}</b></span>
           <span className="muted small">{standing(r.pct, r.baseline_label)}</span>
           {r.coming_back && <ComingBack />}

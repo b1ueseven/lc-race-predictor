@@ -94,6 +94,7 @@ def test_trend_is_lately_and_standing_is_separate(home_coach):
     assert h["stats"]["declining"] == 2
     # Only the one who is slower and coming back is marked; "Level" is flat because nothing changed.
     assert [r["name"].split()[0] for k in ("improving", "flat", "declining") for r in h[k] if r["coming_back"]] == ["Back"]
+    assert {r["name"].split()[0] for k in ("improving", "flat", "declining") for r in h[k] if r["early"]} == {"Two", "Slower"}
 
 
 def test_this_week(home_coach):

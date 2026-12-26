@@ -74,4 +74,6 @@ def test_each_season_has_the_home_page_trend(coach):
     events = {e["event"]: e for e in coach.get(f"/athletes/{aid}/progress").json()["events"]}
     assert [(s["trend"], s["trend_pct"], s["standing_pct"], s["standing_from"]) for s in events["400m"]["seasons"]] == [
         ("improving", -1.8, -1.8, "First Race"), ("flat", -0.4, -0.2, "Pre-Season Best"), ("improving", -0.7, 1.3, "Pre-Season Best")]
+    assert [s["early"] for s in events["400m"]["seasons"]] == [True, False, False]
+    assert events["200m"]["seasons"][0]["early"] is False
     assert events["200m"]["seasons"][0]["trend"] is None and events["200m"]["seasons"][0]["standing_pct"] is None  # one race: nothing to compare yet

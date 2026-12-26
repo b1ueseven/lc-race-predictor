@@ -16,6 +16,7 @@ Using the best of a few races means one bad day never makes anyone with three
 or more races Declining. With two races it can: trends start there because many
 athletes race an event only two or three times before the end of a season (the
 coach's call), and most Declining labels at two races are gone after the third.
+So a trend from two races is marked early, shown as "Early" beside it.
 It goes by race order only, so estimated dates don't upset it.
 
 **Standing: where are they against their earlier best?** The season best against
@@ -37,6 +38,7 @@ from .prs import event_key, fat
 
 TREND_PCT = 0.5     # recent best at least this % faster (or slower) than earlier in the season
 TREND_RACES = 2     # races in the event this season before there is a trend
+EARLY_RACES = 2     # a trend from this few races is marked early
 RECENT_RACES = 3    # how many races count as "lately"
 
 
@@ -75,6 +77,7 @@ def season_trend(races: list, history: list, season_start: date) -> dict:
         base, base_label = None, None
     trend, trend_pct = direction(times)
     return {"trend": trend, "trend_pct": trend_pct,
+            "early": trend is not None and len(times) <= EARLY_RACES,
             "coming_back": trend == "flat" and trend_pct >= TREND_PCT,
             "pct": None if base is None else round(pct_change(min(times), base), 1),
             "baseline": base, "baseline_label": base_label}
