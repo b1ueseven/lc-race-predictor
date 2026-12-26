@@ -119,10 +119,10 @@ function TeamPage() {
           {error && <p className="err">{error}</p>}
         </form>
       )}
-      {me?.founding_until && (
+      {me?.founding && (
         <div className="panel">
           <h2>Founding Team</h2>
-          <p className="small muted" style={{ margin: 0 }}>Your team is one of the first on Gressen. It&apos;s free until {longDate(me.founding_until)}.</p>
+          <p className="small muted" style={{ margin: 0 }}>Your team is one of the first on Gressen.{me.founding_until && <> It&apos;s free until {longDate(me.founding_until)}.</>}</p>
         </div>
       )}
       <SharedReports />

@@ -136,7 +136,8 @@ class Me(BaseModel):
     must_agree: bool = False
     # Runs Gressen (OWNER_EMAIL): gets the Founding Teams page.
     owner: bool = False
-    # A founding team: the day its free time ends.
+    # A founding team, and the day its free time ends (none for the owner's own team).
+    founding: bool = False
     founding_until: Date | None = None
     # Set only for someone looking at the demo team (demo.py): the day the demo is set on.
     demo_today: Date | None = None

@@ -5,7 +5,8 @@
   day its free time ends (founding_teams).
 * **Spots taken** are founding teams plus approved coaches who haven't set up yet. Once every spot is taken
   nothing more can be approved, so waiting requests are the waitlist until a spot opens or the owner adds more.
-* Teams that joined any other way (the owner's own, or by invite code) aren't founding teams and take no spot.
+* The owner's own team carries the founding mark too, but takes no spot and has no end date (no founding_teams row).
+* Teams that joined by invite code aren't founding teams and take no spot.
 * The number of spots and the free time are settings (founding_settings). A new free time applies to
   coaches approved after the change; everyone else keeps what they were promised.
 """
@@ -20,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from . import mailer
 from .config import settings
-from .models import FoundingRequest, FoundingSettings, FoundingTeam, utcnow
+from .models import Coach, FoundingRequest, FoundingSettings, FoundingTeam, Membership, utcnow
 
 MAX_WAITING = 500  # requests kept at once, so a flood of fake ones can't fill the database
 NOTICES_A_DAY = 20  # emails to the owner about new requests, so that flood can't use up the email plan either
@@ -47,6 +48,15 @@ def taken(db: Session) -> int:
 def free_until(db: Session, team_id: int) -> date | None:
     row = db.get(FoundingTeam, team_id)
     return row.free_until if row else None
+
+
+def is_founding(db: Session, team_id: int) -> bool:
+    """Whether the team carries the founding mark: it took a spot, or the owner is on it."""
+    if db.get(FoundingTeam, team_id):
+        return True
+    return bool(settings.owner_email) and db.scalar(
+        select(Membership.id).join(Coach, Coach.id == Membership.coach_id)
+        .where(Membership.team_id == team_id, Coach.email == settings.owner_email)) is not None
 
 
 def add_months(d: date, months: int) -> date:

@@ -182,7 +182,8 @@ Rules (`server/coach_api/founding.py`):
 
 * Spots taken = founding teams + approved coaches who haven't set up yet. When every spot is taken, Approve is
   refused and the waiting requests are the waitlist. Taking back an unused spot or adding spots lets the next one in.
-* The owner's own team, and teams that used an invite code, aren't founding teams and take no spot.
+* The owner's own team carries the Founding Team mark but takes no spot and has no free date. Teams that used an
+  invite code aren't founding teams and take no spot.
 * `founding_teams` keeps the day each team started and `free_until`. Nothing charges or shuts off on that day yet;
   a payment system should read it. The length comes from the offer when the coach was approved, so changing the
   offer (spots and free months, on the same page) never shortens what someone was promised.
