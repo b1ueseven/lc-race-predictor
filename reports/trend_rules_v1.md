@@ -23,8 +23,25 @@ The old rule called all 1,208 of these Declining. By their last few races:
 | Flat | 217 (18%) | 79% | +0.5% |
 | Declining | 78 (6%) | 77% | +0.8% |
 
+## Starting at two races
+
+The app's rule for athletes with exactly this many races so far, among those who raced the event again. With two races it's the second against the first.
+
+| Races so far | Trend | Athletes | Same trend after the next race | Straight to the opposite | Faster season best later |
+|---|---|---|---|---|---|
+| 2 | Improving | 3,711 (60%) | 100% | 0% | 79% |
+| 2 | Flat | 848 (14%) | 45% | 0% | 83% |
+| 2 | Declining | 1,619 (26%) | 19% | 47% | 77% |
+| 3 | Improving | 3,755 (81%) | 100% | 0% | 71% |
+| 3 | Flat | 686 (15%) | 43% | 0% | 77% |
+| 3 | Declining | 215 (5%) | 34% | 33% | 63% |
+| 4 | Improving | 2,935 (89%) | 86% | 4% | 62% |
+| 4 | Flat | 257 (8%) | 42% | 0% | 67% |
+| 4 | Declining | 89 (3%) | 27% | 28% | 57% |
+
 ## Reading this
 
 * Under the old rule, athletes called Declining went on to run a faster season best more often than anyone else. The word was wrong most of the time, because high schoolers usually get faster through a season.
-* The chosen rule goes straight from Improving to Declining or back least often of the rules that look at recent races, one bad race can't make anyone Declining, and neither can an athlete be Declining while they're getting faster again.
+* The chosen rule goes straight from Improving to Declining or back least often of the rules that look at recent races, one bad race can't make anyone with three or more races Declining, and neither can an athlete be Declining while they're getting faster again.
+* Trends start at two races because many athletes race an event only two or three times before the end of a season (the coach's decision). An early Declining is weak: most are gone after the third race. An early Improving can't be undone by the third race, because of how the rule compares races, so its 100% says nothing about reliability.
 * A trend describes the last few races. It is only a weak sign of what comes next: athletes called Declining still beat their season best later about half the time, and among athletes behind their pre-season best the trend doesn't tell who will catch up. The app shouldn't present it as a forecast.

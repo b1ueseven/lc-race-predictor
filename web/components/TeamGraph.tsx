@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { TrendName, TrendRow } from "@/lib/api";
 import { fmtTime, pctChange, progressLink } from "@/lib/format";
-import { standing } from "@/components/Trend";
+import { Early, standing } from "@/components/Trend";
 import { useWidth } from "@/lib/useWidth";
 
 /*
@@ -164,7 +164,7 @@ function Who({ m }: { m: Mark }) {
   return (
     <span className={m.trend}>
       <Link prefetch={false} href={progressLink(m.athlete_id, m.event)}><b>{m.name}</b></Link> · {m.event_name} · SB {fmtTime(m.season_best)} ·{" "}
-      <b className="trend-text">{way === "Same" ? "Same" : `${amount} ${way}`} Lately</b>{" "}
+      <b className="trend-text">{way === "Same" ? "Same" : `${amount} ${way}`} Lately</b>{m.early && <Early />}{" "}
       <span className="muted">({standing(m.pct, m.baseline_label)})</span>
     </span>
   );

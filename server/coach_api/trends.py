@@ -8,10 +8,15 @@ races against the best race before those, in the same season:
   fastest of the recent ones (that athlete is coming back, not slipping).
 * **Flat**: everyone else. Those slower but coming back are also marked
   coming_back, so "2% Slower" under Flat explains itself.
-* No label with fewer than TREND_RACES races: too early to call. (With exactly
-  three races, the last two are compared with the first.)
+* No label with fewer than TREND_RACES races: too early to call. With exactly
+  two races, the second is compared with the first; with three, the last two
+  are compared with the first.
 
-Using the best of a few races means one bad day never makes anyone Declining.
+Using the best of a few races means one bad day never makes anyone with three
+or more races Declining. With two races it can: trends start there because many
+athletes race an event only two or three times before the end of a season (the
+coach's call), and most Declining labels at two races are gone after the third.
+So a trend from two races is marked early, shown as "Early" beside it.
 It goes by race order only, so estimated dates don't upset it.
 
 **Standing: where are they against their earlier best?** The season best against
@@ -32,7 +37,8 @@ from datetime import date
 from .prs import event_key, fat
 
 TREND_PCT = 0.5     # recent best at least this % faster (or slower) than earlier in the season
-TREND_RACES = 3     # races in the event this season before there is a trend
+TREND_RACES = 2     # races in the event this season before there is a trend
+EARLY_RACES = 2     # a trend from this few races is marked early
 RECENT_RACES = 3    # how many races count as "lately"
 
 
@@ -49,7 +55,8 @@ def direction(times: list[float]) -> tuple[str | None, float | None]:
     pct = round(pct_change(min(times[-recent:]), min(times[:-recent])), 1)
     if pct <= -TREND_PCT:
         return "improving", pct
-    coming_back = times[-1] == min(times[-recent:])
+    # One recent race is always the fastest of itself, so it takes two to be coming back.
+    coming_back = recent > 1 and times[-1] == min(times[-recent:])
     return ("declining" if pct >= TREND_PCT and not coming_back else "flat"), pct
 
 
@@ -70,6 +77,7 @@ def season_trend(races: list, history: list, season_start: date) -> dict:
         base, base_label = None, None
     trend, trend_pct = direction(times)
     return {"trend": trend, "trend_pct": trend_pct,
+            "early": trend is not None and len(times) <= EARLY_RACES,
             "coming_back": trend == "flat" and trend_pct >= TREND_PCT,
             "pct": None if base is None else round(pct_change(min(times), base), 1),
             "baseline": base, "baseline_label": base_label}

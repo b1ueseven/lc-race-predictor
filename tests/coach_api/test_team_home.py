@@ -84,14 +84,17 @@ def test_trend_is_lately_and_standing_is_separate(home_coach):
     athlete(c, "Back", 55.0, 54.0, 55.5, 55.0, 54.6)       # slower than the opener, but coming back
     athlete(c, "Edge", None, 60.0, 59.73, 60.2)            # -0.45%: shows as -0.5%, so it counts
     athlete(c, "Level", None, 60.0, 59.76, 60.2)           # -0.4%
-    athlete(c, "New", 55.0, 54.0, 53.0)                    # only two races: too early to call
+    athlete(c, "Two", 55.0, 54.0, 53.0)                    # two races: the second against the first
+    athlete(c, "Slower", 55.0, 54.0, 55.0)                 # the same, and one race can't be "coming back"
+    athlete(c, "One", 55.0, 54.0)                          # one race: too early to call
     h = c.get("/team/home").json()
     by = {k: [(r["name"].split()[0], r["trend_pct"], r["pct"]) for r in h[k]] for k in ("improving", "flat", "declining")}
-    assert by == {"improving": [("Catching", -2.1, 1.4), ("Badday", -1.8, -1.8), ("Edge", -0.5, -0.5)],
-                  "flat": [("Back", 1.1, -1.8), ("Level", -0.4, -0.4)], "declining": [("Slipping", 0.9, -1.8)]}
-    assert h["stats"]["declining"] == 1
+    assert by == {"improving": [("Catching", -2.1, 1.4), ("Two", -1.9, -3.6), ("Badday", -1.8, -1.8), ("Edge", -0.5, -0.5)],
+                  "flat": [("Back", 1.1, -1.8), ("Level", -0.4, -0.4)], "declining": [("Slower", 1.9, -1.8), ("Slipping", 0.9, -1.8)]}
+    assert h["stats"]["declining"] == 2
     # Only the one who is slower and coming back is marked; "Level" is flat because nothing changed.
     assert [r["name"].split()[0] for k in ("improving", "flat", "declining") for r in h[k] if r["coming_back"]] == ["Back"]
+    assert {r["name"].split()[0] for k in ("improving", "flat", "declining") for r in h[k] if r["early"]} == {"Two", "Slower"}
 
 
 def test_this_week(home_coach):

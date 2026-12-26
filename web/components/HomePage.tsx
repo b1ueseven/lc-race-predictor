@@ -12,6 +12,7 @@ import { TeamGraph } from "@/components/TeamGraph";
 import { TeamHero } from "@/components/TeamHero";
 import { LIST_SHOWN, SeeAll } from "@/components/SeeAll";
 import { PrItem, ThisWeek, TrendItem } from "@/components/ThisWeek";
+import { TRENDS_START } from "@/components/Trend";
 import { api, GroupSummary, Meta, NeedsRaces, Standard, StandardView, TeamHome, TrendName } from "@/lib/api";
 import { Est } from "@/components/EstDate";
 import { eventName, fmtTime, longDate, parseTime, progressLink, sexLabel, shortDate } from "@/lib/format";
@@ -35,6 +36,7 @@ function Home() {
   const inGroup = (r: { groups: string[] }) => !group || r.groups.includes(group);
   const improving = data.improving.filter(inGroup), flat = data.flat.filter(inGroup);
   const declining = (data.declining).filter(inGroup);
+  const anyTrend = improving.length + flat.length + declining.length > 0;
   const closest = data.closest_pr.filter(inGroup), likely = closest.filter((r) => r.chance === "likely").length, possible = closest.length - likely;
   const newPrs = data.recent_prs.filter(inGroup);
   const only = group && <span className="small only"> {group} Only</span>;
@@ -76,7 +78,8 @@ function Home() {
           <div className="home-grid" key={group}>
             <section className="panel trends">
             <h2 style={{ margin: 0 }}>Trends{only}</h2>
-            <p className="muted small" style={{ margin: "4px 0 0" }}>Which way their last {d.recent_races} races in their main event are going, next to their best earlier this season.</p>
+            <p className="muted small" style={{ margin: "4px 0 0" }}>Which way their latest races in their main event are going, next to their best earlier this season.</p>
+            {anyTrend ? <>
             <div className="tabs trend-tabs show-mobile">
               {TRENDS.map((t) => (
                 <button type="button" key={t.key} className={`${t.key}${trend === t.key ? " active" : ""}`} aria-pressed={trend === t.key} onClick={() => setTrend(t.key)}>
@@ -101,10 +104,12 @@ function Home() {
               {declining.map((r) => <TrendItem key={r.athlete_id} r={r} />)}
             </Card>
             </div>
+            </> : <p style={{ margin: "14px 0" }}>{TRENDS_START}{group && data.stats.improving + data.stats.flat + data.stats.declining > 0 ? ` Nobody in ${group} has one yet.` : ""}</p>}
             <HowItWorks>
-              The trend compares the best of an athlete&apos;s last {d.recent_races} races with their best before those, this season, so one bad
-              day doesn&apos;t change it. Someone slower whose latest race is the fastest of the {d.recent_races} is trending back up, so they count as Flat.
-              It takes {d.trend_races} races. Ahead or Behind is separate: it&apos;s the season best next to their
+              The trend compares the best of an athlete&apos;s last {d.recent_races} races with their best before those, this season.
+              It starts at two races, where it&apos;s the second against the first, so one slow race can make someone Declining. Those are marked Early.
+              From three races on, one slow race doesn&apos;t. Someone slower whose latest race is the fastest of the {d.recent_races} is trending back up, so they count as Flat.
+              Ahead or Behind is separate: it&apos;s the season best next to their
               best before the season, or their first race if they have nothing earlier. An athlete can be behind last year&apos;s best and still be improving.
             </HowItWorks>
             </section>
@@ -169,14 +174,16 @@ function Groups({ groups, ungrouped, fewRaces, picked, onPick }: {
             onClick={() => onPick(picked === g.name ? "" : g.name)}>
             <span className="row between" style={{ flexWrap: "nowrap" }}>
               <b className="part">{g.name}</b>
-              {picked !== g.name && <span className="show-mobile-inline small nowrap group-line"><b className="good-text">{g.improving}</b> of {g.athletes} Improving</span>}
+              {picked !== g.name && <span className="show-mobile-inline small nowrap group-line">{g.improving + g.flat + g.declining > 0 ? <><b className="good-text">{g.improving}</b> of {g.athletes} Improving</> : "No Trends Yet"}</span>}
               <span className={`muted small nowrap${picked === g.name ? "" : " hide-mobile"}`}>{g.athletes} {g.athletes === 1 ? "Athlete" : "Athletes"}</span>
               <span className="chevron show-mobile-inline" aria-hidden />
             </span>
             <span className="group-stats">
-              <span><b className="good-text">{g.improving}</b> Improving</span>
-              <span><b className="warn-text">{g.flat}</b> Flat</span>
-              <span><b className="bad-text">{g.declining}</b> Declining</span>
+              {g.improving + g.flat + g.declining > 0 ? <>
+                <span><b className="good-text">{g.improving}</b> Improving</span>
+                <span><b className="warn-text">{g.flat}</b> Flat</span>
+                <span><b className="bad-text">{g.declining}</b> Declining</span>
+              </> : <span className="small">No Trends Yet</span>}
               <span><b>{g.recent_prs}</b> New {g.recent_prs === 1 ? "PR" : "PRs"}</span>
             </span>
             <span className="group-gap">
