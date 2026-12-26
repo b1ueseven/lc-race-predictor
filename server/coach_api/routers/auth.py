@@ -156,10 +156,11 @@ def _reset_ready() -> bool:
 
 @router.get("/signup-info")
 def signup_info(db: Session = Depends(get_app_db)):
-    """How a new team gets in right now. founding is set while coaches can request a spot."""
+    """How a new team gets in right now. founding is set while coaches can request a spot; planned is always the offer."""
     o = founding.offer(db)
     offer = {"spots": o.spots, "free_months": o.free_months, "full": founding.taken(db) >= o.spots} if o.open else None
     return {"invite_required": bool(settings.signup_code), "founding": offer,
+            "planned": {"spots": o.spots, "free_months": o.free_months},
             "email_reset": _reset_ready(), "terms_version": terms.VERSION}
 
 

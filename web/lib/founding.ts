@@ -2,8 +2,14 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
 /** How a new team gets in right now. founding is set while coaches can request a spot (server/coach_api/founding.py). */
-export type SignupInfo = { invite_required: boolean; email_reset: boolean; founding: FoundingOffer | null; terms_version: string | null };
+export type SignupInfo = { invite_required: boolean; email_reset: boolean; founding: FoundingOffer | null; terms_version: string | null;
+  /** The offer as it stands, whether or not spots are open. */
+  planned: Pick<FoundingOffer, "spots" | "free_months">;
+};
 export type FoundingOffer = { spots: number; free_months: number; full: boolean };
+
+/** What the front page says until the server answers. Same as the server's starting offer (founding.offer). */
+export const PLANNED_OFFER = { spots: 10, free_months: 24 };
 
 /** A coach's request. token is set once it's approved: their set-up link. */
 export type FoundingRequest = {

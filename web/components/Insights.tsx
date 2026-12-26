@@ -148,7 +148,11 @@ export function OpportunityPanel({ profile, name, today = {} }: { profile: Profi
         <h2 style={{ marginBottom: 6 }}>Furthest Behind<span className="hide-mobile"> Other Events</span></h2>
         <div className="label">{profile.limiter}</div>
       </>}
-      {gap ? (
+      {name && gap ? (
+        <p className="small" style={{ marginTop: 0 }}>
+          Compares an athlete&apos;s best times from the past year with each other. Here, about {fmtTime(gap.expected)} in the {eventName(`${gap.event}m`)} would match the rest.
+        </p>
+      ) : gap ? (
         <p className="small" style={{ marginTop: 0 }}>
           The <b>{eventName(`${gap.event}m`)}</b> is the furthest behind what the athlete&apos;s{" "}
           {profile.behind === "longer" ? "longer" : profile.behind === "shorter" ? "shorter" : "other"} events suggest. About {fmtTime(gap.expected)} would match them. That
